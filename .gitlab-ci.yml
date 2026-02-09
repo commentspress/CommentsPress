@@ -1,0 +1,39 @@
+stages:
+  - test
+
+variables:
+  MYSQL_DATABASE: "testcomments"
+  MYSQL_ROOT_PASSWORD: "mysecretpw"
+  MYSQL_HOST: "mysql"
+
+unit_tests:
+  stage: test
+  image: php:7.4
+  services:
+    - name: mysql:5.7
+      alias: mysql
+  before_script:
+    - apt-get update -y
+    - apt-get install -y git unzip zlib1g-dev libzip-dev libxml2-dev pkg-config
+    - docker-php-ext-install pdo pdo_mysql
+    - pecl install xdebug || true
+    - docker-php-ext-enable xdebug || true
+    - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+    - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+    - composer --version
+    - composer install --prefer-dist --no-interaction --no-progress
+    - cp ./config/connections-github.php ./config/connections.php || true
+    - cp library/mailFunctions-sendGrid.php library/mailFunctions.php || true
+    - php ./tests/initialize.php || true
+  script:
+    # run phpunit, produce junit and clover (coverage) and also print text coverage for regex capture
+    - vendor/bin/phpunit --configuration phpunit.xml --log-junit tests/junit.xml --coverage-clover build/logs/clover.xml --coverage-text
+  artifacts:
+    paths:
+      - tests/junit.xml
+      - build/logs/clover.xml
+    expire_in: 1 week
+    reports:
+      junit: tests/junit.xml
+  # capture coverage percentage from phpunit --coverage-text output (example line: "Lines: 82.75% (123/148)")
+  coverage: '/Lines:\s*([0-9]+\.[0-9]+)%/'
