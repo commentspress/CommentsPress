@@ -9,7 +9,7 @@ $titleValue = "Login";
 include '../common/head.php';
 ?>
 
-<body>
+<body class="admin-page">
   <header>
     <?php include '../common/header.php'; ?>
   </header>
@@ -19,34 +19,25 @@ include '../common/head.php';
       <h1 class="acmeHeader">Comment Login</h1>
       <?php
       if (isset($_SESSION['message'])) {
-        echo $_SESSION['message'];
+        echo '<div class="message">' . $_SESSION['message'] . '</div>';
       }
       ?>
-      <form action="/accounts/" method="post">
+      <form action="/accounts/" method="post" class="admin-section">
         <p>* indicates required fields</p>
-
+        <div class="form-block">
         <label>Email Address *</label>
-
-        <br>
         <input name="clientEmail" class="long" id="clientEmail" type="email" <?php echo htmlentities(isset($clientEmail) ? "value='$clientEmail'" : "") ?> required>
-        <br>
+        </div>
+        <div class="form-block">
         <label>Password *</label>
-        <br>
-
-        <em>Passwords must be at least 8 characters and contain at least 1 number, 1 capital letter, and 1 special character</em>
-        <br>
-
+        <em class="hint">Passwords must be at least 8 characters and contain at least 1 number, 1 capital letter, and 1 special character.</em>
         <input type="password" name="clientPassword" id="clientPassword" pattern="(?=^.{8,}$)(?=.*\d)(?=.*\W+)(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$" <?php echo htmlentities(isset($clientPassword) ? "value='$clientPassword'" : "") ?> required>
-        <br>
-
-        <!-- <button class="btn red" type="submit">Login</button> -->
+        </div>
+        <div class="form-actions">
         <input type="submit" class="btn red" name="submit" id="loginbtn" value="Login">
-
-        <!-- Add the action name - value pair -->
         <input type="hidden" name="action" value="login_user">
-        <br />
         <a href="/accounts/?action=forgotPassword" class="btn">Forgot Password</a>
-
+        </div>
       </form>
       <?php
       $fbRow = function_exists('getConfigData') ? getConfigData('sso_facebook_app_id') : null;

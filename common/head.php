@@ -23,6 +23,7 @@ if (!defined('APP_INIT')) {
       echo 'Comment page'
     ?>
   </title>
-  <link rel="stylesheet" href="<?php echo $GLOBALS['documentRoot']; ?>css/style.css">
-  <link rel="stylesheet" href="<?php echo $GLOBALS['documentRoot']; ?>css/mobile.css" media="screen and (max-width: 585px)">
+  <link rel="stylesheet" href="<?php echo isset($GLOBALS['documentRoot']) ? $GLOBALS['documentRoot'] : '/'; ?>css/style.css">
+  <link rel="stylesheet" href="<?php echo isset($GLOBALS['documentRoot']) ? $GLOBALS['documentRoot'] : '/'; ?>css/admin.css">
+  <link rel="stylesheet" href="<?php echo isset($GLOBALS['documentRoot']) ? $GLOBALS['documentRoot'] : '/'; ?>css/mobile.css" media="screen and (max-width: 585px)">
 </head>

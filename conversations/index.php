@@ -25,6 +25,9 @@ if (!isset($input)) // if null then set to $_POST for simple posts
 {
     $input = $_POST;
 }
+if($action == NULL && isset($input['action'])){
+    $action = $input['action'];
+}
 
 $directoryURI = $_SERVER['REQUEST_URI'];
 

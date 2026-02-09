@@ -1,0 +1,139 @@
+/**
+ * Admin and form pages: spacing, sections, mobile-friendly layout.
+ * Lightweight; no frameworks. Use with body.admin-page or .admin-section.
+ */
+.admin-page main,
+body .admin-section {
+    max-width: 720px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.admin-section {
+    margin-bottom: 1.5em;
+}
+
+.admin-section h2 {
+    font-size: 1.25rem;
+    margin-top: 1.25em;
+    margin-bottom: 0.5em;
+    padding-bottom: 0.25em;
+    border-bottom: 1px solid #ccc;
+    color: #333;
+}
+
+.admin-section h2:first-child {
+    margin-top: 0;
+}
+
+.form-block {
+    margin-bottom: 1.25em;
+}
+
+.form-block label {
+    display: block;
+    margin-top: 0.75em;
+    margin-bottom: 0.25em;
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.form-block label:first-child {
+    margin-top: 0;
+}
+
+.form-block input[type="text"],
+.form-block input[type="email"],
+.form-block input[type="password"],
+.form-block select {
+    display: block;
+    width: 100%;
+    max-width: 400px;
+    padding: 0.5em 0.6em;
+    margin-bottom: 0.5em;
+    font-size: 1rem;
+    border: 1px solid #bbb;
+    border-radius: 3px;
+}
+
+.form-block input[type="checkbox"] {
+    margin-right: 0.5em;
+    vertical-align: middle;
+}
+
+.form-block .hint {
+    font-size: 0.875rem;
+    color: #555;
+    margin-top: 0.25em;
+}
+
+.form-actions {
+    margin-top: 1.25em;
+    padding-top: 1em;
+    border-top: 1px solid #eee;
+}
+
+.form-actions .btn {
+    margin-right: 0.5em;
+    margin-bottom: 0.5em;
+}
+
+.box {
+    background: #f8f9fa;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    padding: 1em 1.25em;
+    margin-bottom: 1em;
+}
+
+.box-title {
+    font-weight: 600;
+    margin-bottom: 0.5em;
+    font-size: 1rem;
+}
+
+.message {
+    padding: 0.75em 1em;
+    margin-bottom: 1em;
+    border-radius: 4px;
+    border-left: 4px solid #999;
+}
+
+.message.error {
+    background: #fde8e8;
+    border-left-color: #c00;
+    color: #800;
+}
+
+.message.success,
+.message.notice {
+    background: #e8f5e9;
+    border-left-color: #2e7d32;
+    color: #1b5e20;
+}
+
+.userReviewList form,
+.userReviewList .form-block {
+    margin-bottom: 1.5em;
+    padding: 1em;
+    background: #fafafa;
+    border: 1px solid #eee;
+    border-radius: 4px;
+}
+
+@media screen and (max-width: 585px) {
+    .admin-page main,
+    body main section {
+        min-width: 0;
+        width: 100%;
+        padding-left: 0.5em;
+        padding-right: 0.5em;
+    }
+
+    .form-block input[type="text"],
+    .form-block input[type="email"],
+    .form-block input[type="password"],
+    .form-block select {
+        max-width: 100%;
+    }
+}
