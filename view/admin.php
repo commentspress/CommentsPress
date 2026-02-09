@@ -36,15 +36,16 @@ if (isset($_SESSION['loggedin'])) {
                 </ul>
 
                 <?php
-                echo "<p><a href='/accounts?action=modClient&clientId=" . $_SESSION['clientData']['id'] . "'>Update Account Information</a></p>";
+                echo "<p><a href='/accounts/?action=modClient'>Update Account Information</a></p>";
                 if ($_SESSION['clientData']['clientLevel'] > 1) {
                     echo "<h1>Administrative Functions</h1>";
-                    echo '<a href="/accounts/?action=testEmail">Test Email</a>';
-                    echo '<p><a href="/accounts/?action=updateConfig">Update Configuration</a></p>';
-                    echo '<p><a href="/accounts/?action=contactForms">View Messages</a></p>';
-                    echo '<p><a href="/accounts/?action=managePages">Manage Pages</a></p>';
+                    echo '<a href="/admin/?action=testEmail">Test Email</a>';
+                    echo '<p><a href="/admin/?action=updateConfig">Update Configuration</a></p>';
+                    echo '<p><a href="/admin/?action=sso">SSO Settings (Facebook / Google)</a></p>';
+                    echo '<p><a href="/admin/?action=contactForms">View Messages</a></p>';
+                    echo '<p><a href="/admin/?action=managePages">Manage Pages</a></p>';
                     echo "<p>use the link below to moderate comments.</p>";
-                    echo '<p><a href="/accounts/?action=moderate">Moderate</a></p>';
+                    echo '<p><a href="/admin/?action=moderate">Moderate</a></p>';
                 }
                 ?>
 

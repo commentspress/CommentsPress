@@ -3,7 +3,7 @@ if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
 if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2) {
-    header('location: /accounts/');
+    header('location: /admin/');
     // $clientId = $_SESSION['id'];
     // $reviewArray = getUserReviews($clientId);
 } else {
@@ -37,7 +37,7 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2)
                         <ul>
                             <?php foreach ($reviewArray as $review) { ?>
                                 <li>
-                                    <form action="/accounts/?action=moderate" method="post">
+                                    <form action="/admin/" method="post">
                                         <strong><?= $review['id'] ?></strong> (Updated on <?php echo date("d F, Y", strtotime($review['updated_at'])) ?>):
                                         <input type="hidden" name="id" value="<?= $review['id'] ?>" />
                                         <input type="hidden" name="action" value="moderateComment">

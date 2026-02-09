@@ -6,11 +6,15 @@
 // Create or access a Session 
 define('APP_INIT', true);
 session_start();
+$GLOBALS['root'] = "../";
+if (!file_exists(__DIR__ . '/../config/db.php')) {
+    header('Location: /install/');
+    exit;
+}
 $action = filter_input(INPUT_POST, 'action');
 if ($action == NULL) {
     $action = filter_input(INPUT_GET, 'action');
 }
-$GLOBALS['root'] = "../";
 // Get the database connection file
 require_once '../config/connections.php';
 require_once '../library/functions.php';
@@ -20,9 +24,79 @@ require_once '../model/accounts-model.php';
 require_once '../model/pages-model.php';
 require_once '../model/reviews-model.php';
 require_once '../model/configuration-model.php';
-
+require_once '../library/sso.php';
 
 $directoryURI = $_SERVER['REQUEST_URI'];
+
+$adminActions = array('moderate', 'testEmail', 'updateConfig', 'moderateComment', 'deleteUpdatePage', 'updateConfigData', 'addPage', 'addConfigData', 'contactForms', 'managePages');
+if (in_array($action, $adminActions) && IsLoggedInAndHasAccess(2)) {
+    header('Location: /admin/?action=' . $action);
+    exit;
+}
+
+if ($action === 'oauth_start') {
+    $provider = strtolower(filter_input(INPUT_GET, 'provider', FILTER_SANITIZE_SPECIAL_CHARS));
+    if (!in_array($provider, array('facebook', 'google'), true)) {
+        $_SESSION['message'] = '<p class="error">Invalid provider.</p>';
+        header('Location: /accounts/?action=login');
+        exit;
+    }
+    $state = bin2hex(random_bytes(16));
+    $_SESSION['oauth_state'] = $state;
+    $_SESSION['oauth_provider'] = $provider;
+    $url = $provider === 'facebook' ? ssoFacebookAuthUrl($state) : ssoGoogleAuthUrl($state);
+    if ($url === '') {
+        $_SESSION['message'] = '<p class="error">SSO is not configured for this provider.</p>';
+        header('Location: /accounts/?action=login');
+        exit;
+    }
+    header('Location: ' . $url);
+    exit;
+}
+
+if ($action === 'oauth_callback') {
+    $provider = isset($_SESSION['oauth_provider']) ? $_SESSION['oauth_provider'] : '';
+    $state = filter_input(INPUT_GET, 'state', FILTER_SANITIZE_SPECIAL_CHARS);
+    $code = filter_input(INPUT_GET, 'code', FILTER_SANITIZE_SPECIAL_CHARS);
+    if (!in_array($provider, array('facebook', 'google'), true) || $state === null || $state === '' || $code === null || $code === '') {
+        $_SESSION['message'] = '<p class="error">Invalid OAuth callback.</p>';
+        header('Location: /accounts/?action=login');
+        exit;
+    }
+    if (!isset($_SESSION['oauth_state']) || $_SESSION['oauth_state'] !== $state) {
+        $_SESSION['message'] = '<p class="error">Invalid state. Please try again.</p>';
+        header('Location: /accounts/?action=login');
+        exit;
+    }
+    unset($_SESSION['oauth_state'], $_SESSION['oauth_provider']);
+    $tokenResult = ssoExchangeCodeForToken($provider, $code, $state);
+    if (!is_array($tokenResult) || !isset($tokenResult['access_token'])) {
+        $err = isset($tokenResult['error']) ? $tokenResult['error'] : 'Token exchange failed';
+        $_SESSION['message'] = '<p class="error">' . htmlspecialchars($err) . '</p>';
+        header('Location: /accounts/?action=login');
+        exit;
+    }
+    $userInfo = ssoGetUserInfo($provider, $tokenResult['access_token']);
+    if (!$userInfo || empty($userInfo['email'])) {
+        $_SESSION['message'] = '<p class="error">Could not get your email from the provider.</p>';
+        header('Location: /accounts/?action=login');
+        exit;
+    }
+    $clientData = findOrCreateUserByEmail(
+        $userInfo['email'],
+        $userInfo['name'],
+        isset($userInfo['picture']) ? $userInfo['picture'] : null
+    );
+    if (!$clientData) {
+        $_SESSION['message'] = '<p class="error">Could not create or find your account.</p>';
+        header('Location: /accounts/?action=login');
+        exit;
+    }
+    $_SESSION['loggedin'] = true;
+    $_SESSION['clientData'] = $clientData;
+    header('Location: /accounts/');
+    exit;
+}
 
 switch ($action) {
     case 'registration':
@@ -81,10 +155,6 @@ switch ($action) {
                 exit;
             }
         }
-        break;
-    case 'moderate':
-        include '../view/commentModeration.php';
-
         break;
     case 'confirmEmail':
         include '../view/confirmEmail.php';
@@ -163,8 +233,8 @@ switch ($action) {
         $clientId = $_SESSION['clientData']['id'];
 
         // exit();
-    if (empty($clientDisplayName) || empty($clientEmail)) {
-            $_SESSION['message'] = '<p class="error">Please provide information for all empty form fields.</p>';
+    if (empty($clientDisplayName)) {
+            $_SESSION['message'] = '<p class="error">Please provide a display name.</p>';
             include '../view/client-update.php';
             exit;
         }
@@ -177,8 +247,11 @@ switch ($action) {
         if ($updateResult) {
             $message = "<p class='notice'>$clientDisplayName, your update was successful.</p>";
             $_SESSION['message'] = $message;
-            $clientData = getClient($clientEmail);
-            array_pop($clientData);
+            $clientEmail = isset($_SESSION['clientData']['email']) ? $_SESSION['clientData']['email'] : '';
+            $clientData = $clientEmail ? getClient($clientEmail) : $_SESSION['clientData'];
+            if ($clientData && isset($clientData['password'])) {
+                array_pop($clientData);
+            }
             // Store the array into the session
             $_SESSION['clientData'] = $clientData;
             header('location: /accounts/');
@@ -189,227 +262,6 @@ switch ($action) {
             include '../view/client-update.php';
             exit;
         }
-        break;
-    case 'testEmail':
-        if (!IsLoggedInAndHasAccess(2)) {
-            include '../view/admin.php';
-            exit();
-        }
-        $formEmails = getContactFormEmails();
-        $sentEmail = sentTestEmail($formEmails);
-        echo $sentEmail;
-        // send email
-        include '../view/admin.php';
-        break;
-    case 'updateConfig':
-        // load config data
-        include '../view/updateConfig.php';
-        break;
-    case 'moderateComment':
-        if (!IsLoggedInAndHasAccess(2)) {
-            include '../view/managePages.php';
-            exit();
-        }
-        $configInput = [];
-    $configInput['id'] = filter_input(INPUT_POST, 'id', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $approvedStatus = null;
-        // null or 0 isunapproved if moderated
-        // 2 is blocked
-        if (isset($_POST['approve'])) {
-            $approvedStatus = 1;
-        }
-        if ($approvedStatus != null) {
-            $configInput['approved'] = $approvedStatus;
-            try {
-                $updateResult = moderateComment(
-                    $configInput
-                );
-            } catch (\Throwable $th) {
-                if (isset($th->errorInfo)) {
-                    $message = "<p class='notice'>Error. Moderating comment " . $configInput['id'] . ".<br/>" . json_encode($th->errorInfo) . "</p>";
-                    $_SESSION['message'] = $message;
-                } else {
-                    $message = "<p class='notice'>Error. Moderating comment " . $configInput['id'] . ".</p>";
-                    $_SESSION['message'] = $message;
-                }
-                include '../view/commentModeration.php';
-                exit();
-            }
-
-
-            if ($updateResult) {
-                $message = "<p class='notice'>Comment " . $configInput['id'] . " was moderated successfuly.</p>";
-                // header('location: /acme/accounts/');
-                // exit;
-            } else {
-                $message = "<p class='notice'>Error. Moderating comment " . $configInput['id'] . ".</p>";
-            }
-            $_SESSION['message'] = $message;
-        }
-
-        include '../view/commentModeration.php';
-        break;
-    case 'deleteUpdatePage':
-        // don't do any actions if not valid access
-        if (!IsLoggedInAndHasAccess(2)) {
-            include '../view/managePages.php';
-            exit();
-        }
-        $configInput = [];
-        $configInput['id'] = filter_input(INPUT_POST, 'id', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-
-        if (isset($_POST['update'])) {
-            $configInput['slug'] = filter_input(INPUT_POST, 'slug', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-            $configInput['lockedComments'] = filter_input(INPUT_POST, 'lockedComments', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-            // $configInput['userId'] = $_SESSION['clientData']['id'];
-
-            // echo json_encode($configInput);
-            // exit();
-            try {
-                $updateResult = updatePage(
-                    $configInput
-                );
-            } catch (\Throwable $th) {
-                if (isset($th->errorInfo)) {
-                    $message = "<p class='notice'>Error. Updating page " . $configInput['id'] . ".<br/>" . json_encode($th->errorInfo) . "</p>";
-                    $_SESSION['message'] = $message;
-                } else {
-                    $message = "<p class='notice'>Error. Updating page " . $configInput['id'] . ".</p>";
-                    $_SESSION['message'] = $message;
-                }
-                include '../view/managePages.php';
-                exit();
-            }
-
-
-            if ($updateResult) {
-                $message = "<p class='notice'>Page " . $configInput['id'] . " was updated successfuly.</p>";
-                $_SESSION['message'] = $message;
-                // header('location: /acme/accounts/');
-                // exit;
-            } else {
-                $message = "<p class='notice'>Error. Updating page " . $configInput['id'] . ".</p>";
-            }
-        } elseif (isset($_POST['delete'])) {
-            $result = deletePage($configInput['id']);
-            if ($result === 1 || $result === 0) {
-                $message = "<p class='notice'>Page " . $configInput['id'] . " was deleted successfuly.</p>";
-            } else {
-                $message = "<p class='notice'>Error. Deleting page " . $configInput['id'] . ".</p>";
-            }
-            $_SESSION['message'] = $message;
-        }
-
-        include '../view/managePages.php';
-        break;
-    case 'updateConfigData':
-        // don't do any actions if not valid access
-        if (!IsLoggedInAndHasAccess(2)) {
-            include '../view/updateConfig.php';
-            exit();
-        }
-        $configInput = [];
-    $configInput['name'] = filter_input(INPUT_POST, 'name', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-    $configInput['data'] = filter_input(INPUT_POST, 'data', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $configInput['id'] = filter_input(INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT);
-        try {
-            $updateResult = updateConfig(
-                $configInput
-            );
-        } catch (\Throwable $th) {
-            if (isset($th->errorInfo)) {
-                $message = "<p class='notice'>Error. Updating config " . $configInput['id'] . ".<br/>" . json_encode($th->errorInfo) . "</p>";
-                $_SESSION['message'] = $message;
-            } else {
-                $message = "<p class='notice'>Error. Updating config " . $configInput['id'] . ".</p>";
-                $_SESSION['message'] = $message;
-            }
-            include '../view/updateConfig.php';
-            exit();
-        }
-
-        if ($updateResult) {
-            $message = "<p class='notice'>Config " . $configInput['id'] . " was updated successfuly.</p>";
-        } else {
-            $message = "<p class='notice'>Error. Updating config " . $configInput['id'] . ".</p>";
-        }
-        $_SESSION['message'] = $message;
-
-        include '../view/updateConfig.php';
-        break;
-    case 'addPage':
-        if (!IsLoggedInAndHasAccess(2)) {
-            include '../view/managePages.php';
-            exit();
-        }
-        $configInput = [];
-        $configInput['slug'] = filter_input(INPUT_POST, 'slug', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $configInput['lockedComments'] = filter_input(INPUT_POST, 'lockedComments', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        try {
-            $updateResult = addPage(
-                $configInput['slug'],
-                $configInput['lockedComments']
-            );
-        } catch (\Throwable $th) {
-            if (isset($th->errorInfo)) {
-                $message = "<p class='notice'>Error. Adding page " . $configInput['slug'] . ".<br/>" . json_encode($th->errorInfo) . "</p>";
-                $_SESSION['message'] = $message;
-            } else {
-                $message = "<p class='notice'>Error. Adding page " . $configInput['slug'] . ".</p>";
-                $_SESSION['message'] = $message;
-            }
-            include '../view/managePages.php';
-            exit();
-        }
-
-        if ($updateResult) {
-            $message = "<p class='notice'>Config " . $configInput['slug'] . " was added successfuly.</p>";
-        } else {
-            $message = "<p class='notice'>Error. Adding page " . $configInput['slug'] . ".</p>";
-        }
-        $_SESSION['message'] = $message;
-
-        include '../view/managePages.php';
-        break;
-    case 'addConfigData':
-        if (!IsLoggedInAndHasAccess(2)) {
-            include '../view/updateConfig.php';
-            exit();
-        }
-        $configInput = [];
-    $configInput['name'] = filter_input(INPUT_POST, 'name', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-    $configInput['data'] = filter_input(INPUT_POST, 'data', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        try {
-            $updateResult = addConfig(
-                $configInput
-            );
-        } catch (\Throwable $th) {
-            if (isset($th->errorInfo)) {
-                $message = "<p class='notice'>Error. Adding config " . $configInput['name'] . ".<br/>" . json_encode($th->errorInfo) . "</p>";
-            } else {
-                $message = "<p class='notice'>Error. Adding config " . $configInput['name'] . ".</p>";
-            }
-            $_SESSION['message'] = $message;
-
-            include '../view/updateConfig.php';
-            exit();
-        }
-
-        if ($updateResult) {
-            $message = "<p class='notice'>Config " . $configInput['name'] . " was added successfuly.</p>";
-        } else {
-            $message = "<p class='notice'>Error. Adding config " . $configInput['name'] . ".</p>";
-            $_SESSION['message'] = $message;
-        }
-        $_SESSION['message'] = $message;
-
-        include '../view/updateConfig.php';
-        break;
-    case 'contactForms':
-        include '../view/contactForms.php';
-        break;
-    case 'managePages':
-        include '../view/managePages.php';
         break;
     case 'updatePassword':
         if (!IsLoggedInAndHasAccess()) {

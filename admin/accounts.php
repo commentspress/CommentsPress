@@ -1,0 +1,85 @@
+<?php
+/**
+ * Admin accounts: pages, contact forms, comment moderation.
+ */
+if (isset($_SESSION['loggedin'])) {
+    $clientId = $_SESSION['clientData']['id'];
+    $reviewArray = isset($reviewArray) ? $reviewArray : getUserReviews($clientId);
+}
+switch ($action) {
+    case 'moderate':
+        include $GLOBALS['root'] . 'view/commentModeration.php';
+        break;
+    case 'moderateComment':
+        $configInput = array();
+        $configInput['id'] = filter_input(INPUT_POST, 'id', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        $approvedStatus = null;
+        if (isset($_POST['approve'])) {
+            $approvedStatus = 1;
+        }
+        if ($approvedStatus !== null) {
+            $configInput['approved'] = $approvedStatus;
+            try {
+                $updateResult = moderateComment($configInput);
+                $_SESSION['message'] = $updateResult
+                    ? "<p class='notice'>Comment " . $configInput['id'] . " was moderated successfuly.</p>"
+                    : "<p class='notice'>Error. Moderating comment " . $configInput['id'] . ".</p>";
+            } catch (\Throwable $th) {
+                $_SESSION['message'] = isset($th->errorInfo)
+                    ? "<p class='notice'>Error. Moderating comment " . $configInput['id'] . ".<br/>" . json_encode($th->errorInfo) . "</p>"
+                    : "<p class='notice'>Error. Moderating comment " . $configInput['id'] . ".</p>";
+            }
+        }
+        include $GLOBALS['root'] . 'view/commentModeration.php';
+        break;
+    case 'deleteUpdatePage':
+        $configInput = array();
+        $configInput['id'] = filter_input(INPUT_POST, 'id', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        if (isset($_POST['update'])) {
+            $configInput['slug'] = filter_input(INPUT_POST, 'slug', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+            $configInput['lockedComments'] = filter_input(INPUT_POST, 'lockedComments', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+            try {
+                $updateResult = updatePage($configInput);
+                $_SESSION['message'] = $updateResult
+                    ? "<p class='notice'>Page " . $configInput['id'] . " was updated successfuly.</p>"
+                    : "<p class='notice'>Error. Updating page " . $configInput['id'] . ".</p>";
+            } catch (\Throwable $th) {
+                $_SESSION['message'] = isset($th->errorInfo)
+                    ? "<p class='notice'>Error. Updating page " . $configInput['id'] . ".<br/>" . json_encode($th->errorInfo) . "</p>"
+                    : "<p class='notice'>Error. Updating page " . $configInput['id'] . ".</p>";
+                include $GLOBALS['root'] . 'view/managePages.php';
+                exit;
+            }
+        } elseif (isset($_POST['delete'])) {
+            $result = deletePage($configInput['id']);
+            $_SESSION['message'] = ($result === 1 || $result === 0)
+                ? "<p class='notice'>Page " . $configInput['id'] . " was deleted successfuly.</p>"
+                : "<p class='notice'>Error. Deleting page " . $configInput['id'] . ".</p>";
+        }
+        include $GLOBALS['root'] . 'view/managePages.php';
+        break;
+    case 'addPage':
+        $configInput = array();
+        $configInput['slug'] = filter_input(INPUT_POST, 'slug', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        $configInput['lockedComments'] = filter_input(INPUT_POST, 'lockedComments', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        try {
+            $updateResult = addPage($configInput['slug'], $configInput['lockedComments']);
+            $_SESSION['message'] = $updateResult
+                ? "<p class='notice'>Page " . $configInput['slug'] . " was added successfuly.</p>"
+                : "<p class='notice'>Error. Adding page " . $configInput['slug'] . ".</p>";
+        } catch (\Throwable $th) {
+            $_SESSION['message'] = isset($th->errorInfo)
+                ? "<p class='notice'>Error. Adding page " . $configInput['slug'] . ".<br/>" . json_encode($th->errorInfo) . "</p>"
+                : "<p class='notice'>Error. Adding page " . $configInput['slug'] . ".</p>";
+        }
+        include $GLOBALS['root'] . 'view/managePages.php';
+        break;
+    case 'contactForms':
+        include $GLOBALS['root'] . 'view/contactForms.php';
+        break;
+    case 'managePages':
+        include $GLOBALS['root'] . 'view/managePages.php';
+        break;
+    default:
+        include $GLOBALS['root'] . 'view/admin.php';
+}

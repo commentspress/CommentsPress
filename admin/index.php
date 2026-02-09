@@ -1,0 +1,34 @@
+<?php
+/**
+ * Admin entry: routes to settings (config, SSO) or accounts (pages, moderation, contact forms).
+ */
+define('APP_INIT', true);
+session_start();
+$GLOBALS['root'] = "../";
+if (!file_exists(__DIR__ . '/../config/db.php')) {
+    header('Location: /install/');
+    exit;
+}
+$action = filter_input(INPUT_POST, 'action', FILTER_SANITIZE_SPECIAL_CHARS);
+if (!$action) {
+    $action = filter_input(INPUT_GET, 'action', FILTER_SANITIZE_SPECIAL_CHARS);
+}
+require_once '../config/connections.php';
+require_once '../library/functions.php';
+require_once '../model/form-model.php';
+require_once '../model/accounts-model.php';
+require_once '../model/pages-model.php';
+require_once '../model/reviews-model.php';
+require_once '../model/configuration-model.php';
+
+if (!IsLoggedInAndHasAccess(2)) {
+    header('Location: /accounts/');
+    exit;
+}
+
+$settingsActions = array('updateConfig', 'updateConfigData', 'addConfigData', 'testEmail', 'sso', 'saveSsoSettings');
+if (in_array($action, $settingsActions)) {
+    require_once __DIR__ . '/settings.php';
+    exit;
+}
+require_once __DIR__ . '/accounts.php';
