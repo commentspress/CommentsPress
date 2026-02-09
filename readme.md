@@ -4,6 +4,26 @@
 
 > A lightweight, open-source PHP application for managing comments. Jamstack-friendly and easy to self-host.
 
+## Table of Contents
+
+- [Quick start](#quick-start)
+- [First-time install (install page)](#first-time-install-install-page)
+  - [Install page behaviour](#install-page-behaviour)
+  - [Manual setup without install page](#manual-setup-without-install-page)
+- [Configuration & deployment](#configuration--deployment)
+- [SSO (Facebook & Google login)](#sso-facebook--google-login)
+  - [Settings stored in DB](#settings-stored-in-db)
+  - [How to get Facebook OAuth credentials](#how-to-get-facebook-oauth-credentials)
+  - [How to get Google OAuth credentials](#how-to-get-google-oauth-credentials)
+  - [Login page](#login-page)
+- [Admin section](#admin-section)
+- [API documentation](#api-documentation)
+- [Testing](#testing)
+- [Documentation](#documentation)
+- [Requirements](#requirements)
+- [Features](#features)
+- [Notes & warnings](#notes--warnings)
+
 ## Quick start
 
 1. Start a simple PHP server for local testing:
@@ -38,17 +58,13 @@ When `config/db.php` does not exist, the app redirects to **/install/**.
 ### Install page behaviour
 
 - **Detects “not configured”** when `config/db.php` is missing.
-- **Settings collected** (from `config/connections-backup.php` and app needs):
-  - **Database:** host, port, database name, username, password
-  - **Mail (SMTP):** host, port, encryption (TLS/SSL/none), username, password, from address, reply-to, optional SendGrid API key
-  - **Application:** JWT/app secret, mail method (disabled / sendgrid / default / mail / phpmailer), document root
-- **Test Database Connection** — tries a PDO connection with the entered credentials; does not save.
-- **Test Mail Settings** — tries an SMTP connection (no email sent); does not save.
-- **Save Settings** is allowed only after both tests succeed. On save, the app:
-  - Creates `config/db.php` (DB credentials only)
-  - Creates `config/connections.php` (uses `db.php` and reads mail/app settings from the database)
-  - Runs the schema (`sql/acme-db.sql`) and inserts default config rows
-  - Redirects to the home page and blocks access to the install page from then on.
+- **Database connection:** host, port, database name, username, password.
+- **Test Connection** — tests connectivity only; does **not** create the database or run any SQL. Use this to verify credentials before saving.
+- **Initialize schema (acme-db.sql)** — checkbox, **checked by default**. When checked, after connection succeeds the app runs `sql/acme-db.sql` to create tables. If the `configuration` table already exists, the step is skipped and a clear message is shown (idempotent).
+- **Load sample data (acme-data.sql)** — checkbox, **unchecked by default**. When checked, after schema creation the app runs `sql/acme-data.sql`.
+- **Create database if missing:** If you enable “Initialize schema” and the database does not exist, the installer will attempt to create it (user must have `CREATE` privilege), then run the schema.
+- **Mail (SMTP)** and **Application** settings are collected as well; **Test Mail Settings** tests SMTP without sending mail.
+- **Save Settings** is allowed only after both “Test Connection” and “Test Mail Settings” succeed. On save, the app writes `config/db.php` and `config/connections.php`, runs schema (and optionally sample data), saves settings to the `configuration` table, then redirects to the home page.
 
 ### Manual setup without install page
 
@@ -130,28 +146,36 @@ Account-related actions (login, register, logout, update profile, change passwor
 
 ## Testing
 
-Install dependencies and run tests:
+**Prerequisites:** `composer install`, and (for DB-dependent tests) `config/connections.php` in place with a running MySQL and schema (e.g. run `php tests/initialize.php` once).
+
+**Run the full test suite:**
 
 ```bash
 composer install
-# Ensure config/connections.php exists (e.g. copy from config/connections-github.php or connections-backup.php)
-# and that MySQL is running and schema is loaded (e.g. php tests/initialize.php)
-php tests/initialize.php   # uncomment resetDb() in that file when you want tests to reset the DB
-./vendor/bin/phpunit
+php tests/initialize.php   # optional: load schema; uncomment resetDb() in that file to reset DB
+php vendor/bin/phpunit
 # or on Windows: php vendor\bin\phpunit
 ```
 
 To run a single test class or filter:
 
 ```bash
-./vendor/bin/phpunit --filter testPageComments
+php vendor/bin/phpunit --filter testPageComments
 ```
 
-Tests cover configuration (including `setConfigValue`), install-related persistence, SSO helpers (config and auth URL building with mocks), and account model (e.g. `findOrCreateUserByEmail`).
+Tests cover configuration (including `setConfigValue`), install helpers (connection test, schema/sample data, DB creation), SSO helpers (config and auth URL building with mocks), account model (e.g. `findOrCreateUserByEmail`), and the `/docs` route.
+
+## API documentation
+
+Interactive API docs are available at **/docs/** (e.g. `http://localhost:8000/docs/`).
+
+- **OpenAPI spec:** `docs/openapi.yaml` (OpenAPI 3.x).
+- **How to access:** Open `/docs/` in your browser. The page loads Swagger UI from a CDN and displays the spec. All API endpoints (comments, users, form, conversations) are documented there, including paths, methods, request bodies, and JWT Bearer authentication.
+- You can also use `/?action=docs` to redirect to `/docs/`.
 
 ## Documentation
 
-See the `rest/` folder for API endpoints (comments, registration, contact forms).
+See the `rest/` folder for example HTTP requests (comments, registration, contact forms).
 
 ## Requirements
 

@@ -15,6 +15,11 @@ if ($action == NULL) {
     $action = filter_input(INPUT_GET, 'action');
 }
 // Get the database connection file
+if (!file_exists(__DIR__ . '/config/connections.php')) {
+    // If missing, redirect to installer so the user can set up the DB and connections
+    header('Location: /install/');
+    exit;
+}
 require_once 'config/connections.php';
 require_once 'library/functions.php';
 
@@ -32,6 +37,9 @@ switch ($action) {
     case 'bootstrap':
         include 'view/bootstrap.php';
         break;
+    case 'docs':
+        header('Location: /docs/');
+        exit;
     default:
         include 'view/404.php';
 }

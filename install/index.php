@@ -7,9 +7,11 @@ define('APP_INIT', true);
 session_start();
 $GLOBALS['root'] = dirname(__DIR__) . '/';
 
-// Prevent re-access once configured
+// Prevent re-access once fully configured
 $dbConfigFile = dirname(__DIR__) . '/config/db.php';
-if (file_exists($dbConfigFile)) {
+$connectionsFile = dirname(__DIR__) . '/config/connections.php';
+// only consider the app installed if both db config and connections file exist
+if (file_exists($dbConfigFile) && file_exists($connectionsFile)) {
     $dbConfig = include $dbConfigFile;
     if (!empty($dbConfig) && is_array($dbConfig)) {
         header('Location: /');
@@ -25,7 +27,8 @@ if (!$action) {
 $message = '';
 $messageType = '';
 
-if ($action === 'test_db') {
+// Test Connection: connect only; no DB creation, no SQL execution
+if ($action === 'test_connection' || $action === 'test_db') {
     $host = filter_input(INPUT_POST, 'db_server', FILTER_SANITIZE_SPECIAL_CHARS) ?: 'localhost';
     $port = filter_input(INPUT_POST, 'db_port', FILTER_SANITIZE_SPECIAL_CHARS) ?: '3306';
     $dbname = filter_input(INPUT_POST, 'db_name', FILTER_SANITIZE_SPECIAL_CHARS);
@@ -39,10 +42,10 @@ if ($action === 'test_db') {
         $options = array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION);
         try {
             new PDO($dsn, $username, $password, $options);
-            $message = 'Database connection successful.';
+            $message = 'Connection test successful. Database is reachable.';
             $messageType = 'success';
         } catch (PDOException $e) {
-            $message = 'Database connection failed: ' . htmlspecialchars($e->getMessage());
+            $message = 'Connection test failed: ' . htmlspecialchars($e->getMessage());
             $messageType = 'error';
         }
     }
@@ -75,6 +78,10 @@ if ($action === 'save_settings') {
     $dbName = filter_input(INPUT_POST, 'db_name', FILTER_SANITIZE_SPECIAL_CHARS);
     $dbUser = filter_input(INPUT_POST, 'db_username', FILTER_SANITIZE_SPECIAL_CHARS);
     $dbPass = filter_input(INPUT_POST, 'db_password', FILTER_SANITIZE_SPECIAL_CHARS);
+    $initSchema = filter_input(INPUT_POST, 'init_schema', FILTER_SANITIZE_SPECIAL_CHARS);
+    $loadSampleData = filter_input(INPUT_POST, 'load_sample_data', FILTER_SANITIZE_SPECIAL_CHARS);
+    $doInitSchema = ($initSchema === '1' || $initSchema === 'on');
+    $doLoadSampleData = ($loadSampleData === '1' || $loadSampleData === 'on');
     $mailHost = filter_input(INPUT_POST, 'mail_host', FILTER_SANITIZE_SPECIAL_CHARS);
     $mailPort = filter_input(INPUT_POST, 'mail_port', FILTER_SANITIZE_SPECIAL_CHARS) ?: '587';
     $mailUser = filter_input(INPUT_POST, 'mail_username', FILTER_SANITIZE_SPECIAL_CHARS);
@@ -98,48 +105,90 @@ if ($action === 'save_settings') {
         $message = implode(' ', $errors);
         $messageType = 'error';
     } else {
-        $dsn = 'mysql:host=' . $dbHost . ';port=' . $dbPort . ';dbname=' . $dbName;
-        $options = array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION);
-        try {
-            $pdo = new PDO($dsn, $dbUser, $dbPass, $options);
-        } catch (PDOException $e) {
-            $message = 'Database connection failed: ' . htmlspecialchars($e->getMessage());
-            $messageType = 'error';
-        }
-        if (!isset($pdo)) {
-            // skip save
-        } else {
-            $err = installTestSmtpConnection($mailHost, (int) $mailPort, strtolower($mailEncryption), $mailUser, $mailPass);
-            if ($err !== '') {
-                $message = 'Mail test failed. Save aborted: ' . htmlspecialchars($err);
+        $pdo = null;
+        $dbExists = installDatabaseExists($dbHost, $dbPort, $dbUser, $dbPass, $dbName);
+        if ($dbExists) {
+            $dsn = 'mysql:host=' . $dbHost . ';port=' . $dbPort . ';dbname=' . $dbName;
+            $options = array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION);
+            try {
+                $pdo = new PDO($dsn, $dbUser, $dbPass, $options);
+            } catch (PDOException $e) {
+                $message = 'Database connection failed: ' . htmlspecialchars($e->getMessage());
                 $messageType = 'error';
+            }
+        } else {
+            if ($doInitSchema) {
+                $created = installCreateDatabase($dbHost, $dbPort, $dbUser, $dbPass, $dbName);
+                if ($created) {
+                    $pdo = $created;
+                } else {
+                    $message = 'Could not create database. Check credentials and that the user has CREATE privilege.';
+                    $messageType = 'error';
+                }
             } else {
-                installRunSchema($pdo, dirname(__DIR__) . '/sql/acme-db.sql');
-                installWriteDbConfig(dirname(__DIR__) . '/config/db.php', $dbHost, $dbPort, $dbName, $dbUser, $dbPass);
-                installWriteConnections(dirname(__DIR__));
-                $settings = array(
-                    'db_server' => $dbHost,
-                    'db_port' => $dbPort,
-                    'db_name' => $dbName,
-                    'db_username' => $dbUser,
-                    'db_password' => $dbPass,
-                    'mail_host' => $mailHost,
-                    'mail_port' => $mailPort,
-                    'mail_username' => $mailUser,
-                    'mail_password' => $mailPass,
-                    'mail_encryption' => $mailEncryption,
-                    'mail_from' => $mailFrom ?: 'noreply@example.com',
-                    'mail_reply_to' => $mailReplyTo ?: $mailFrom ?: 'noreply@example.com',
-                    'mail_sendgrid_key' => $mailSendGridKey,
-                    'app_secret' => $appSecret,
-                    'app_mail_method' => $appMailMethod,
-                    'app_document_root' => $appDocumentRoot,
-                    'installed' => '1',
-                );
-                installSaveSettings($pdo, $settings);
-                installInsertDefaultConfig($pdo);
-                header('Location: /');
-                exit;
+                $message = 'Database does not exist. Enable "Initialize schema" to create it, or create the database manually.';
+                $messageType = 'error';
+            }
+        }
+        if ($pdo !== null) {
+            $stepMessages = array();
+            if ($doInitSchema) {
+                $schemaResult = installRunSchema($pdo, dirname(__DIR__) . '/sql/acme-db.sql');
+                if ($schemaResult['skipped']) {
+                    $stepMessages[] = 'Schema: tables already exist; skipped.';
+                } elseif ($schemaResult['success']) {
+                    $stepMessages[] = 'Schema created successfully.';
+                } else {
+                    $message = 'Schema creation failed: ' . $schemaResult['message'];
+                    $messageType = 'error';
+                    $stepMessages = array();
+                }
+            }
+            if (!empty($stepMessages) && ($messageType !== 'error') && $doLoadSampleData) {
+                $dataResult = installRunDataFile($pdo, dirname(__DIR__) . '/sql/acme-data.sql');
+                if ($dataResult['success']) {
+                    $stepMessages[] = 'Sample data loaded successfully.';
+                } else {
+                    $stepMessages[] = 'Sample data warning: ' . $dataResult['message'];
+                }
+            }
+            if ($messageType !== 'error') {
+                $err = installTestSmtpConnection($mailHost, (int) $mailPort, strtolower($mailEncryption), $mailUser, $mailPass);
+                if ($err !== '') {
+                    $message = 'Mail test failed. Save aborted: ' . htmlspecialchars($err);
+                    $messageType = 'error';
+                } else {
+                    installWriteDbConfig(dirname(__DIR__) . '/config/db.php', $dbHost, $dbPort, $dbName, $dbUser, $dbPass);
+                    installWriteConnections(dirname(__DIR__));
+                    $settings = array(
+                        'db_server' => $dbHost,
+                        'db_port' => $dbPort,
+                        'db_name' => $dbName,
+                        'db_username' => $dbUser,
+                        'db_password' => $dbPass,
+                        'mail_host' => $mailHost,
+                        'mail_port' => $mailPort,
+                        'mail_username' => $mailUser,
+                        'mail_password' => $mailPass,
+                        'mail_encryption' => $mailEncryption,
+                        'mail_from' => $mailFrom ?: 'noreply@example.com',
+                        'mail_reply_to' => $mailReplyTo ?: $mailFrom ?: 'noreply@example.com',
+                        'mail_sendgrid_key' => $mailSendGridKey,
+                        'app_secret' => $appSecret,
+                        'app_mail_method' => $appMailMethod,
+                        'app_document_root' => $appDocumentRoot,
+                        'installed' => '1',
+                    );
+                    installSaveSettings($pdo, $settings);
+                    installInsertDefaultConfig($pdo);
+                    if (!empty($stepMessages)) {
+                        $_SESSION['install_steps'] = $stepMessages;
+                    }
+                    header('Location: /');
+                    exit;
+                }
+            } else {
+                $message = implode(' ', $stepMessages) . ' ' . $message;
             }
         }
     }
@@ -165,8 +214,54 @@ function installTestSmtpConnection($host, $port, $encryption, $username, $passwo
     return '';
 }
 
+/**
+ * Check if database exists (and is reachable with given credentials).
+ */
+function installDatabaseExists($host, $port, $username, $password, $dbname)
+{
+    $dsn = 'mysql:host=' . $host . ';port=' . $port . ';dbname=' . $dbname;
+    $options = array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION);
+    try {
+        new PDO($dsn, $username, $password, $options);
+        return true;
+    } catch (PDOException $e) {
+        return false;
+    }
+}
+
+/**
+ * Create database and return PDO connected to it, or null on failure.
+ */
+function installCreateDatabase($host, $port, $username, $password, $dbname)
+{
+    $dsn = 'mysql:host=' . $host . ';port=' . $port;
+    $options = array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION);
+    try {
+        $pdo = new PDO($dsn, $username, $password, $options);
+        $safeName = '`' . str_replace('`', '``', $dbname) . '`';
+        $pdo->exec('CREATE DATABASE IF NOT EXISTS ' . $safeName . ' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+        $pdo->exec('USE ' . $safeName);
+        $pdo = new PDO('mysql:host=' . $host . ';port=' . $port . ';dbname=' . $dbname, $username, $password, $options);
+        return $pdo;
+    } catch (PDOException $e) {
+        return null;
+    }
+}
+
+/**
+ * Run schema SQL file. Returns array('success'=>bool, 'message'=>string, 'skipped'=>bool).
+ * skipped=true if configuration table already exists (idempotent).
+ */
 function installRunSchema($pdo, $sqlPath)
 {
+    try {
+        $stmt = $pdo->query("SHOW TABLES LIKE 'configuration'");
+        if ($stmt && $stmt->rowCount() > 0) {
+            return array('success' => true, 'message' => '', 'skipped' => true);
+        }
+    } catch (PDOException $e) {
+        // no table, proceed
+    }
     $content = file_get_contents($sqlPath);
     $lines = explode("\n", $content);
     $commands = '';
@@ -177,15 +272,39 @@ function installRunSchema($pdo, $sqlPath)
         }
     }
     $parts = explode(';;', $commands);
+    $lastError = '';
     foreach ($parts as $sql) {
         $sql = trim($sql);
         if ($sql !== '') {
             try {
                 $pdo->exec($sql);
             } catch (PDOException $e) {
-                // ignore duplicate/drop errors
+                $lastError = $e->getMessage();
             }
         }
+    }
+    return array('success' => true, 'message' => $lastError, 'skipped' => false);
+}
+
+/**
+ * Run data file (e.g. acme-data.sql). Returns array('success'=>bool, 'message'=>string).
+ * Removes DO SLEEP to avoid blocking. Uses multi-statement execution when available.
+ */
+function installRunDataFile($pdo, $sqlPath)
+{
+    if (!file_exists($sqlPath)) {
+        return array('success' => false, 'message' => 'File not found.');
+    }
+    $content = file_get_contents($sqlPath);
+    $content = preg_replace('/^\s*DO\s+SLEEP\s*\([^)]+\)\s*;/mi', '-- DO SLEEP removed for install', $content);
+    try {
+        $pdo->setAttribute(PDO::MYSQL_ATTR_MULTI_STATEMENTS, true);
+        $pdo->exec($content);
+        $pdo->setAttribute(PDO::MYSQL_ATTR_MULTI_STATEMENTS, false);
+        return array('success' => true, 'message' => '');
+    } catch (PDOException $e) {
+        $pdo->setAttribute(PDO::MYSQL_ATTR_MULTI_STATEMENTS, false);
+        return array('success' => false, 'message' => $e->getMessage());
     }
 }
 

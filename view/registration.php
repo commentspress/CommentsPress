@@ -8,45 +8,38 @@ if (!defined('APP_INIT')) {
 
 <?php include '../common/head.php'; ?>
 
-<body>
+<body class="admin-page">
   <header>
     <?php include '../common/header.php'; ?>
   </header>
 
   <main>
-    <section>
+    <section class="admin-section">
       <h1>Comment Registration</h1>
       <p>* indicates required fields</p>
       <?php
       if (isset($_SESSION['message'])) {
-        echo $_SESSION['message'];
+        echo '<div class="message">' . $_SESSION['message'] . '</div>';
       }
       ?>
       <form action="/accounts/?action=registration" method="post">
+        <div class="form-block">
         <label>Display Name *</label>
-        <br>
         <input name="clientDisplayName" id="clientFirstname" type="text" <?php echo htmlentities(isset($clientDisplayName) ? "value='$clientDisplayName'" : "") ?> required>
-
-        <br>
-        <br>
+        </div>
+        <div class="form-block">
         <label>Email Address *</label>
-        <br>
-        <input name="clientEmail" id="clientEmail" <?php echo htmlentities(isset($clientEmail) ? "value='$clientEmail'" : "") ?>  type="email" required>
-        <br>
+        <input name="clientEmail" id="clientEmail" <?php echo htmlentities(isset($clientEmail) ? "value='$clientEmail'" : "") ?> type="email" required>
+        </div>
+        <div class="form-block">
         <label>Password *</label>
-        <br>
-
-        <em>Passwords must be at least 8 characters and contain at least 1 number, 1 capital letter, and 1 special character</em>
-        <br>
-
-        <input type="password" name="clientPassword" id="clientPassword" <?php echo htmlentities(isset($clientPassword) ? "value='$clientPassword'" : "") ?>  pattern="(?=^.{8,}$)(?=.*\d)(?=.*\W+)(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$" required>
-        <br>
-        <!-- <button class=" btn red" type="submit">Register</button> -->
+        <em class="hint">Passwords must be at least 8 characters and contain at least 1 number, 1 capital letter, and 1 special character.</em>
+        <input type="password" name="clientPassword" id="clientPassword" <?php echo htmlentities(isset($clientPassword) ? "value='$clientPassword'" : "") ?> pattern="(?=^.{8,}$)(?=.*\d)(?=.*\W+)(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$" required>
+        </div>
+        <div class="form-actions">
         <input type="submit" class="btn red" name="submit" id="regbtn" value="Register">
-
-        <!-- Add the action name - value pair -->
         <input type="hidden" name="action" value="register_user">
-
+        </div>
       </form>
       <br>
       <br>

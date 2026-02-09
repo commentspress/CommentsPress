@@ -46,6 +46,8 @@ if (isset($_SESSION['loggedin'])) {
                     echo '<p><a href="/admin/?action=managePages">Manage Pages</a></p>';
                     echo "<p>use the link below to moderate comments.</p>";
                     echo '<p><a href="/admin/?action=moderate">Moderate</a></p>';
+                    // link to API docs (Swagger UI) for admins
+                    echo '<p><a href="/docs/swagger.php">API Docs (Swagger)</a></p>';
                 }
                 ?>
 

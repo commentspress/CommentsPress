@@ -15,7 +15,7 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2)
 
 <?php include '../common/head.php'; ?>
 
-<body>
+<body class="admin-page">
     <header>
         <?php include '../common/header.php'; ?>
     </header>
@@ -23,10 +23,10 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2)
     <main>
         <?php if (isset($_SESSION['loggedin'])) { ?>
 
-            <section>
+            <section class="admin-section">
                 <h1><?php echo $_SESSION['clientData']['displayName'] ?></h1>
                 <?php if (isset($_SESSION['message'])) {
-                    echo $_SESSION['message'];
+                    echo '<div class="message">' . $_SESSION['message'] . '</div>';
                     // unset message after displaying it
                     unset($_SESSION['message']);
                 } ?>
