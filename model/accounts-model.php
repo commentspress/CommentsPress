@@ -131,6 +131,41 @@ function updateClient(
 /**
  * update client password
  */
+/**
+ * Find user by email or create one (e.g. for SSO). New users get a random password and clientLevel 1.
+ * @param string $email
+ * @param string $displayName
+ * @param string|null $displayImageUrl
+ * @return array|null Client data (id, displayName, email, clientLevel) or null on failure
+ */
+function findOrCreateUserByEmail($email, $displayName, $displayImageUrl = null)
+{
+    $email = filter_var($email, FILTER_SANITIZE_EMAIL);
+    if (empty($email) || empty($displayName)) {
+        return null;
+    }
+    $client = getClient($email);
+    if ($client) {
+        array_pop($client);
+        if ($displayImageUrl !== null && isset($client['displayImageUrl'])) {
+            $client['displayImageUrl'] = $displayImageUrl;
+        }
+        return $client;
+    }
+    $randomPassword = bin2hex(random_bytes(16));
+    $hashedPassword = password_hash($randomPassword, PASSWORD_DEFAULT);
+    $rows = regClient($email, $displayName, $hashedPassword);
+    if ($rows !== 1) {
+        return null;
+    }
+    $client = getClient($email);
+    if (!$client) {
+        return null;
+    }
+    array_pop($client);
+    return $client;
+}
+
 function updatePassword(
     $clientPassword,
     $clientId

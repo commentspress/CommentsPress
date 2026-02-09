@@ -1,10 +1,8 @@
 <?php
 define('APP_INIT', true);
-// $GLOBALS['root'] = "";
-// run sql files
-require_once 'config/connections.php';
-require_once 'library/functions.php';
-require_once 'model/accounts-model.php';
+require_once __DIR__ . '/../../config/connections.php';
+require_once __DIR__ . '/../../library/functions.php';
+require_once __DIR__ . '/../../model/accounts-model.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -13,6 +11,21 @@ class accounts_modelTest extends TestCase
 
     public function setUp()
     {
+    }
+
+    public function testFindOrCreateUserByEmailExisting()
+    {
+        $result = findOrCreateUserByEmail('admin@me.com', 'Admin User', null);
+        $this->assertInternalType('array', $result);
+        $this->assertEquals('admin@me.com', $result['email']);
+        $this->assertEquals('adminuser', $result['displayName']);
+        $this->assertArrayNotHasKey('password', $result);
+    }
+
+    public function testFindOrCreateUserByEmailEmptyReturnsNull()
+    {
+        $this->assertNull(findOrCreateUserByEmail('', 'Name', null));
+        $this->assertNull(findOrCreateUserByEmail('a@b.com', '', null));
     }
 
     public function testgetClient()

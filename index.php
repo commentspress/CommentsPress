@@ -5,11 +5,15 @@
 // Create or access a Session 
 define('APP_INIT', true);
 session_start();
+$GLOBALS['root'] = "";
+if (!file_exists(__DIR__ . '/config/db.php')) {
+    header('Location: /install/');
+    exit;
+}
 $action = filter_input(INPUT_POST, 'action');
 if ($action == NULL) {
     $action = filter_input(INPUT_GET, 'action');
 }
-$GLOBALS['root'] = "";
 // Get the database connection file
 require_once 'config/connections.php';
 require_once 'library/functions.php';

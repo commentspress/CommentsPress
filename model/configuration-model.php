@@ -88,3 +88,22 @@ function getConfig()
     $stmt->closeCursor();
     return $prodInfo;
 }
+
+/**
+ * Set a config value by name (insert or update). Returns true on success.
+ * @param string $name
+ * @param string $data
+ * @return bool
+ */
+function setConfigValue($name, $data)
+{
+    $db = acmeConnect();
+    $sql = 'INSERT INTO configuration (name, data) VALUES (:name, :data)
+            ON DUPLICATE KEY UPDATE data = VALUES(data)';
+    $stmt = $db->prepare($sql);
+    $stmt->bindValue(':name', $name, PDO::PARAM_STR);
+    $stmt->bindValue(':data', $data, PDO::PARAM_STR);
+    $stmt->execute();
+    $stmt->closeCursor();
+    return true;
+}

@@ -6,6 +6,10 @@ if ($action == NULL) {
     $action = filter_input(INPUT_GET, 'action');
 }
 $GLOBALS['root'] = "../";
+if (!file_exists(__DIR__ . '/../config/db.php')) {
+    header('Location: /install/');
+    exit;
+}
 // Get the database connection file
 require_once '../config/connections.php';
 require_once '../library/functions.php';

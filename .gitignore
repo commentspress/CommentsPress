@@ -1,4 +1,5 @@
 config/connections.php
+config/db.php
 .DS_Store
 vendor
 mail/mailConfig.php

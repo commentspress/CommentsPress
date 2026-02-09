@@ -48,6 +48,17 @@ include '../common/head.php';
         <a href="/accounts/?action=forgotPassword" class="btn">Forgot Password</a>
 
       </form>
+      <?php
+      $fbRow = function_exists('getConfigData') ? getConfigData('sso_facebook_app_id') : null;
+      $goRow = function_exists('getConfigData') ? getConfigData('sso_google_client_id') : null;
+      $fb = $fbRow && isset($fbRow['data']) && $fbRow['data'] !== '';
+      $go = $goRow && isset($goRow['data']) && $goRow['data'] !== '';
+      if ($fb || $go) {
+          echo '<p><strong>Or sign in with:</strong></p>';
+          if ($fb) echo '<p><a href="/accounts/?action=oauth_start&provider=facebook" class="btn">Login with Facebook</a></p>';
+          if ($go) echo '<p><a href="/accounts/?action=oauth_start&provider=google" class="btn">Login with Google</a></p>';
+      }
+      ?>
       <h2>Not a member?</h2>
       <a href="/accounts/?action=registration" class="btn red big">Create an Account</a>
 

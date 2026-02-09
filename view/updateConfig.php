@@ -4,9 +4,9 @@ if (!defined('APP_INIT')) {
 }
 if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2) {
     header('location: /accounts/');
-} else {
-    $rows = getConfig();
+    exit;
 }
+$rows = isset($rows) ? $rows : getConfig();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -31,10 +31,11 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2)
 
                 <?php if (isset($rows) && count($rows)) { ?>
                     <h3>Config</h3>
+                    <p><a href="/admin/?action=sso">SSO Settings (Facebook / Google)</a></p>
                     <p>Edit and add configuration values. Check docs for what each value does.</p>
                     <div class="userReviewList">
                         <?php foreach ($rows as $row) { ?>
-                            <form action="/accounts/?action=updateConfig" method="post">
+                            <form action="/admin/" method="post">
                                 <div><strong><?= $row['id'] ?></strong> (Created on <?php echo date("d F, Y", strtotime($row['created_at'])) ?>):
 
                                     <input type="hidden" name="id" value="<?= $row['id'] ?>" />
@@ -51,7 +52,7 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2)
                                 </div>
                             </form>
                         <?php } ?>
-                        <form action="/accounts/?action=updateConfig" method="post">
+                        <form action="/admin/" method="post">
                             <div>
                                 <label>Name:</label>
                                 <br />

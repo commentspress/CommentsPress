@@ -4,9 +4,9 @@ if (!defined('APP_INIT')) {
 }
 if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2) {
     header('location: /accounts/');
-} else {
-    $rows = getPages();
+    exit;
 }
+$rows = isset($rows) ? $rows : getPages();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -35,7 +35,7 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2)
                     <div class="userReviewList">
                         <?php foreach ($rows as $row) { ?>
                             <div>
-                                <form action="/accounts/?action=managePages" method="post">
+                                <form action="/admin/" method="post">
 
                                     <strong><?= $row['id'] ?></strong> (Created on <?php echo date("d F, Y", strtotime($row['created_at'])) ?>) Comments=<?= $row['TotalComments'] ?>
                                     <?php
@@ -64,7 +64,7 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2)
 
                             </div>
                         <?php } ?>
-                        <form action="/accounts/?action=managePages" method="post">
+                        <form action="/admin/" method="post">
                             <div>
                                 <label>Page slug:</label>
                                 <br />
