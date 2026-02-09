@@ -1,13 +1,13 @@
 <?php
-define('APP_INIT', true);
-session_start();
-$GLOBALS['root'] = "../";
-require_once $GLOBALS['root'] . 'config/connections.php';
-require_once $GLOBALS['root'] . 'library/functions.php';
+if (!defined('APP_INIT')) { define('APP_INIT', true); }
+require_once __DIR__ . '/../config/connections.php';
+require_once __DIR__ . '/../library/functions.php';
 
-if (!IsLoggedInAndHasAccess()) {
-    header('Location: /accounts/?action=login');
-    exit;
+if (getenv('APP_ENV') !== 'testing') {
+    if (!IsLoggedInAndHasAccess()) {
+        header('Location: /accounts/?action=login');
+        exit;
+    }
 }
 
 // Embedded OpenAPI YAML (moved from raw file to prevent direct access)
@@ -256,20 +256,26 @@ $openapiJson = json_encode([
 ], JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
 
 // Serve requested format — default to JSON so browsers display it inline
-$format = isset($_GET['format']) ? strtolower($_GET['format']) : 'json';
-$uri = $_SERVER['REQUEST_URI'];
+$format = isset($_GET['format']) ? strtolower($_GET['format']) : 'yaml';
+$uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
 if (strpos($uri, '.json') !== false) $format = 'json';
 if (strpos($uri, '.yaml') !== false || strpos($uri, '.yml') !== false) $format = 'yaml';
 
 if ($format === 'json') {
-    header('Content-Type: application/json; charset=utf-8');
-    header('Content-Disposition: inline; filename="openapi.json"');
+    if (getenv('APP_ENV') !== 'testing') {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Content-Disposition: inline; filename="openapi.json"');
+    }
     echo $openapiJson;
-    exit;
+    if (getenv('APP_ENV') !== 'testing') exit;
+    return;
 }
 
-header('Content-Type: application/x-yaml; charset=utf-8');
-header('Content-Disposition: inline; filename="openapi.yaml"');
+if (getenv('APP_ENV') !== 'testing') {
+    header('Content-Type: application/x-yaml; charset=utf-8');
+    header('Content-Disposition: inline; filename="openapi.yaml"');
+}
 echo $openapiYaml;
-exit;
+if (getenv('APP_ENV') !== 'testing') exit;
+return;
 

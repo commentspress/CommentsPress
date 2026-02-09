@@ -169,7 +169,7 @@ Tests cover configuration (including `setConfigValue`), install helpers (connect
 
 Interactive API docs are available at **/docs/** (e.g. `http://localhost:8000/docs/`).
 
-- **OpenAPI spec:** `docs/openapi.yaml` (OpenAPI 3.x).
+- **OpenAPI spec:** `docs/openapi.php` (OpenAPI 3.x).
 - **How to access:** Open `/docs/` in your browser. The page loads Swagger UI from a CDN and displays the spec. All API endpoints (comments, users, form, conversations) are documented there, including paths, methods, request bodies, and JWT Bearer authentication.
 - You can also use `/?action=docs` to redirect to `/docs/`.
 
