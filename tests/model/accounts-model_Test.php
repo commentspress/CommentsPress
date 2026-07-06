@@ -1,5 +1,5 @@
 <?php
-define('APP_INIT', true);
+if (!defined('APP_INIT')) { define('APP_INIT', true); }
 require_once __DIR__ . '/../../config/connections.php';
 require_once __DIR__ . '/../../library/functions.php';
 require_once __DIR__ . '/../../model/accounts-model.php';
@@ -9,14 +9,14 @@ use PHPUnit\Framework\TestCase;
 class accounts_modelTest extends TestCase
 {
 
-    public function setUp()
+    public function setUp(): void
     {
     }
 
     public function testFindOrCreateUserByEmailExisting()
     {
         $result = findOrCreateUserByEmail('admin@me.com', 'Admin User', null);
-        $this->assertInternalType('array', $result);
+        $this->assertIsArray($result);
         $this->assertEquals('admin@me.com', $result['email']);
         $this->assertEquals('adminuser', $result['displayName']);
         $this->assertArrayNotHasKey('password', $result);

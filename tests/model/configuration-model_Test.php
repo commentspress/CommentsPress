@@ -1,5 +1,5 @@
 <?php
-define('APP_INIT', true);
+if (!defined('APP_INIT')) { define('APP_INIT', true); }
 // $GLOBALS['root'] = "";
 // run sql files
 require_once __DIR__ . '/../../config/connections.php';
@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 class configuration_modelTest extends TestCase
 {
 
-    public function setUp()
+    public function setUp(): void
     {
     }
 

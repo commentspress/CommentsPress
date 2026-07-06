@@ -1,5 +1,5 @@
 <?php
-define('APP_INIT', true);
+if (!defined('APP_INIT')) { define('APP_INIT', true); }
 /**
  * Install flow tests: settings persistence and install view/schema options.
  */
@@ -28,11 +28,11 @@ class Install_Test extends TestCase
         $viewPath = dirname(__DIR__) . '/view/install.php';
         $this->assertFileExists($viewPath);
         $content = file_get_contents($viewPath);
-        $this->assertContains('init_schema', $content);
-        $this->assertContains('load_sample_data', $content);
-        $this->assertContains('Test Connection', $content);
-        $this->assertContains('acme-db.sql', $content);
-        $this->assertContains('acme-data.sql', $content);
+        $this->assertStringContainsString('init_schema', $content);
+        $this->assertStringContainsString('load_sample_data', $content);
+        $this->assertStringContainsString('Test Connection', $content);
+        $this->assertStringContainsString('acme-db.sql', $content);
+        $this->assertStringContainsString('acme-data.sql', $content);
     }
 
     /**
@@ -43,10 +43,10 @@ class Install_Test extends TestCase
         $installPath = dirname(__DIR__) . '/install/index.php';
         $this->assertFileExists($installPath);
         $content = file_get_contents($installPath);
-        $this->assertContains('function installDatabaseExists', $content);
-        $this->assertContains('function installCreateDatabase', $content);
-        $this->assertContains('function installRunSchema', $content);
-        $this->assertContains('function installRunDataFile', $content);
-        $this->assertContains('test_connection', $content);
+        $this->assertStringContainsString('function installDatabaseExists', $content);
+        $this->assertStringContainsString('function installCreateDatabase', $content);
+        $this->assertStringContainsString('function installRunSchema', $content);
+        $this->assertStringContainsString('function installRunDataFile', $content);
+        $this->assertStringContainsString('test_connection', $content);
     }
 }

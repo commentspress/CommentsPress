@@ -1,5 +1,5 @@
 <?php
-define('APP_INIT', true);
+if (!defined('APP_INIT')) { define('APP_INIT', true); }
 // run sql files
 require_once 'config/connections.php';
 require_once 'library/functions.php';
@@ -100,6 +100,6 @@ function initData()
     }
 }
 
-// resetDb();
+resetDb();
 initSchema();
 initData();
