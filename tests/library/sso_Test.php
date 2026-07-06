@@ -1,5 +1,5 @@
 <?php
-define('APP_INIT', true);
+if (!defined('APP_INIT')) { define('APP_INIT', true); }
 require_once __DIR__ . '/../../config/connections.php';
 require_once __DIR__ . '/../../library/functions.php';
 require_once __DIR__ . '/../../model/configuration-model.php';
@@ -33,10 +33,10 @@ class sso_Test extends TestCase
         );
         $url = ssoFacebookAuthUrl('state123', $config);
         $this->assertNotEmpty($url);
-        $this->assertContains('facebook.com', $url);
-        $this->assertContains('client_id=my_app_id', $url);
-        $this->assertContains('state=state123', $url);
-        $this->assertContains('redirect_uri=', $url);
+        $this->assertStringContainsString('facebook.com', $url);
+        $this->assertStringContainsString('client_id=my_app_id', $url);
+        $this->assertStringContainsString('state=state123', $url);
+        $this->assertStringContainsString('redirect_uri=', $url);
     }
 
     public function testSsoGoogleAuthUrlWithConfig()
@@ -49,9 +49,9 @@ class sso_Test extends TestCase
         );
         $url = ssoGoogleAuthUrl('state456', $config);
         $this->assertNotEmpty($url);
-        $this->assertContains('accounts.google.com', $url);
-        $this->assertContains('client_id=my_client_id', $url);
-        $this->assertContains('state=state456', $url);
+        $this->assertStringContainsString('accounts.google.com', $url);
+        $this->assertStringContainsString('client_id=my_client_id', $url);
+        $this->assertStringContainsString('state=state456', $url);
     }
 
     public function testSsoFacebookAuthUrlEmptyWhenNotConfigured()

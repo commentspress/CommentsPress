@@ -8,7 +8,7 @@ class DocsRoute_Test extends TestCase
 {
     private $basePath;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         $this->basePath = dirname(__DIR__);
     }
@@ -25,8 +25,8 @@ class DocsRoute_Test extends TestCase
         ob_start();
         include $specPath;
         $content = ob_get_clean();
-        $this->assertContains('openapi:', $content);
-        $this->assertContains('3.0', $content);
+        $this->assertStringContainsString('openapi:', $content);
+        $this->assertStringContainsString('3.0', $content);
     }
 
     public function testOpenApiSpecContainsPaths()
@@ -35,11 +35,11 @@ class DocsRoute_Test extends TestCase
         ob_start();
         include $specPath;
         $content = ob_get_clean();
-        $this->assertContains('paths:', $content);
-        $this->assertContains('/comments/', $content);
-        $this->assertContains('/form/', $content);
-        $this->assertContains('/users/', $content);
-        $this->assertContains('/conversations/', $content);
+        $this->assertStringContainsString('paths:', $content);
+        $this->assertStringContainsString('/comments/', $content);
+        $this->assertStringContainsString('/form/', $content);
+        $this->assertStringContainsString('/users/', $content);
+        $this->assertStringContainsString('/conversations/', $content);
     }
 
     public function testDocsIndexFileExists()
@@ -50,7 +50,7 @@ class DocsRoute_Test extends TestCase
     public function testDocsIndexContainsSwaggerUi()
     {
         $content = file_get_contents($this->basePath . '/docs/index.php');
-        $this->assertContains('swagger-ui', $content);
-        $this->assertContains('openapi.yaml', $content);
+        $this->assertStringContainsString('swagger-ui', $content);
+        $this->assertStringContainsString('openapi.yaml', $content);
     }
 }
