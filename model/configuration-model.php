@@ -2,6 +2,7 @@
 if (!defined('APP_INIT')) {
   require_once '../library/defaultRouting.php';
 }
+require_once __DIR__ . '/../library/db.php';
 // configurations model
 function getContactFormEmails()
 {
@@ -98,21 +99,8 @@ function getConfig()
 function setConfigValue($name, $data)
 {
     $db = acmeConnect();
-    $driver = '';
-    try {
-        if ($db instanceof PDO) {
-            $driver = $db->getAttribute(PDO::ATTR_DRIVER_NAME);
-        }
-    } catch (Exception $e) {
-        $driver = '';
-    }
-
-    if ($driver === 'sqlite') {
-        $sql = 'INSERT OR REPLACE INTO configuration (name, data) VALUES (:name, :data)';
-    } else {
-        $sql = 'INSERT INTO configuration (name, data) VALUES (:name, :data)
-                ON DUPLICATE KEY UPDATE data = VALUES(data)';
-    }
+    // Driver-agnostic upsert keyed on the unique `name` column.
+    $sql = db_upsert_sql($db, 'configuration', array('name', 'data'), array('name'), array('data'));
 
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':name', $name, PDO::PARAM_STR);

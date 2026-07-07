@@ -1,0 +1,74 @@
+name: CI
+
+# Automated on pull requests; manual-only on main (workflow_dispatch).
+# main does NOT build automatically.
+on:
+  pull_request:
+  workflow_dispatch: {}
+
+permissions:
+  checks: write
+  contents: read
+  pull-requests: write
+  security-events: write
+  actions: read
+
+# Cancel superseded runs for the same ref (prevents duplicate parallel builds).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  unit_tests:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:5.7.29
+        ports:
+          - 33306:3306
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
+        env:
+          MYSQL_DATABASE: "testcomments"
+          MYSQL_ROOT_PASSWORD: "mysecretpw"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP with composer v2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          extensions: mbstring, pdo, pdo_mysql, sqlite, json
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Prepare config and initialize database
+        env:
+          MYSQL_HOST: localhost
+        run: |
+          cp ./config/connections-github.php ./config/connections.php
+          cp library/mailFunctions-sendGrid.php library/mailFunctions.php
+          php ./tests/initialize.php
+
+      - name: Run tests (JUnit output)
+        env:
+          MYSQL_HOST: localhost
+        run: |
+          mkdir -p test-results
+          vendor/bin/phpunit --log-junit test-results/junit.xml
+
+      - name: Publish Test Results
+        uses: EnricoMi/publish-unit-test-result-action@v2
+        if: (!cancelled())
+        with:
+          files: |
+            test-results/**/*.xml
+
+      - name: Upload test artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: test-results/
+          retention-days: 3

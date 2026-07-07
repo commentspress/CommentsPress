@@ -6,6 +6,36 @@
 define('APP_INIT', true);
 session_start();
 $GLOBALS['root'] = dirname(__DIR__) . '/';
+require_once dirname(__DIR__) . '/library/db.php';
+
+/**
+ * Supported database drivers for the installer.
+ * @return array<string,string> driver => human label
+ */
+function installSupportedDrivers()
+{
+    return array(
+        'mysql'  => 'MySQL / MariaDB',
+        'pgsql'  => 'PostgreSQL',
+        'sqlite' => 'SQLite (file)',
+    );
+}
+
+/**
+ * Absolute path to the schema file for a given driver.
+ */
+function installSchemaPath($driver)
+{
+    $root = dirname(__DIR__);
+    if ($driver === 'sqlite') {
+        return $root . '/sql/schema/sqlite.sql';
+    }
+    if ($driver === 'pgsql') {
+        return $root . '/sql/schema/pgsql.sql';
+    }
+    // mysql canonical schema (double-semicolon delimited, with triggers)
+    return $root . '/sql/acme-db.sql';
+}
 
 // Prevent re-access once fully configured
 $dbConfigFile = dirname(__DIR__) . '/config/db.php';
@@ -29,16 +59,26 @@ $messageType = '';
 
 // Test Connection: connect only; no DB creation, no SQL execution
 if ($action === 'test_connection' || $action === 'test_db') {
+    $driver = filter_input(INPUT_POST, 'db_driver', FILTER_SANITIZE_SPECIAL_CHARS) ?: 'mysql';
     $host = filter_input(INPUT_POST, 'db_server', FILTER_SANITIZE_SPECIAL_CHARS) ?: 'localhost';
     $port = filter_input(INPUT_POST, 'db_port', FILTER_SANITIZE_SPECIAL_CHARS) ?: '3306';
     $dbname = filter_input(INPUT_POST, 'db_name', FILTER_SANITIZE_SPECIAL_CHARS);
+    $sqlitePath = filter_input(INPUT_POST, 'db_sqlite_path', FILTER_SANITIZE_SPECIAL_CHARS);
     $username = filter_input(INPUT_POST, 'db_username', FILTER_SANITIZE_SPECIAL_CHARS);
     $password = filter_input(INPUT_POST, 'db_password', FILTER_SANITIZE_SPECIAL_CHARS);
-    if (empty($dbname) || empty($username)) {
-        $message = 'Database name and username are required.';
+    if ($driver === 'sqlite' ? empty($sqlitePath) : (empty($dbname) || empty($username))) {
+        $message = $driver === 'sqlite'
+            ? 'SQLite database file path is required.'
+            : 'Database name and username are required.';
         $messageType = 'error';
     } else {
-        $dsn = 'mysql:host=' . $host . ';port=' . $port . ';dbname=' . $dbname;
+        $dsn = db_build_dsn(array(
+            'driver' => $driver,
+            'server' => $host,
+            'port' => $port,
+            'dbname' => $dbname,
+            'sqlite_path' => $sqlitePath,
+        ));
         $options = array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION);
         try {
             new PDO($dsn, $username, $password, $options);
@@ -73,9 +113,11 @@ if ($action === 'test_mail') {
 }
 
 if ($action === 'save_settings') {
+    $dbDriver = filter_input(INPUT_POST, 'db_driver', FILTER_SANITIZE_SPECIAL_CHARS) ?: 'mysql';
     $dbHost = filter_input(INPUT_POST, 'db_server', FILTER_SANITIZE_SPECIAL_CHARS) ?: 'localhost';
     $dbPort = filter_input(INPUT_POST, 'db_port', FILTER_SANITIZE_SPECIAL_CHARS) ?: '3306';
     $dbName = filter_input(INPUT_POST, 'db_name', FILTER_SANITIZE_SPECIAL_CHARS);
+    $dbSqlitePath = filter_input(INPUT_POST, 'db_sqlite_path', FILTER_SANITIZE_SPECIAL_CHARS);
     $dbUser = filter_input(INPUT_POST, 'db_username', FILTER_SANITIZE_SPECIAL_CHARS);
     $dbPass = filter_input(INPUT_POST, 'db_password', FILTER_SANITIZE_SPECIAL_CHARS);
     $initSchema = filter_input(INPUT_POST, 'init_schema', FILTER_SANITIZE_SPECIAL_CHARS);
@@ -95,7 +137,11 @@ if ($action === 'save_settings') {
     $appDocumentRoot = filter_input(INPUT_POST, 'app_document_root', FILTER_SANITIZE_SPECIAL_CHARS) ?: '/';
 
     $errors = array();
-    if (empty($dbName) || empty($dbUser)) {
+    if ($dbDriver === 'sqlite') {
+        if (empty($dbSqlitePath)) {
+            $errors[] = 'SQLite database file path is required.';
+        }
+    } elseif (empty($dbName) || empty($dbUser)) {
         $errors[] = 'Database name and username are required.';
     }
     if (empty($mailHost)) {
@@ -106,19 +152,26 @@ if ($action === 'save_settings') {
         $messageType = 'error';
     } else {
         $pdo = null;
-        $dbExists = installDatabaseExists($dbHost, $dbPort, $dbUser, $dbPass, $dbName);
+        $dbDsn = db_build_dsn(array(
+            'driver' => $dbDriver,
+            'server' => $dbHost,
+            'port' => $dbPort,
+            'dbname' => $dbName,
+            'sqlite_path' => $dbSqlitePath,
+        ));
+        $options = array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION);
+        $dbExists = installDatabaseExists($dbDriver, $dbHost, $dbPort, $dbUser, $dbPass, $dbName, $dbSqlitePath);
         if ($dbExists) {
-            $dsn = 'mysql:host=' . $dbHost . ';port=' . $dbPort . ';dbname=' . $dbName;
-            $options = array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION);
+            // SQLite creates the file on connect, so it is always "reachable" here.
             try {
-                $pdo = new PDO($dsn, $dbUser, $dbPass, $options);
+                $pdo = new PDO($dbDsn, $dbUser, $dbPass, $options);
             } catch (PDOException $e) {
                 $message = 'Database connection failed: ' . htmlspecialchars($e->getMessage());
                 $messageType = 'error';
             }
         } else {
             if ($doInitSchema) {
-                $created = installCreateDatabase($dbHost, $dbPort, $dbUser, $dbPass, $dbName);
+                $created = installCreateDatabase($dbDriver, $dbHost, $dbPort, $dbUser, $dbPass, $dbName, $dbSqlitePath);
                 if ($created) {
                     $pdo = $created;
                 } else {
@@ -133,7 +186,7 @@ if ($action === 'save_settings') {
         if ($pdo !== null) {
             $stepMessages = array();
             if ($doInitSchema) {
-                $schemaResult = installRunSchema($pdo, dirname(__DIR__) . '/sql/acme-db.sql');
+                $schemaResult = installRunSchema($pdo, installSchemaPath($dbDriver));
                 if ($schemaResult['skipped']) {
                     $stepMessages[] = 'Schema: tables already exist; skipped.';
                 } elseif ($schemaResult['success']) {
@@ -158,12 +211,14 @@ if ($action === 'save_settings') {
                     $message = 'Mail test failed. Save aborted: ' . htmlspecialchars($err);
                     $messageType = 'error';
                 } else {
-                    installWriteDbConfig(dirname(__DIR__) . '/config/db.php', $dbHost, $dbPort, $dbName, $dbUser, $dbPass);
+                    installWriteDbConfig(dirname(__DIR__) . '/config/db.php', $dbDriver, $dbHost, $dbPort, $dbName, $dbUser, $dbPass, $dbSqlitePath);
                     installWriteConnections(dirname(__DIR__));
                     $settings = array(
+                        'db_driver' => $dbDriver,
                         'db_server' => $dbHost,
                         'db_port' => $dbPort,
                         'db_name' => $dbName,
+                        'db_sqlite_path' => $dbSqlitePath,
                         'db_username' => $dbUser,
                         'db_password' => $dbPass,
                         'mail_host' => $mailHost,
@@ -216,10 +271,16 @@ function installTestSmtpConnection($host, $port, $encryption, $username, $passwo
 
 /**
  * Check if database exists (and is reachable with given credentials).
+ * SQLite is file-based and is created on connect, so it always "exists".
  */
-function installDatabaseExists($host, $port, $username, $password, $dbname)
+function installDatabaseExists($driver, $host, $port, $username, $password, $dbname, $sqlitePath = '')
 {
-    $dsn = 'mysql:host=' . $host . ';port=' . $port . ';dbname=' . $dbname;
+    if ($driver === 'sqlite') {
+        // Treat an existing, non-empty file as "exists"; a missing file will be
+        // created by installCreateDatabase (connect creates it).
+        return $sqlitePath !== '' && file_exists($sqlitePath);
+    }
+    $dsn = db_build_dsn(array('driver' => $driver, 'server' => $host, 'port' => $port, 'dbname' => $dbname));
     $options = array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION);
     try {
         new PDO($dsn, $username, $password, $options);
@@ -232,17 +293,30 @@ function installDatabaseExists($host, $port, $username, $password, $dbname)
 /**
  * Create database and return PDO connected to it, or null on failure.
  */
-function installCreateDatabase($host, $port, $username, $password, $dbname)
+function installCreateDatabase($driver, $host, $port, $username, $password, $dbname, $sqlitePath = '')
 {
-    $dsn = 'mysql:host=' . $host . ';port=' . $port;
     $options = array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION);
     try {
-        $pdo = new PDO($dsn, $username, $password, $options);
+        if ($driver === 'sqlite') {
+            // Opening the DSN creates the file.
+            return new PDO(db_build_dsn(array('driver' => 'sqlite', 'sqlite_path' => $sqlitePath)), null, null, $options);
+        }
+        if ($driver === 'pgsql') {
+            // Connect to the maintenance DB, then CREATE DATABASE (no IF NOT EXISTS in pg).
+            $admin = new PDO('pgsql:host=' . $host . ';port=' . $port . ';dbname=postgres', $username, $password, $options);
+            $safeName = '"' . str_replace('"', '""', $dbname) . '"';
+            try {
+                $admin->exec('CREATE DATABASE ' . $safeName);
+            } catch (PDOException $e) {
+                // ignore "already exists"; the connect below will confirm reachability
+            }
+            return new PDO(db_build_dsn(array('driver' => 'pgsql', 'server' => $host, 'port' => $port, 'dbname' => $dbname)), $username, $password, $options);
+        }
+        // mysql / mariadb
+        $pdo = new PDO('mysql:host=' . $host . ';port=' . $port, $username, $password, $options);
         $safeName = '`' . str_replace('`', '``', $dbname) . '`';
         $pdo->exec('CREATE DATABASE IF NOT EXISTS ' . $safeName . ' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
-        $pdo->exec('USE ' . $safeName);
-        $pdo = new PDO('mysql:host=' . $host . ';port=' . $port . ';dbname=' . $dbname, $username, $password, $options);
-        return $pdo;
+        return new PDO('mysql:host=' . $host . ';port=' . $port . ';dbname=' . $dbname, $username, $password, $options);
     } catch (PDOException $e) {
         return null;
     }
@@ -250,17 +324,25 @@ function installCreateDatabase($host, $port, $username, $password, $dbname)
 
 /**
  * Run schema SQL file. Returns array('success'=>bool, 'message'=>string, 'skipped'=>bool).
- * skipped=true if configuration table already exists (idempotent).
+ * skipped=true if the configuration table already exists (idempotent).
+ *
+ * MySQL's canonical schema uses ';;' delimiters and triggers; the sqlite/pgsql
+ * schema files use standard ';' statements, so the delimiter is chosen per driver.
  */
 function installRunSchema($pdo, $sqlPath)
 {
+    $driver = db_driver($pdo);
+    // Portable "does the configuration table already exist?" check.
     try {
-        $stmt = $pdo->query("SHOW TABLES LIKE 'configuration'");
-        if ($stmt && $stmt->rowCount() > 0) {
+        $stmt = $pdo->query('SELECT 1 FROM configuration LIMIT 1');
+        if ($stmt !== false) {
             return array('success' => true, 'message' => '', 'skipped' => true);
         }
     } catch (PDOException $e) {
-        // no table, proceed
+        // table missing — proceed to create the schema
+    }
+    if (!file_exists($sqlPath)) {
+        return array('success' => false, 'message' => 'Schema file not found: ' . $sqlPath, 'skipped' => false);
     }
     $content = file_get_contents($sqlPath);
     $lines = explode("\n", $content);
@@ -271,7 +353,10 @@ function installRunSchema($pdo, $sqlPath)
             $commands .= $line . "\n";
         }
     }
-    $parts = explode(';;', $commands);
+    // MySQL canonical file is ';;'-delimited (to accommodate triggers); the
+    // other drivers use a single ';'.
+    $delimiter = ($driver === 'mysql') ? ';;' : ';';
+    $parts = explode($delimiter, $commands);
     $lastError = '';
     foreach ($parts as $sql) {
         $sql = trim($sql);
@@ -297,23 +382,34 @@ function installRunDataFile($pdo, $sqlPath)
     }
     $content = file_get_contents($sqlPath);
     $content = preg_replace('/^\s*DO\s+SLEEP\s*\([^)]+\)\s*;/mi', '-- DO SLEEP removed for install', $content);
+    // The multi-statements attribute is MySQL-only; SQLite and PostgreSQL PDO
+    // drivers accept several ';'-separated statements in one exec() natively.
+    $isMysql = (db_driver($pdo) === 'mysql') && defined('PDO::MYSQL_ATTR_MULTI_STATEMENTS');
     try {
-        $pdo->setAttribute(PDO::MYSQL_ATTR_MULTI_STATEMENTS, true);
+        if ($isMysql) {
+            $pdo->setAttribute(PDO::MYSQL_ATTR_MULTI_STATEMENTS, true);
+        }
         $pdo->exec($content);
-        $pdo->setAttribute(PDO::MYSQL_ATTR_MULTI_STATEMENTS, false);
+        if ($isMysql) {
+            $pdo->setAttribute(PDO::MYSQL_ATTR_MULTI_STATEMENTS, false);
+        }
         return array('success' => true, 'message' => '');
     } catch (PDOException $e) {
-        $pdo->setAttribute(PDO::MYSQL_ATTR_MULTI_STATEMENTS, false);
+        if ($isMysql) {
+            $pdo->setAttribute(PDO::MYSQL_ATTR_MULTI_STATEMENTS, false);
+        }
         return array('success' => false, 'message' => $e->getMessage());
     }
 }
 
-function installWriteDbConfig($path, $host, $port, $dbname, $username, $password)
+function installWriteDbConfig($path, $driver, $host, $port, $dbname, $username, $password, $sqlitePath = '')
 {
     $code = "<?php\nreturn array(\n"
+        . "  'driver' => " . var_export($driver, true) . ",\n"
         . "  'server' => " . var_export($host, true) . ",\n"
         . "  'port' => " . var_export($port, true) . ",\n"
         . "  'dbname' => " . var_export($dbname, true) . ",\n"
+        . "  'sqlite_path' => " . var_export($sqlitePath, true) . ",\n"
         . "  'username' => " . var_export($username, true) . ",\n"
         . "  'password' => " . var_export($password, true) . ",\n"
         . ");\n";
@@ -328,6 +424,7 @@ if (!defined(\'APP_INIT\')) {
     require_once __DIR__ . \'/../library/defaultRouting.php\';
 }
 $GLOBALS[\'documentRoot\'] = \'/\';
+require_once __DIR__ . \'/../library/db.php\';
 $dbConfig = require __DIR__ . \'/db.php\';
 function getConnConfig() {
     global $dbConfig;
@@ -335,12 +432,9 @@ function getConnConfig() {
 }
 function acmeConnect() {
     $config = getConnConfig();
-    $server = $config[\'server\'];
-    $dbname = $config[\'dbname\'];
     $password = isset($config[\'password\']) ? $config[\'password\'] : \'\';
     $username = isset($config[\'username\']) ? $config[\'username\'] : \'\';
-    $port = isset($config[\'port\']) ? $config[\'port\'] : \'3306\';
-    $dsn = \'mysql:host=\' . $server . \';port=\' . $port . \';dbname=\' . $dbname;
+    $dsn = db_build_dsn($config);
     $options = array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION);
     try {
         return new PDO($dsn, $username, $password, $options);
@@ -379,7 +473,8 @@ define(\'DEMO\', false);
 
 function installSaveSettings($pdo, $settings)
 {
-    $stmt = $pdo->prepare('INSERT INTO configuration (name, data) VALUES (:name, :data) ON DUPLICATE KEY UPDATE data = VALUES(data)');
+    $sql = db_upsert_sql($pdo, 'configuration', array('name', 'data'), array('name'), array('data'));
+    $stmt = $pdo->prepare($sql);
     foreach ($settings as $name => $value) {
         $stmt->execute(array(':name' => $name, ':data' => $value));
     }

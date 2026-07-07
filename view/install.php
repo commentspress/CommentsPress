@@ -30,31 +30,62 @@
 
                 <div class="box">
                     <div class="box-title">Database connection</div>
+                    <?php $selectedDriver = filter_input(INPUT_POST, 'db_driver') ?: 'mysql'; ?>
                     <div class="form-block">
-                        <label>Host</label>
-                        <input type="text" name="db_server" value="<?php echo htmlspecialchars(filter_input(INPUT_POST, 'db_server') ?: 'localhost'); ?>" required>
+                        <label>Database type</label>
+                        <select name="db_driver" id="db_driver" onchange="cpToggleDbDriver()">
+                            <option value="mysql"<?php echo $selectedDriver === 'mysql' ? ' selected' : ''; ?>>MySQL / MariaDB</option>
+                            <option value="pgsql"<?php echo $selectedDriver === 'pgsql' ? ' selected' : ''; ?>>PostgreSQL</option>
+                            <option value="sqlite"<?php echo $selectedDriver === 'sqlite' ? ' selected' : ''; ?>>SQLite (file)</option>
+                        </select>
                     </div>
-                    <div class="form-block">
-                        <label>Port</label>
-                        <input type="text" name="db_port" value="<?php echo htmlspecialchars(filter_input(INPUT_POST, 'db_port') ?: '3306'); ?>">
+                    <div class="cp-server-fields">
+                        <div class="form-block">
+                            <label>Host</label>
+                            <input type="text" name="db_server" value="<?php echo htmlspecialchars(filter_input(INPUT_POST, 'db_server') ?: 'localhost'); ?>">
+                        </div>
+                        <div class="form-block">
+                            <label>Port</label>
+                            <input type="text" name="db_port" value="<?php echo htmlspecialchars(filter_input(INPUT_POST, 'db_port') ?: '3306'); ?>">
+                        </div>
+                        <div class="form-block">
+                            <label>Database name *</label>
+                            <input type="text" name="db_name" value="<?php echo htmlspecialchars(filter_input(INPUT_POST, 'db_name')); ?>">
+                        </div>
+                        <div class="form-block">
+                            <label>Username *</label>
+                            <input type="text" name="db_username" value="<?php echo htmlspecialchars(filter_input(INPUT_POST, 'db_username')); ?>">
+                        </div>
+                        <div class="form-block">
+                            <label>Password</label>
+                            <input type="password" name="db_password" value="<?php echo htmlspecialchars(filter_input(INPUT_POST, 'db_password')); ?>">
+                        </div>
                     </div>
-                    <div class="form-block">
-                        <label>Database name *</label>
-                        <input type="text" name="db_name" value="<?php echo htmlspecialchars(filter_input(INPUT_POST, 'db_name')); ?>" required>
-                    </div>
-                    <div class="form-block">
-                        <label>Username *</label>
-                        <input type="text" name="db_username" value="<?php echo htmlspecialchars(filter_input(INPUT_POST, 'db_username')); ?>" required>
-                    </div>
-                    <div class="form-block">
-                        <label>Password</label>
-                        <input type="password" name="db_password" value="<?php echo htmlspecialchars(filter_input(INPUT_POST, 'db_password')); ?>">
+                    <div class="cp-sqlite-fields">
+                        <div class="form-block">
+                            <label>SQLite database file path *</label>
+                            <input type="text" name="db_sqlite_path" value="<?php echo htmlspecialchars(filter_input(INPUT_POST, 'db_sqlite_path')); ?>" placeholder="/var/www/data/commentspress.sqlite">
+                            <span class="hint">Absolute path to the SQLite file. It will be created if it does not exist.</span>
+                        </div>
                     </div>
                     <div class="form-actions">
                         <button type="submit" name="test_connection_btn" value="1">Test Connection</button>
                         <span class="hint">Tests connection only; does not create the database or run any SQL.</span>
                     </div>
                 </div>
+                <script>
+                    function cpToggleDbDriver() {
+                        var driver = document.getElementById('db_driver').value;
+                        var isSqlite = driver === 'sqlite';
+                        document.querySelectorAll('.cp-server-fields').forEach(function (el) {
+                            el.style.display = isSqlite ? 'none' : '';
+                        });
+                        document.querySelectorAll('.cp-sqlite-fields').forEach(function (el) {
+                            el.style.display = isSqlite ? '' : 'none';
+                        });
+                    }
+                    document.addEventListener('DOMContentLoaded', cpToggleDbDriver);
+                </script>
 
                 <div class="box">
                     <div class="box-title">Database initialization</div>

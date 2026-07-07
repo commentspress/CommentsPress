@@ -1,5 +1,12 @@
 name: FTP Deploy
 
+permissions:
+  checks: write
+  contents: read
+  pull-requests: write
+  security-events: write
+  actions: read
+
 # Cancel in-progress workflows when a new workflow is created. Should only apply to PRs.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}

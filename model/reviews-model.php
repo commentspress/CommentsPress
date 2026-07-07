@@ -206,7 +206,7 @@ function deleteUserComment($id)
     $db = acmeConnect();
     // The SQL statement to be used with the database
     $sql = '
-    UPDATE `comments` SET `deleted_at`=NOW() WHERE id = :reviewId';
+    UPDATE `comments` SET `deleted_at`=CURRENT_TIMESTAMP WHERE id = :reviewId';
     // echo $sql;
     // exit();
     $stmt = $db->prepare($sql);
@@ -227,7 +227,7 @@ function moderateComment($input)
     $db = acmeConnect();
     // The SQL statement to be used with the database
     $sql = '
-    UPDATE `comments` SET  `reviewed_at`=NOW(), `approved`=:approved WHERE id=:id';
+    UPDATE `comments` SET  `reviewed_at`=CURRENT_TIMESTAMP, `approved`=:approved WHERE id=:id';
 
     $stmt = $db->prepare($sql);
 
