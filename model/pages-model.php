@@ -8,7 +8,7 @@ function getPages()
 {
     $db = acmeConnect();
     // echo 'test33';
-    $sql = 'SELECT p.*, IFNULL(COUNT(c.id), 0) as "TotalComments" FROM pages p LEFT OUTER JOIN comments c ON p.id = c.pageId
+    $sql = 'SELECT p.*, COALESCE(COUNT(c.id), 0) as "TotalComments" FROM pages p LEFT OUTER JOIN comments c ON p.id = c.pageId
     GROUP BY p.id
     ORDER BY p.slug;';
     // echo $sql;
@@ -72,7 +72,7 @@ function deletePage($id){
     $db = acmeConnect();
     // The SQL statement to be used with the database
     $sql = '
-    UPDATE `pages` SET `deleted_at`=NOW() WHERE id = :id';
+    UPDATE `pages` SET `deleted_at`=CURRENT_TIMESTAMP WHERE id = :id';
     // echo $sql;
     // exit();
     $stmt = $db->prepare($sql);

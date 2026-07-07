@@ -179,14 +179,15 @@ See the `rest/` folder for example HTTP requests (comments, registration, contac
 
 ## Requirements
 
-- PHP 7+
-- MySQL (or compatible)
+- PHP 7.4+
+- A database: **MySQL/MariaDB, PostgreSQL, or SQLite** (choose the driver on the install page)
 - Composer (for running the unit tests)
 - Mail provider (SendGrid, SMTP, etc.) if you use mail features
 
 ## Features
 
 - ✅ First-time install page with DB and mail connection tests
+- ✅ **Multi-database support: MySQL/MariaDB, PostgreSQL, and SQLite** (selectable at install)
 - ✅ Database-backed configuration (DB, mail, app, SSO)
 - ✅ JWT authentication (adhocore/php-jwt)
 - ✅ Configuration flags

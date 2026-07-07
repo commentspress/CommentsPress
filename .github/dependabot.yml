@@ -1,5 +1,25 @@
+# Generic, reusable Dependabot configuration.
+#
+# Enabled here: github-actions and composer (this is a PHP project with GitHub
+# Actions workflows). The remaining ecosystems are included as ready-to-use
+# templates — uncomment the block if/when the project adopts that toolchain.
+# Dependabot simply ignores ecosystems whose manifest files are absent.
 version: 2
 updates:
+  # --- GitHub Actions (always) ---
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "github-actions"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # --- PHP / Composer ---
   - package-ecosystem: "composer"
     directory: "/"
     schedule:
@@ -8,6 +28,35 @@ updates:
     labels:
       - "dependencies"
       - "composer"
-    allow:
-      - dependency-type: "all"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     # You can add reviewers or target-branch if needed
+
+  # --- Node / npm (uncomment if the project uses Node) ---
+  # - package-ecosystem: "npm"
+  #   directory: "/"
+  #   schedule:
+  #     interval: "weekly"
+  #   open-pull-requests-limit: 5
+
+  # --- .NET / NuGet (uncomment if the project uses .NET) ---
+  # - package-ecosystem: "nuget"
+  #   directory: "/"
+  #   schedule:
+  #     interval: "weekly"
+  #   open-pull-requests-limit: 5
+
+  # --- Python / pip (uncomment if the project uses Python) ---
+  # - package-ecosystem: "pip"
+  #   directory: "/"
+  #   schedule:
+  #     interval: "weekly"
+  #   open-pull-requests-limit: 5
+
+  # --- Rust / Cargo (uncomment if the project uses Rust) ---
+  # - package-ecosystem: "cargo"
+  #   directory: "/"
+  #   schedule:
+  #     interval: "weekly"
+  #   open-pull-requests-limit: 5

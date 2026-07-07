@@ -3,6 +3,7 @@ if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
 require_once 'error_responses.php';
+require_once __DIR__ . '/db.php';
 require_once 'jwt/ValidatesJWT.php';
 require_once 'jwt/JWTException.php';
 require_once 'jwt/JWT.php';
@@ -26,13 +27,11 @@ function getNavList($categories, $directoryURI)
 
 function generateUuid()
 {
-    $db = acmeConnect();
-    $sql = "SELECT replace(uuid(),'-','') as 'id';";
-    $stmt = $db->prepare($sql);
-    $stmt->execute();
-    $prodInfo = $stmt->fetch(PDO::FETCH_ASSOC);
-    $stmt->closeCursor();
-    return $prodInfo['id'];
+    // 32-char hex identifier (128 bits of entropy), matching the varchar(32)
+    // id columns. Generated in PHP so it is independent of the database driver
+    // (the old implementation ran MySQL's uuid(), which is not portable to
+    // SQLite or PostgreSQL).
+    return bin2hex(random_bytes(16));
 }
 
 /**
