@@ -48,8 +48,27 @@ if (isset($_SESSION['loggedin'])) {
                     echo '<p><a href="/admin/?action=moderate">Moderate</a></p>';
                     // link to API docs (Swagger UI) for admins
                     echo '<p><a href="/docs/swagger.php">API Docs (Swagger)</a></p>';
+                    // database maintenance
+                    if (function_exists('migrator_current_version') && function_exists('acmeConnect')) {
+                        $dbVersion = null;
+                        $pendingCount = null;
+                        try {
+                            $adminDb = acmeConnect();
+                            $dbVersion = migrator_current_version($adminDb);
+                            $pendingCount = count(migrator_pending($adminDb, migrator_dir()));
+                        } catch (\Throwable $th) {
+                            // ignore; show upgrade link regardless
+                        }
+                        echo '<p><a href="/admin/?action=upgradeDb">Upgrade Database</a>';
+                        if ($pendingCount !== null) {
+                            echo ' <span class="hint">(schema ' . htmlspecialchars($dbVersion ?: 'none')
+                                . ($pendingCount > 0 ? ', ' . (int) $pendingCount . ' pending' : ', up to date') . ')</span>';
+                        }
+                        echo '</p>';
+                    }
                 }
                 ?>
+                <p class="hint">CommentsPress v<?php echo htmlspecialchars(defined('APP_VERSION') ? APP_VERSION : 'unknown'); ?></p>
 
                 <?php if (isset($reviewArray) && count($reviewArray)) { ?>
                     <h3>Manage Your Comments</h3>

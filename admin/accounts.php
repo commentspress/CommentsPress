@@ -74,6 +74,30 @@ switch ($action) {
         }
         include $GLOBALS['root'] . 'view/managePages.php';
         break;
+    case 'upgradeDb':
+        try {
+            $migrationResults = migrator_run(acmeConnect(), migrator_dir());
+            $applied = array();
+            $failed = array();
+            foreach ($migrationResults as $mr) {
+                if ($mr['status'] === 'error') {
+                    $failed[] = $mr['version'] . ' (' . $mr['message'] . ')';
+                } else {
+                    $applied[] = $mr['version'] . '_' . $mr['name'] . ' [' . $mr['status'] . ']';
+                }
+            }
+            if (!empty($failed)) {
+                $_SESSION['message'] = "<p class='notice'>Database upgrade error on: " . htmlspecialchars(implode(', ', $failed)) . "</p>";
+            } elseif (empty($applied)) {
+                $_SESSION['message'] = "<p class='notice'>Database already up to date (version " . htmlspecialchars(migrator_current_version(acmeConnect()) ?: 'unknown') . ").</p>";
+            } else {
+                $_SESSION['message'] = "<p class='notice'>Database upgraded: " . htmlspecialchars(implode(', ', $applied)) . "</p>";
+            }
+        } catch (\Throwable $th) {
+            $_SESSION['message'] = "<p class='notice'>Database upgrade failed: " . htmlspecialchars($th->getMessage()) . "</p>";
+        }
+        include $GLOBALS['root'] . 'view/admin.php';
+        break;
     case 'contactForms':
         include $GLOBALS['root'] . 'view/contactForms.php';
         break;

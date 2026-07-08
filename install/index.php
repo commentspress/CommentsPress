@@ -7,6 +7,7 @@ define('APP_INIT', true);
 session_start();
 $GLOBALS['root'] = dirname(__DIR__) . '/';
 require_once dirname(__DIR__) . '/library/db.php';
+require_once dirname(__DIR__) . '/library/migrator.php';
 
 /**
  * Supported database drivers for the installer.
@@ -196,6 +197,17 @@ if ($action === 'save_settings') {
                     $messageType = 'error';
                     $stepMessages = array();
                 }
+            }
+            // Record the schema version and apply any migrations beyond the
+            // baseline (the freshly-created schema is adopted as 0001).
+            if ($messageType !== 'error') {
+                $migrationResults = migrator_run($pdo, migrator_dir());
+                foreach ($migrationResults as $mr) {
+                    if ($mr['status'] === 'error') {
+                        $stepMessages[] = 'Migration ' . $mr['version'] . ' warning: ' . $mr['message'];
+                    }
+                }
+                $stepMessages[] = 'Database at version ' . (migrator_current_version($pdo) ?: 'unknown') . '.';
             }
             if (!empty($stepMessages) && ($messageType !== 'error') && $doLoadSampleData) {
                 $dataResult = installRunDataFile($pdo, dirname(__DIR__) . '/sql/acme-data.sql');

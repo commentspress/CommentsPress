@@ -11,6 +11,7 @@
   - [Install page behaviour](#install-page-behaviour)
   - [Manual setup without install page](#manual-setup-without-install-page)
 - [Configuration & deployment](#configuration--deployment)
+- [Database migrations & versioning](#database-migrations--versioning)
 - [SSO (Facebook & Google login)](#sso-facebook--google-login)
   - [Settings stored in DB](#settings-stored-in-db)
   - [How to get Facebook OAuth credentials](#how-to-get-facebook-oauth-credentials)
@@ -94,6 +95,26 @@ return array(
   - **SSO Settings (Facebook / Google)** — edit OAuth2 credentials for social login (see below).
 - **Mail:** If you use SendGrid, copy `library/mailFunctions-sendGrid.php` to `library/mailFunctions.php` and set the SendGrid key in configuration (or in install).
 - **Deploy:** Copy the project to your host; exclude `assets`, `rest`, `mail` if not needed. Ensure `config/db.php` and `config/connections.php` are present and not committed (they are in `.gitignore`).
+
+## Database migrations & versioning
+
+The schema is managed by ordered migration files in `migrations/` (e.g.
+`0001_init.php`). Applied migrations are tracked in the `schema_version` table,
+and the current app version lives in the `VERSION` file at the project root.
+
+- **Fresh install:** the install page creates the schema and records the version
+  automatically — nothing extra to do.
+- **Upgrading an existing install:** after deploying new files, either run the
+  CLI or click **Admin → Upgrade Database**:
+
+```bash
+php bin/migrate.php status   # show current / applied / pending migrations
+php bin/migrate.php          # apply all pending migrations
+```
+
+Running migrations is idempotent (safe to re-run). Installs that predate the
+migrator have their existing schema adopted as the baseline (`0001`)
+automatically, so upgrading never tries to recreate existing tables.
 
 ## SSO (Facebook & Google login)
 
@@ -188,6 +209,7 @@ See the `rest/` folder for example HTTP requests (comments, registration, contac
 
 - ✅ First-time install page with DB and mail connection tests
 - ✅ **Multi-database support: MySQL/MariaDB, PostgreSQL, and SQLite** (selectable at install)
+- ✅ **Versioned schema migrations** (`php bin/migrate.php`, or **Admin → Upgrade Database**)
 - ✅ Database-backed configuration (DB, mail, app, SSO)
 - ✅ JWT authentication (adhocore/php-jwt)
 - ✅ Configuration flags
