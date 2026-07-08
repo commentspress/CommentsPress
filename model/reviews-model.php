@@ -267,6 +267,87 @@ function updateReview(
 }
 
 /**
+ * Return the current vote (row) a user has cast on a comment, or false.
+ */
+function getUserVote($commentId, $userId)
+{
+    $db = acmeConnect();
+    $sql = 'SELECT * FROM commentVotes WHERE commentId = :cid AND userId = :uid';
+    $stmt = $db->prepare($sql);
+    $stmt->bindValue(':cid', $commentId, PDO::PARAM_STR);
+    $stmt->bindValue(':uid', $userId, PDO::PARAM_STR);
+    $stmt->execute();
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    $stmt->closeCursor();
+    return $row;
+}
+
+/**
+ * Cast (or change) a user's vote on a comment. $value must be -1, 0, or 1.
+ * One vote per user per comment. Returns the aggregate score after voting.
+ */
+function voteComment($commentId, $userId, $value)
+{
+    $db = acmeConnect();
+    $existing = getUserVote($commentId, $userId);
+    if ($existing && isset($existing['id'])) {
+        $sql = 'UPDATE commentVotes SET value = :value, updated_at = CURRENT_TIMESTAMP WHERE id = :id';
+        $stmt = $db->prepare($sql);
+        $stmt->bindValue(':value', $value, PDO::PARAM_INT);
+        $stmt->bindValue(':id', $existing['id'], PDO::PARAM_STR);
+        $stmt->execute();
+        $stmt->closeCursor();
+    } else {
+        $id = generateUuid();
+        $sql = 'INSERT INTO commentVotes (id, commentId, userId, value) VALUES (:id, :cid, :uid, :value)';
+        $stmt = $db->prepare($sql);
+        $stmt->bindValue(':id', $id, PDO::PARAM_STR);
+        $stmt->bindValue(':cid', $commentId, PDO::PARAM_STR);
+        $stmt->bindValue(':uid', $userId, PDO::PARAM_STR);
+        $stmt->bindValue(':value', $value, PDO::PARAM_INT);
+        $stmt->execute();
+        $stmt->closeCursor();
+    }
+    return getCommentVoteScore($commentId);
+}
+
+/**
+ * Aggregate vote score (sum of values) for a comment.
+ */
+function getCommentVoteScore($commentId)
+{
+    $db = acmeConnect();
+    $sql = 'SELECT COALESCE(SUM(value), 0) as score FROM commentVotes WHERE commentId = :cid';
+    $stmt = $db->prepare($sql);
+    $stmt->bindValue(':cid', $commentId, PDO::PARAM_STR);
+    $stmt->execute();
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    $stmt->closeCursor();
+    return (int) ($row ? $row['score'] : 0);
+}
+
+/**
+ * Flag a comment as spam or offensive. Returns rows changed.
+ */
+function flagComment($commentId, $userId, $message, $type = 'spam')
+{
+    if ($type !== 'spam' && $type !== 'offensive') {
+        $type = 'spam';
+    }
+    $db = acmeConnect();
+    $sql = 'INSERT INTO flaggedComment (commentId, userId, message, type) VALUES (:cid, :uid, :msg, :type)';
+    $stmt = $db->prepare($sql);
+    $stmt->bindValue(':cid', $commentId, PDO::PARAM_STR);
+    $stmt->bindValue(':uid', $userId, PDO::PARAM_STR);
+    $stmt->bindValue(':msg', $message, PDO::PARAM_STR);
+    $stmt->bindValue(':type', $type, PDO::PARAM_STR);
+    $stmt->execute();
+    $rowsChanged = $stmt->rowCount();
+    $stmt->closeCursor();
+    return $rowsChanged;
+}
+
+/**
  * add a review to a product by client id
  */
 function addReview($reviewText, $reviewDate, $invId, $clientId)

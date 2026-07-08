@@ -18,6 +18,7 @@
   - [How to get Google OAuth credentials](#how-to-get-google-oauth-credentials)
   - [Login page](#login-page)
 - [Admin section](#admin-section)
+- [REST API v1](#rest-api-v1)
 - [API documentation](#api-documentation)
 - [Testing](#testing)
 - [Documentation](#documentation)
@@ -186,6 +187,32 @@ php vendor/bin/phpunit --filter testPageComments
 
 Tests cover configuration (including `setConfigValue`), install helpers (connection test, schema/sample data, DB creation), SSO helpers (config and auth URL building with mocks), account model (e.g. `findOrCreateUserByEmail`), and the `/docs` route.
 
+## REST API v1
+
+A path-based, versioned JSON API is available under **`/api/v1`** (Apache
+rewrite via `api/.htaccess`; keep the legacy `?action=` endpoints for backward
+compatibility). Authentication uses JWT **Bearer** tokens.
+
+| Method & path | Auth | Purpose |
+|---|---|---|
+| `POST /api/v1/auth/login` | – | Returns `access_token` + `refresh_token` |
+| `POST /api/v1/auth/register` | – | Create a user |
+| `POST /api/v1/auth/refresh` | – | Exchange a refresh token for new tokens |
+| `GET /api/v1/me` | Bearer | Current user |
+| `GET /api/v1/pages/{slug}/comments` | optional | Nested comments; `?page=&per_page=&sort=oldest\|newest&max_depth=` |
+| `POST /api/v1/pages/{slug}/comments` | Bearer | Create a comment/reply (`body`, optional `parentId`) |
+| `PATCH /api/v1/comments/{id}` | Bearer | Edit your comment |
+| `DELETE /api/v1/comments/{id}` | Bearer | Soft-delete (author or moderator) |
+| `POST /api/v1/comments/{id}/vote` | Bearer | Vote `-1\|0\|1`, returns score |
+| `POST /api/v1/comments/{id}/flag` | Bearer | Flag `spam`/`offensive` |
+| `GET /api/v1/moderation/queue` | Moderator | Pending comments |
+| `POST /api/v1/comments/{id}/approve` \| `/reject` | Moderator | Moderate |
+
+- **List envelope:** `{ "data": [...], "meta": { total, page, per_page, total_pages }, "page_info": {...} }`.
+- **Errors:** `{ "error": { "code": "...", "message": "..." } }`.
+- **Rate limiting:** write requests are limited per IP (`X-RateLimit-*` headers; `429` when exceeded).
+- Running behind `php -S` (no Apache) requires a small router script to map `/api/*` to `api/index.php`; production uses the bundled `.htaccess`.
+
 ## API documentation
 
 Interactive API docs are available at **/docs/** (e.g. `http://localhost:8000/docs/`).
@@ -210,6 +237,7 @@ See the `rest/` folder for example HTTP requests (comments, registration, contac
 - ✅ First-time install page with DB and mail connection tests
 - ✅ **Multi-database support: MySQL/MariaDB, PostgreSQL, and SQLite** (selectable at install)
 - ✅ **Versioned schema migrations** (`php bin/migrate.php`, or **Admin → Upgrade Database**)
+- ✅ **REST API v1** under `/api/v1`: nested comments with pagination, voting, flagging, moderation, JWT access+refresh tokens, and per-IP rate limiting
 - ✅ Database-backed configuration (DB, mail, app, SSO)
 - ✅ JWT authentication (adhocore/php-jwt)
 - ✅ Configuration flags

@@ -23,9 +23,242 @@ servers:
     description: Relative to your deployment (e.g. http://localhost:8000)
 
 paths:
+  # ==================== REST API v1 (path-based) ====================
+  /api/v1:
+    get:
+      tags: [v1]
+      summary: API root / capability discovery
+      responses:
+        '200':
+          description: API metadata (name, version)
+
+  /api/v1/auth/login:
+    post:
+      tags: [v1 auth]
+      summary: Log in, returns access + refresh tokens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200':
+          description: Token pair and user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { type: object }
+                  access_token: { type: string }
+                  refresh_token: { type: string }
+                  token_type: { type: string, example: Bearer }
+                  expires_in: { type: integer }
+        '400': { description: Invalid credentials }
+
+  /api/v1/auth/register:
+    post:
+      tags: [v1 auth]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName, email, password]
+              properties:
+                displayName: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, description: "8+ chars incl. upper, lower, number, symbol" }
+      responses:
+        '201': { description: Created }
+        '409': { description: Email already exists }
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [v1 auth]
+      summary: Exchange a refresh token for a new token pair
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refresh_token: { type: string }
+      responses:
+        '200': { description: New token pair }
+        '401': { description: Invalid/expired refresh token }
+
+  /api/v1/me:
+    get:
+      tags: [v1 auth]
+      security: [{ bearerAuth: [] }]
+      summary: Current authenticated user
+      responses:
+        '200': { description: User profile }
+        '401': { description: Unauthorized }
+
+  /api/v1/pages/{slug}/comments:
+    get:
+      tags: [v1 comments]
+      summary: List a page's comments (nested, paginated)
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+        - { name: sort, in: query, schema: { type: string, enum: [oldest, newest], default: oldest } }
+        - { name: max_depth, in: query, schema: { type: integer }, description: "Limit reply nesting; omit for unlimited, 0 for flat" }
+      responses:
+        '200':
+          description: Paginated comment tree
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { type: object } }
+                  meta:
+                    type: object
+                    properties:
+                      total: { type: integer }
+                      page: { type: integer }
+                      per_page: { type: integer }
+                      total_pages: { type: integer }
+                  page_info: { type: object }
+    post:
+      tags: [v1 comments]
+      security: [{ bearerAuth: [] }]
+      summary: Create a comment (optionally a reply via parentId)
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string }
+                parentId: { type: string, nullable: true }
+      responses:
+        '201': { description: Created comment }
+        '403': { description: Comments locked }
+        '429': { description: Rate limited }
+
+  /api/v1/comments/{id}:
+    patch:
+      tags: [v1 comments]
+      security: [{ bearerAuth: [] }]
+      summary: Edit your own comment
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [body], properties: { body: { type: string } } }
+      responses:
+        '200': { description: Updated }
+        '403': { description: Not the author }
+        '404': { description: Not found }
+    delete:
+      tags: [v1 comments]
+      security: [{ bearerAuth: [] }]
+      summary: Soft-delete your own comment (moderators may delete any)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Deleted }
+        '403': { description: Not the author }
+
+  /api/v1/comments/{id}/vote:
+    post:
+      tags: [v1 comments]
+      security: [{ bearerAuth: [] }]
+      summary: Up/down/clear vote on a comment
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value]
+              properties: { value: { type: integer, enum: [-1, 0, 1] } }
+      responses:
+        '200':
+          description: Aggregate score
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  commentId: { type: string }
+                  score: { type: integer }
+                  your_vote: { type: integer }
+
+  /api/v1/comments/{id}/flag:
+    post:
+      tags: [v1 comments]
+      security: [{ bearerAuth: [] }]
+      summary: Flag a comment as spam or offensive
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                message: { type: string }
+                type: { type: string, enum: [spam, offensive], default: spam }
+      responses:
+        '201': { description: Flagged }
+
+  /api/v1/moderation/queue:
+    get:
+      tags: [v1 moderation]
+      security: [{ bearerAuth: [] }]
+      summary: List unapproved comments (moderator only)
+      responses:
+        '200': { description: Queue of pending comments }
+        '403': { description: Moderator access required }
+
+  /api/v1/comments/{id}/approve:
+    post:
+      tags: [v1 moderation]
+      security: [{ bearerAuth: [] }]
+      summary: Approve a comment (moderator only)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Approved }
+        '403': { description: Moderator access required }
+
+  /api/v1/comments/{id}/reject:
+    post:
+      tags: [v1 moderation]
+      security: [{ bearerAuth: [] }]
+      summary: Reject a comment (moderator only)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Rejected }
+        '403': { description: Moderator access required }
+
+  # ==================== Legacy endpoints (deprecated) ====================
   /comments/:
     post:
-      summary: Comments API
+      deprecated: true
+      summary: Comments API (legacy)
       description: |
         Use query or body `action` with one of: get, submit, mod, del, moderate.
       requestBody:
