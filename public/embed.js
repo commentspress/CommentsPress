@@ -25,7 +25,8 @@
   var host = (data.host || new URL(script.src).origin).replace(/\/+$/, '');
   var client = data.client || 'default';
   var slug = data.slug || (location.pathname + location.search) || '/';
-  var targetId = data.target || 'commentspress';
+  var widget = (data.widget || 'comments').toLowerCase(); // 'comments' | 'chat'
+  var targetId = data.target || (widget === 'chat' ? 'commentspress-chat' : 'commentspress');
 
   var mount = document.getElementById(targetId);
   if (!mount) {
@@ -34,8 +35,9 @@
     script.parentNode.insertBefore(mount, script);
   }
 
-  var src = host + '/embed/comments.php?client=' + encodeURIComponent(client) +
-            '&slug=' + encodeURIComponent(slug);
+  var src = widget === 'chat'
+    ? host + '/embed/chat.php?client=' + encodeURIComponent(client)
+    : host + '/embed/comments.php?client=' + encodeURIComponent(client) + '&slug=' + encodeURIComponent(slug);
 
   var iframe = document.createElement('iframe');
   iframe.src = src;

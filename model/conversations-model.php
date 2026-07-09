@@ -28,57 +28,67 @@ function getMessage($id)
     return $prodInfo;
 }
 
-function startThread(){
-    $id = generateUuid();
-    // Create a connection object using the acme connection function
-    $db = acmeConnect();
-    // The SQL statement
-    $sql = 'INSERT INTO threads(id)
-    values(:id);';
-    // echo $sql;
-    $stmt = $db->prepare($sql);
-
-    // $stmt->bindValue(':id', $id, PDO::PARAM_STR);
-    $stmt->bindValue(':id', $id, PDO::PARAM_STR);
-
-    // // Create the prepared statement using the acme connection
-
-    // Insert the data
-    $stmt->execute();
-    // Ask how many rows changed as a result of our insert
-    $rowsChanged = $stmt->rowCount();
-    // Close the database interaction
-    $stmt->closeCursor();
-    // Return the indication of success (rows changed)
-    $result = array('rowsChanged' => $rowsChanged, 'lastId' => $id);
-    return $result;
-}
-function sendMessage($conversationId, $message)
+function startThread($clientId = null, $email = null)
 {
-    // $id = generateUuid();
-    // Create a connection object using the acme connection function
+    $id = generateUuid();
     $db = acmeConnect();
-    // The SQL statement
-    $sql = 'INSERT INTO `conversations`(`threadId`, `message`)
-        VALUES (:parentId, :message)';
-    // echo $sql;
+    $sql = 'INSERT INTO threads(id, clientId, email) values(:id, :clientId, :email);';
     $stmt = $db->prepare($sql);
+    $stmt->bindValue(':id', $id, PDO::PARAM_STR);
+    $stmt->bindValue(':clientId', $clientId, $clientId === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    $stmt->bindValue(':email', $email, $email === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    $stmt->execute();
+    $rowsChanged = $stmt->rowCount();
+    $stmt->closeCursor();
+    return array('rowsChanged' => $rowsChanged, 'lastId' => $id);
+}
 
-    // $stmt->bindValue(':id', $id, PDO::PARAM_STR);
+/**
+ * Append a message to a thread. $userId identifies an authenticated author
+ * (e.g. an admin/agent reply); null for anonymous/visitor or bot messages.
+ */
+function sendMessage($conversationId, $message, $userId = null)
+{
+    $db = acmeConnect();
+    $sql = 'INSERT INTO `conversations`(`threadId`, `message`, `userId`)
+        VALUES (:parentId, :message, :userId)';
+    $stmt = $db->prepare($sql);
     $stmt->bindValue(':parentId', $conversationId, PDO::PARAM_STR);
     $stmt->bindValue(':message', $message, PDO::PARAM_STR);
-
-
-    // // Create the prepared statement using the acme connection
-
-    // Insert the data
+    $stmt->bindValue(':userId', $userId, $userId === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
     $stmt->execute();
-    // Ask how many rows changed as a result of our insert
     $rowsChanged = $stmt->rowCount();
     $id = $db->lastinsertid();
-    // Close the database interaction
     $stmt->closeCursor();
-    // Return the indication of success (rows changed)
-    $result = array('rowsChanged' => $rowsChanged, 'lastId' => $id);
-    return $result;
+    return array('rowsChanged' => $rowsChanged, 'lastId' => $id);
+}
+
+/** Fetch a thread's header row (id, clientId, email, created_at) or false. */
+function getThread($threadId)
+{
+    $db = acmeConnect();
+    $stmt = $db->prepare('SELECT * FROM threads WHERE id = :id');
+    $stmt->bindValue(':id', $threadId, PDO::PARAM_STR);
+    $stmt->execute();
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    $stmt->closeCursor();
+    return $row;
+}
+
+/** List threads for a client (most recent first) with a message count. */
+function listThreads($clientId = null)
+{
+    $db = acmeConnect();
+    $clientClause = $clientId !== null ? ' WHERE t.clientId = :cid' : '';
+    $sql = 'SELECT t.id, t.email, t.created_at, COUNT(c.id) as messageCount
+            FROM threads t LEFT JOIN conversations c ON c.threadId = t.id' . $clientClause . '
+            GROUP BY t.id, t.email, t.created_at ORDER BY t.created_at DESC';
+    $stmt = $db->prepare($sql);
+    if ($clientId !== null) {
+        $stmt->bindValue(':cid', $clientId, PDO::PARAM_STR);
+    }
+    $stmt->execute();
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $stmt->closeCursor();
+    return $rows;
 }

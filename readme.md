@@ -307,6 +307,18 @@ colors, light/dark/auto mode, avatar shape) plus a sanitized **custom CSS**
 field. Configure these under **Admin → Clients**; each client row has
 **Preview widget** and **theme.css** links.
 
+**Chat widget:** add `data-widget="chat"` to the loader script to embed a chat
+box (served by `/embed/chat.php`) instead of comments. Configure the bot per
+client (**Admin → Clients** settings): `chatbotMode` = `keyword` (rules like
+`hours|open=We're open 9–5`, with an optional `chatbotFallback`/`chatbotGreeting`)
+or `webhook` (`chatbotWebhook` → your endpoint / LLM proxy, which returns
+`{ "reply": "…" }`). Visitor messages with no bot answer email the client's
+contact address; moderators read and join threads under **Admin → Conversations**.
+
+**Contact form:** `POST /api/v1/contact` with `{ email, subject, message }`
+(include an empty `website` honeypot field). Submissions are stored per client
+and emailed to that client's `contactFormEmails`.
+
 **Build your own UI instead:** the API is CORS-enabled and accepts a public
 `X-Client-Slug` header (or `?client=`), so a SPA can call `/api/v1` directly.
 See `examples/react/` and `examples/vue/` (headless, CDN, no build step) and
@@ -330,6 +342,8 @@ See the `rest/` folder for example HTTP requests (comments, registration, contac
 - ✅ **Versioned schema migrations** (`php bin/migrate.php`, or **Admin → Upgrade Database**)
 - ✅ **REST API v1** under `/api/v1`: nested comments with pagination, voting, flagging, moderation, JWT access+refresh tokens, and per-IP rate limiting
 - ✅ **Embeddable widget**: one-line `embed.js` loader + auto-resizing iframe, per-client theming (colors, dark mode, custom CSS), popup SSO, and headless React/Vue examples
+- ✅ **Chat widget & chatbot**: embeddable chat (`data-widget="chat"`) on the conversations store, with a pluggable responder (keyword rules or a webhook/LLM proxy), moderator inbox, and human handoff
+- ✅ **Contact forms**: honeypot-protected, per-client recipients, JSON API
 - ✅ **Multi-client / multi-tenant**: serve many sites from one install, each with its own API key, allowed origins, and settings
 - ✅ **Per-client roles** (user / author / moderator / admin, plus global superadmin) with a role-hierarchy authorization check
 - ✅ **Moderation tools**: spam heuristics with auto-hold (banned words, link flooding; pluggable Akismet-style hook), flagged-comment queue, bulk approve/reject, and moderator email notifications

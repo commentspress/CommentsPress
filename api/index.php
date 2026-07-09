@@ -30,12 +30,16 @@ require_once $appRoot . '/library/router.php';
 require_once $appRoot . '/library/rate_limit.php';
 require_once $appRoot . '/library/spam.php';
 require_once $appRoot . '/library/notifications.php';
+require_once $appRoot . '/library/chatbot.php';
+require_once $appRoot . '/library/contact.php';
 require_once $appRoot . '/model/reviews-model.php';
 require_once $appRoot . '/model/pages-model.php';
 require_once $appRoot . '/model/accounts-model.php';
 require_once $appRoot . '/model/configuration-model.php';
 require_once $appRoot . '/model/clients-model.php';
 require_once $appRoot . '/model/roles-model.php';
+require_once $appRoot . '/model/conversations-model.php';
+require_once $appRoot . '/model/form-model.php';
 
 // ---- Resolve the tenant (client) for this request ----
 // X-Client-Key header, then Origin match, then the default client. A false
@@ -446,6 +450,103 @@ $router->post('/v1/comments/{id}/reject', function ($params) use ($cpClientId) {
 });
 
 // ---------------------------------------------------------------------------
+// Chat / conversations (chatbot + human handoff)
+// ---------------------------------------------------------------------------
+$router->get('/v1/chat/config', function () use ($cpClient) {
+    // Public: what the chat widget needs to render (mode + greeting).
+    api_send(array(
+        'enabled'  => chatbot_mode($cpClient) !== 'off',
+        'greeting' => chatbot_greeting($cpClient),
+    ), 200);
+});
+
+$router->post('/v1/chat/threads', function () use ($cpClientId) {
+    $body = api_read_json_body();
+    $email = isset($body['email']) ? trim((string) $body['email']) : null;
+    $outcome = startThread($cpClientId, $email ?: null);
+    if (isset($outcome['rowsChanged']) && $outcome['rowsChanged'] === 1) {
+        api_send(array('threadId' => $outcome['lastId']), 201);
+    }
+    api_error(500, 'server_error', 'Could not start conversation.');
+});
+
+$router->get('/v1/chat/threads/{id}', function ($params) use ($cpClientId) {
+    $thread = getThread($params['id']);
+    if (!$thread || ($cpClientId !== null && isset($thread['clientId']) && $thread['clientId'] !== null && $thread['clientId'] != $cpClientId)) {
+        api_error(404, 'not_found', 'Conversation not found.');
+    }
+    api_send(array('threadId' => $params['id'], 'messages' => getConversation($params['id'])), 200);
+});
+
+$router->post('/v1/chat/threads/{id}/messages', function ($params) use ($cpClient, $cpClientId) {
+    $threadId = $params['id'];
+    $thread = getThread($threadId);
+    if (!$thread || ($cpClientId !== null && isset($thread['clientId']) && $thread['clientId'] !== null && $thread['clientId'] != $cpClientId)) {
+        api_error(404, 'not_found', 'Conversation not found.');
+    }
+    $body = api_read_json_body();
+    $message = isset($body['message']) ? trim((string) $body['message']) : '';
+    if ($message === '') {
+        api_error(400, 'bad_request', 'message is required.');
+    }
+    // Authenticated moderators posting are recorded as agents.
+    $user = api_current_user(true);
+    $userId = ($user && api_is_moderator($user, $cpClientId)) ? $user['id'] : null;
+
+    $sent = sendMessage($threadId, $message, $userId);
+    if (!isset($sent['rowsChanged']) || $sent['rowsChanged'] !== 1) {
+        api_error(500, 'server_error', 'Could not send message.');
+    }
+
+    // Bot auto-reply (visitor messages only — not agent replies).
+    $botReply = null;
+    if ($userId === null) {
+        $botReply = chatbot_respond($message, $cpClient);
+        if ($botReply !== null && $botReply !== '') {
+            sendMessage($threadId, $botReply, null);
+        } elseif ($cpClientId !== null && function_exists('contact_notify')) {
+            // No bot answer: nudge the client's contact address (best-effort).
+            contact_notify($cpClient, 'New chat message awaiting reply', $message, isset($thread['email']) ? (string) $thread['email'] : '');
+        }
+    }
+
+    api_send(array('messages' => getConversation($threadId), 'botReply' => $botReply), 201);
+});
+
+$router->get('/v1/chat/threads', function () use ($cpClientId) {
+    // Moderator: list conversations for this client.
+    $user = api_current_user();
+    if (!api_is_moderator($user, $cpClientId)) {
+        api_error(403, 'forbidden', 'Moderator access required.');
+    }
+    $threads = listThreads($cpClientId);
+    api_send(array('data' => $threads, 'meta' => array('total' => count($threads))), 200);
+});
+
+// ---------------------------------------------------------------------------
+// Contact form
+// ---------------------------------------------------------------------------
+$router->post('/v1/contact', function () use ($cpClient, $cpClientId) {
+    $body = api_read_json_body();
+    // Honeypot: pretend success, drop silently.
+    if (contact_is_honeypot_filled($body)) {
+        api_send(array('status' => 'received'), 201);
+    }
+    $email = isset($body['email']) ? trim((string) $body['email']) : '';
+    $subject = isset($body['subject']) ? trim((string) $body['subject']) : '';
+    $message = isset($body['message']) ? trim((string) $body['message']) : '';
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $message === '') {
+        api_error(400, 'bad_request', 'A valid email and a message are required.');
+    }
+    $rows = submitForm($subject, $message, $email, $cpClientId);
+    if ($rows >= 1) {
+        contact_notify($cpClient, $subject !== '' ? $subject : 'Contact form', $message, $email);
+        api_send(array('status' => 'received'), 201);
+    }
+    api_error(500, 'server_error', 'Could not submit the form.');
+});
+
+// ---------------------------------------------------------------------------
 // API root — capability discovery
 // ---------------------------------------------------------------------------
 $router->get('/', function () {
@@ -479,4 +580,11 @@ if ($matched['handler'] === null) {
     }
     api_error(405, 'method_not_allowed', 'Method not allowed for this endpoint.');
 }
-call_user_func($matched['handler'], $matched['params']);
+try {
+    call_user_func($matched['handler'], $matched['params']);
+} catch (\Throwable $e) {
+    // Any unhandled error becomes a clean JSON 500 (not a raw fatal). DEBUG
+    // surfaces the message; otherwise stay generic.
+    $detail = (defined('DEBUG') && DEBUG) ? $e->getMessage() : 'Internal server error.';
+    api_error(500, 'server_error', $detail);
+}
