@@ -26,12 +26,12 @@ function getPageStatus($slug, $clientId = null)
     // slug may exist independently per client. When null, behavior is unscoped
     // (single-tenant / legacy callers).
     $pageWhere = 'p.slug = :slug' . ($clientId !== null ? ' AND p.clientId = :cid' : '');
-    $sql = 'SELECT (SELECT c.data FROM configuration  c WHERE c.name = "manualPages") as "manualPages",
-    (SELECT c.data FROM configuration  c WHERE c.name = "unlimitedReplies") as "unlimitedReplies",
-    (SELECT c.data FROM configuration  c WHERE c.name = "moderateComments") as "moderateComments",
-    (SELECT p.id FROM pages p WHERE ' . $pageWhere . ') as id,
-    (SELECT p.deleted_at FROM pages p WHERE ' . $pageWhere . ') as deletedAt,
-    (SELECT p.lockedComments FROM pages p WHERE ' . $pageWhere . ') as lockedComments';
+    $sql = "SELECT (SELECT c.data FROM configuration  c WHERE c.name = 'manualPages') as \"manualPages\",
+    (SELECT c.data FROM configuration  c WHERE c.name = 'unlimitedReplies') as \"unlimitedReplies\",
+    (SELECT c.data FROM configuration  c WHERE c.name = 'moderateComments') as \"moderateComments\",
+    (SELECT p.id FROM pages p WHERE " . $pageWhere . ') as id,
+    (SELECT p.deleted_at FROM pages p WHERE ' . $pageWhere . ') as "deletedAt",
+    (SELECT p.lockedComments FROM pages p WHERE ' . $pageWhere . ') as "lockedComments"';
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':slug', $slug, PDO::PARAM_STR);
     if ($clientId !== null) {
@@ -78,7 +78,7 @@ function getPageComments($slug, $moderatedComments, $userId, $isAdmin, $clientId
     $db = acmeConnect();
     $approvedText = $moderatedComments ? "c.approved, c.reviewed_at, " : "";
     $clientClause = $clientId !== null ? ' and p.clientId = :cid' : '';
-    $sql = 'SELECT c.id, c.commentText, c.parentId, u.displayName, ' . $approvedText . 'c.created_at, c.updated_at, c.userId
+    $sql = 'SELECT c.id, c.commentText AS "commentText", c.parentId AS "parentId", u.displayName AS "displayName", ' . $approvedText . 'c.created_at, c.updated_at, c.userId AS "userId"
         FROM comments c join pages p on c.pageId = p.id join users u on u.id = c.userId WHERE p.slug = :slug and p.deleted_at  is null and c.deleted_at is null' . $clientClause;
     // if not admin and moderated query by approved or user id
     if (!$isAdmin && $moderatedComments) {
@@ -208,7 +208,7 @@ function getReview($reviewId)
 function deleteReview($reviewId)
 {
     $db = acmeConnect();
-    $sql = 'DELETE FROM `comments` WHERE id = :reviewId';
+    $sql = 'DELETE FROM comments WHERE id = :reviewId';
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':reviewId', $reviewId, PDO::PARAM_STR);
     $stmt->execute();
@@ -226,7 +226,7 @@ function updateUserComment($id, $body)
     // The SQL statement to be used with the database
     // reset approved if it's been updated
     $sql = '
-    UPDATE `comments` SET `commentText`=:reviewText, `approved`=0 WHERE id = :reviewId';
+    UPDATE comments SET commentText=:reviewText, approved=0 WHERE id = :reviewId';
     // echo $sql;
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':reviewId', $id, PDO::PARAM_STR);
@@ -246,7 +246,7 @@ function deleteUserComment($id)
     $db = acmeConnect();
     // The SQL statement to be used with the database
     $sql = '
-    UPDATE `comments` SET `deleted_at`=CURRENT_TIMESTAMP WHERE id = :reviewId';
+    UPDATE comments SET deleted_at=CURRENT_TIMESTAMP WHERE id = :reviewId';
     // echo $sql;
     // exit();
     $stmt = $db->prepare($sql);
@@ -267,7 +267,7 @@ function moderateComment($input)
     $db = acmeConnect();
     // The SQL statement to be used with the database
     $sql = '
-    UPDATE `comments` SET  `reviewed_at`=CURRENT_TIMESTAMP, `approved`=:approved WHERE id=:id';
+    UPDATE comments SET  reviewed_at=CURRENT_TIMESTAMP, approved=:approved WHERE id=:id';
 
     $stmt = $db->prepare($sql);
 
@@ -292,7 +292,7 @@ function updateReview(
     $db = acmeConnect();
     // The SQL statement to be used with the database
     $sql = '
-    UPDATE `reviews` SET `reviewText`=:reviewText,`reviewDate`=:reviewDate,`invId`=:invId,`clientId`=:clientId WHERE reviewId = :reviewId';
+    UPDATE reviews SET reviewText=:reviewText,reviewDate=:reviewDate,invId=:invId,clientId=:clientId WHERE reviewId = :reviewId';
 
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':reviewId', $reviewId, PDO::PARAM_INT);
@@ -395,7 +395,7 @@ function addReview($reviewText, $reviewDate, $invId, $clientId)
     // Create a connection object using the acme connection function
     $db = acmeConnect();
     // The SQL statement
-    $sql = 'INSERT INTO `reviews` (`reviewText`, `reviewDate`, `invId`, `clientId`) VALUES (:reviewText, :reviewDate, :invId, :clientId)';
+    $sql = 'INSERT INTO reviews (reviewText, reviewDate, invId, clientId) VALUES (:reviewText, :reviewDate, :invId, :clientId)';
 
     // Create the prepared statement using the acme connection
     $stmt = $db->prepare($sql);

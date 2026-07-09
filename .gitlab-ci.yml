@@ -88,3 +88,82 @@ mysql:
     reports:
       junit: test-results/junit.xml
   coverage: '/Lines:\s*([0-9]+\.[0-9]+)%/'
+
+# MariaDB integration (same wire protocol/tooling as the mysql job, different service image).
+mariadb:
+  <<: *mr_rules
+  stage: test
+  image: php:7.4
+  interruptible: true
+  resource_group: ci-mariadb
+  services:
+    - name: mariadb:11
+      alias: mariadb
+  variables:
+    APP_ENV: "testing"
+    DB_DRIVER: "mariadb"
+    DB_SERVER: "mariadb"
+    DB_PORT: "3306"
+    MYSQL_DATABASE: "testcomments"
+    MYSQL_ROOT_PASSWORD: "mysecretpw"
+  before_script:
+    - apt-get update -y
+    - apt-get install -y git unzip zlib1g-dev libzip-dev libxml2-dev pkg-config default-mysql-client
+    - docker-php-ext-install pdo pdo_mysql
+    - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+    - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+    - composer install --prefer-dist --no-interaction --no-progress
+    - cp ./config/connections-ci.php ./config/connections.php
+    - cp library/mailFunctions-sendGrid.php library/mailFunctions.php || true
+  script:
+    - until mysqladmin ping -h "$DB_SERVER" -u root -p"$DB_PASSWORD" --silent; do echo "waiting for mariadb"; sleep 1; done
+    - php ./tests/initialize.php
+    - mkdir -p test-results
+    - vendor/bin/phpunit --configuration phpunit.xml --log-junit test-results/junit.xml
+  artifacts:
+    when: always
+    paths:
+      - test-results/
+    expire_in: 3 days
+    reports:
+      junit: test-results/junit.xml
+
+# PostgreSQL integration.
+postgres:
+  <<: *mr_rules
+  stage: test
+  image: php:7.4
+  interruptible: true
+  resource_group: ci-postgres
+  services:
+    - name: postgres:16
+      alias: postgres
+  variables:
+    APP_ENV: "testing"
+    DB_DRIVER: "pgsql"
+    DB_SERVER: "postgres"
+    DB_PORT: "5432"
+    DB_USERNAME: "postgres"
+    POSTGRES_DB: "testcomments"
+    POSTGRES_PASSWORD: "mysecretpw"
+  before_script:
+    - apt-get update -y
+    - apt-get install -y git unzip zlib1g-dev libzip-dev libxml2-dev pkg-config libpq-dev postgresql-client
+    - docker-php-ext-install pdo pdo_pgsql
+    - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+    - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+    - composer install --prefer-dist --no-interaction --no-progress
+    - cp ./config/connections-ci.php ./config/connections.php
+    - cp library/mailFunctions-sendGrid.php library/mailFunctions.php || true
+  script:
+    - until pg_isready -h "$DB_SERVER" -U "$DB_USERNAME"; do echo "waiting for postgres"; sleep 1; done
+    - php ./tests/initialize.php
+    - mkdir -p test-results
+    - vendor/bin/phpunit --configuration phpunit.xml --log-junit test-results/junit.xml
+  artifacts:
+    when: always
+    paths:
+      - test-results/
+    expire_in: 3 days
+    reports:
+      junit: test-results/junit.xml
