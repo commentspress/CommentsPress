@@ -21,6 +21,7 @@
   - [Login page](#login-page)
 - [Admin section](#admin-section)
 - [REST API v1](#rest-api-v1)
+- [Embedding comments](#embedding-comments)
 - [API documentation](#api-documentation)
 - [Testing](#testing)
 - [Documentation](#documentation)
@@ -282,6 +283,35 @@ Interactive API docs are available at **/docs/** (e.g. `http://localhost:8000/do
 - **How to access:** Open `/docs/` in your browser. The page loads Swagger UI from a CDN and displays the spec. All API endpoints (comments, users, form, conversations) are documented there, including paths, methods, request bodies, and JWT Bearer authentication.
 - You can also use `/?action=docs` to redirect to `/docs/`.
 
+## Embedding comments
+
+Drop comments onto any page with a one-line loader (Disqus-style):
+
+```html
+<div id="commentspress"></div>
+<script src="https://YOURHOST/public/embed.js"
+        data-host="https://YOURHOST"
+        data-client="blog1"
+        data-slug="my-article"></script>
+```
+
+- `data-client` — the client (tenant) **slug**; `data-slug` — the page id
+  (defaults to the current pathname); `data-host` — your CommentsPress origin.
+- The loader injects an **auto-resizing iframe** served by
+  `/embed/comments.php`, which renders the nested thread from `/api/v1`, lets
+  readers sign in via the SSO **popup** flow, and posts comments/replies/votes.
+
+**Theming** is per client. `/embed/theme.css.php?client=<slug>` serves CSS
+custom properties built from the client's theme settings (accent/background/text
+colors, light/dark/auto mode, avatar shape) plus a sanitized **custom CSS**
+field. Configure these under **Admin → Clients**; each client row has
+**Preview widget** and **theme.css** links.
+
+**Build your own UI instead:** the API is CORS-enabled and accepts a public
+`X-Client-Slug` header (or `?client=`), so a SPA can call `/api/v1` directly.
+See `examples/react/` and `examples/vue/` (headless, CDN, no build step) and
+`examples/iframe.html` (the loader).
+
 ## Documentation
 
 See the `rest/` folder for example HTTP requests (comments, registration, contact forms).
@@ -299,6 +329,7 @@ See the `rest/` folder for example HTTP requests (comments, registration, contac
 - ✅ **Multi-database support: MySQL/MariaDB, PostgreSQL, and SQLite** (selectable at install)
 - ✅ **Versioned schema migrations** (`php bin/migrate.php`, or **Admin → Upgrade Database**)
 - ✅ **REST API v1** under `/api/v1`: nested comments with pagination, voting, flagging, moderation, JWT access+refresh tokens, and per-IP rate limiting
+- ✅ **Embeddable widget**: one-line `embed.js` loader + auto-resizing iframe, per-client theming (colors, dark mode, custom CSS), popup SSO, and headless React/Vue examples
 - ✅ **Multi-client / multi-tenant**: serve many sites from one install, each with its own API key, allowed origins, and settings
 - ✅ **Per-client roles** (user / author / moderator / admin, plus global superadmin) with a role-hierarchy authorization check
 - ✅ **Moderation tools**: spam heuristics with auto-hold (banned words, link flooding; pluggable Akismet-style hook), flagged-comment queue, bulk approve/reject, and moderator email notifications

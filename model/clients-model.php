@@ -193,6 +193,19 @@ function resolveClientFromRequest()
                 return $client;
             }
         }
+        // Public tenant selector by slug (X-Client-Slug header or ?client=). Safe
+        // to expose (like a Disqus shortname); used by the embed widget so its
+        // API calls resolve to the right tenant without shipping the API key.
+        $slug = isset($_SERVER['HTTP_X_CLIENT_SLUG']) ? trim($_SERVER['HTTP_X_CLIENT_SLUG']) : '';
+        if ($slug === '' && isset($_GET['client'])) {
+            $slug = trim((string) $_GET['client']);
+        }
+        if ($slug !== '') {
+            $client = getClientBySlug(preg_replace('/[^a-zA-Z0-9_-]/', '', $slug));
+            if ($client) {
+                return $client;
+            }
+        }
         $origin = isset($_SERVER['HTTP_ORIGIN']) ? trim($_SERVER['HTTP_ORIGIN']) : '';
         if ($origin !== '') {
             $client = getClientByOrigin($origin);

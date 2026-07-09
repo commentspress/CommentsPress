@@ -54,7 +54,7 @@ if (in_array('*', $cpAllowedList, true)) {
     header('Vary: Origin');
 }
 header('Access-Control-Allow-Methods: GET,POST,PATCH,DELETE,OPTIONS');
-header('Access-Control-Allow-Headers: Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Client-Key');
+header('Access-Control-Allow-Headers: Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Client-Key, X-Client-Slug');
 header('Content-type: application/json');
 
 $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';

@@ -110,6 +110,17 @@ switch ($action) {
             'moderateComments'  => filter_input(INPUT_POST, 'moderateComments') ? true : false,
             'unlimitedReplies'  => filter_input(INPUT_POST, 'unlimitedReplies') ? true : false,
         );
+        // Optional embed theme tokens (see library/embed.php).
+        foreach (array('theme_colorBg', 'theme_colorText', 'theme_colorAccent', 'theme_mode', 'theme_avatarShape') as $themeKey) {
+            $tv = filter_input(INPUT_POST, $themeKey, FILTER_SANITIZE_SPECIAL_CHARS);
+            if ($tv !== null && $tv !== '') {
+                $settings[$themeKey] = $tv;
+            }
+        }
+        $customCss = filter_input(INPUT_POST, 'customCss', FILTER_UNSAFE_RAW);
+        if ($customCss !== null && $customCss !== '') {
+            $settings['customCss'] = $customCss;
+        }
         if (empty($name) || empty($slug)) {
             $_SESSION['message'] = "<p class='notice'>Client name and slug are required.</p>";
         } else {
