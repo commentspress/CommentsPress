@@ -8,7 +8,7 @@ function getContactFormEmails()
 {
     $db = acmeConnect();
     // echo 'test33';
-    $sql = 'SELECT * FROM configuration WHERE name = "contactFormEmails"';
+    $sql = "SELECT * FROM configuration WHERE name = 'contactFormEmails'";
     // echo $sql;
     $stmt = $db->prepare($sql);
     $stmt->execute();

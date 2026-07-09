@@ -9,7 +9,7 @@ if (!defined('APP_INIT')) {
 function getClient($clientEmail)
 {
     $db = acmeConnect();
-    $sql = 'SELECT id, displayName, email, clientLevel, password FROM users WHERE email = :email';
+    $sql = 'SELECT id, displayName AS "displayName", email, clientLevel AS "clientLevel", password FROM users WHERE email = :email';
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':email', $clientEmail, PDO::PARAM_STR);
     $stmt->execute();

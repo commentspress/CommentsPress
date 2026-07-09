@@ -26,12 +26,12 @@ function getPageStatus($slug, $clientId = null)
     // slug may exist independently per client. When null, behavior is unscoped
     // (single-tenant / legacy callers).
     $pageWhere = 'p.slug = :slug' . ($clientId !== null ? ' AND p.clientId = :cid' : '');
-    $sql = 'SELECT (SELECT c.data FROM configuration  c WHERE c.name = "manualPages") as "manualPages",
-    (SELECT c.data FROM configuration  c WHERE c.name = "unlimitedReplies") as "unlimitedReplies",
-    (SELECT c.data FROM configuration  c WHERE c.name = "moderateComments") as "moderateComments",
-    (SELECT p.id FROM pages p WHERE ' . $pageWhere . ') as id,
-    (SELECT p.deleted_at FROM pages p WHERE ' . $pageWhere . ') as deletedAt,
-    (SELECT p.lockedComments FROM pages p WHERE ' . $pageWhere . ') as lockedComments';
+    $sql = "SELECT (SELECT c.data FROM configuration  c WHERE c.name = 'manualPages') as \"manualPages\",
+    (SELECT c.data FROM configuration  c WHERE c.name = 'unlimitedReplies') as \"unlimitedReplies\",
+    (SELECT c.data FROM configuration  c WHERE c.name = 'moderateComments') as \"moderateComments\",
+    (SELECT p.id FROM pages p WHERE " . $pageWhere . ') as id,
+    (SELECT p.deleted_at FROM pages p WHERE ' . $pageWhere . ') as "deletedAt",
+    (SELECT p.lockedComments FROM pages p WHERE ' . $pageWhere . ') as "lockedComments"';
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':slug', $slug, PDO::PARAM_STR);
     if ($clientId !== null) {
@@ -78,7 +78,7 @@ function getPageComments($slug, $moderatedComments, $userId, $isAdmin, $clientId
     $db = acmeConnect();
     $approvedText = $moderatedComments ? "c.approved, c.reviewed_at, " : "";
     $clientClause = $clientId !== null ? ' and p.clientId = :cid' : '';
-    $sql = 'SELECT c.id, c.commentText, c.parentId, u.displayName, ' . $approvedText . 'c.created_at, c.updated_at, c.userId
+    $sql = 'SELECT c.id, c.commentText AS "commentText", c.parentId AS "parentId", u.displayName AS "displayName", ' . $approvedText . 'c.created_at, c.updated_at, c.userId AS "userId"
         FROM comments c join pages p on c.pageId = p.id join users u on u.id = c.userId WHERE p.slug = :slug and p.deleted_at  is null and c.deleted_at is null' . $clientClause;
     // if not admin and moderated query by approved or user id
     if (!$isAdmin && $moderatedComments) {
