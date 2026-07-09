@@ -21,6 +21,7 @@ require_once '../model/accounts-model.php';
 require_once '../model/pages-model.php';
 require_once '../model/reviews-model.php';
 require_once '../model/configuration-model.php';
+require_once '../model/clients-model.php';
 
 if (!IsLoggedInAndHasAccess(2)) {
     header('Location: /accounts/');

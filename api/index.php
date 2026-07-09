@@ -1,0 +1,407 @@
+<?php
+/**
+ * CommentsPress REST API v1 front controller.
+ *
+ * All /api/* requests are rewritten here (see api/.htaccess). Routes are
+ * path-based and versioned under /api/v1. The legacy ?action= endpoints under
+ * /comments/ and /users/ remain for backward compatibility.
+ *
+ * Response envelope and helpers live in library/api.php; routing in
+ * library/router.php; rate limiting in library/rate_limit.php.
+ */
+
+define('APP_INIT', true);
+// NB: at global scope a plain $root would alias $GLOBALS['root'] and clobber the
+// trailing slash the connection files expect, so use a distinctly-named local.
+$appRoot = dirname(__DIR__);
+$GLOBALS['root'] = $appRoot . '/';
+
+if (!file_exists($appRoot . '/config/db.php') || !file_exists($appRoot . '/config/connections.php')) {
+    header('Content-type: application/json');
+    http_response_code(503);
+    echo json_encode(array('error' => array('code' => 'not_installed', 'message' => 'Application is not configured. Visit /install/.')));
+    exit;
+}
+
+require_once $appRoot . '/config/connections.php';
+require_once $appRoot . '/library/functions.php';
+require_once $appRoot . '/library/api.php';
+require_once $appRoot . '/library/router.php';
+require_once $appRoot . '/library/rate_limit.php';
+require_once $appRoot . '/model/reviews-model.php';
+require_once $appRoot . '/model/pages-model.php';
+require_once $appRoot . '/model/accounts-model.php';
+require_once $appRoot . '/model/configuration-model.php';
+require_once $appRoot . '/model/clients-model.php';
+
+// ---- Resolve the tenant (client) for this request ----
+// X-Client-Key header, then Origin match, then the default client. A false
+// result (e.g. pre-multi-client database) means unscoped/legacy behavior.
+$cpClient = resolveClientFromRequest();
+$cpClientId = ($cpClient && isset($cpClient['id'])) ? $cpClient['id'] : null;
+
+// ---- Per-client CORS ----
+$cpOrigin = isset($_SERVER['HTTP_ORIGIN']) ? trim($_SERVER['HTTP_ORIGIN']) : '';
+$cpAllowed = $cpClient && isset($cpClient['allowedOrigins']) ? (string) $cpClient['allowedOrigins'] : Allowed_Origins;
+$cpAllowedList = array_map('trim', explode(',', $cpAllowed));
+if (in_array('*', $cpAllowedList, true)) {
+    header('Access-Control-Allow-Origin: *');
+} elseif ($cpOrigin !== '' && in_array($cpOrigin, $cpAllowedList, true)) {
+    header('Access-Control-Allow-Origin: ' . $cpOrigin);
+    header('Vary: Origin');
+}
+header('Access-Control-Allow-Methods: GET,POST,PATCH,DELETE,OPTIONS');
+header('Access-Control-Allow-Headers: Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Client-Key');
+header('Content-type: application/json');
+
+$method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
+if ($method === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
+
+// ---- Resolve the route path (strip the /api prefix and query string) ----
+$uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/';
+$path = parse_url($uri, PHP_URL_PATH);
+$path = preg_replace('#^.*?/api#', '', $path); // everything up to and including /api
+if ($path === '' || $path === false) {
+    $path = '/';
+}
+
+// ---- Authentication helper (access-token bearer) ----
+/**
+ * @param bool $optional when true, returns null instead of erroring if no/invalid token
+ * @return array|null user row (password stripped)
+ */
+function api_current_user($optional = false)
+{
+    $token = getBearerToken();
+    if (empty($token)) {
+        if ($optional) {
+            return null;
+        }
+        api_error(401, 'unauthorized', 'Authentication required.');
+    }
+    try {
+        $jwt = new \Ahc\Jwt\JWT(SECRET, 'HS256', cp_access_ttl());
+        $payload = $jwt->decode($token);
+    } catch (\Throwable $e) {
+        if ($optional) {
+            return null;
+        }
+        api_error(401, 'invalid_token', 'Invalid or expired token.');
+    }
+    if (isset($payload['typ']) && $payload['typ'] !== 'access') {
+        api_error(401, 'invalid_token', 'Not an access token.');
+    }
+    $email = isset($payload['email']) ? $payload['email'] : null;
+    $client = $email ? getClient($email) : null;
+    if (!$client || !isset($client['id'])) {
+        if ($optional) {
+            return null;
+        }
+        api_error(401, 'unauthorized', 'User not found.');
+    }
+    unset($client['password']);
+    return $client;
+}
+
+/** @return bool whether the user row is a moderator/admin (clientLevel >= 2). */
+function api_is_moderator($user)
+{
+    return $user && isset($user['clientLevel']) && (int) $user['clientLevel'] >= 2;
+}
+
+$router = new Router();
+
+// ---------------------------------------------------------------------------
+// Auth
+// ---------------------------------------------------------------------------
+$router->post('/v1/auth/login', function ($params) {
+    $body = api_read_json_body();
+    $email = checkEmail(isset($body['email']) ? $body['email'] : '');
+    $password = isset($body['password']) ? $body['password'] : '';
+    if (empty($email) || $password === '') {
+        api_error(400, 'bad_request', 'Valid email and password are required.');
+    }
+    $client = getClient($email);
+    if (!$client || !isset($client['id']) || !password_verify($password, $client['password'])) {
+        api_error(400, 'invalid_credentials', 'Invalid user or password.');
+    }
+    unset($client['password']);
+    $tokens = cp_issue_tokens($client, SECRET);
+    api_send(array('user' => $client) + $tokens, 200);
+});
+
+$router->post('/v1/auth/register', function ($params) {
+    $body = api_read_json_body();
+    $displayName = isset($body['displayName']) ? $body['displayName'] : '';
+    $email = checkEmail(isset($body['email']) ? $body['email'] : '');
+    $password = isset($body['password']) ? $body['password'] : '';
+    if (empty($displayName) || empty($email) || !checkPassword($password)) {
+        api_error(400, 'bad_request', 'Valid email, password (8+ chars, mixed case, number, symbol) and displayName are required.');
+    }
+    if (checkExistingEmail($email)) {
+        api_error(409, 'email_exists', 'That email address already exists.');
+    }
+    $hashed = password_hash($password, PASSWORD_DEFAULT);
+    $outcome = regClient($email, $displayName, $hashed);
+    if ($outcome !== 1) {
+        api_error(500, 'server_error', 'Error registering user.');
+    }
+    api_send(array('status' => 'created'), 201);
+});
+
+$router->post('/v1/auth/refresh', function ($params) {
+    $body = api_read_json_body();
+    $refresh = isset($body['refresh_token']) ? $body['refresh_token'] : getBearerToken();
+    $payload = cp_decode_refresh($refresh, SECRET);
+    if ($payload === null || empty($payload['email'])) {
+        api_error(401, 'invalid_token', 'Invalid or expired refresh token.');
+    }
+    $client = getClient($payload['email']);
+    if (!$client || !isset($client['id'])) {
+        api_error(401, 'unauthorized', 'User not found.');
+    }
+    unset($client['password']);
+    $tokens = cp_issue_tokens($client, SECRET);
+    api_send($tokens, 200);
+});
+
+$router->get('/v1/me', function ($params) {
+    $user = api_current_user();
+    api_send($user, 200);
+});
+
+// ---------------------------------------------------------------------------
+// Comments
+// ---------------------------------------------------------------------------
+$router->get('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $cpClientId) {
+    $slug = $params['slug'];
+    $user = api_current_user(true);
+    $userId = $user ? $user['id'] : null;
+    $isAdmin = api_is_moderator($user);
+
+    $pageData = getPageStatus($slug, $cpClientId);
+    $moderated = clientSettingBool($cpClient, 'moderateComments', isset($pageData['moderateComments']) && $pageData['moderateComments'] == 'true');
+    if (isset($pageData['id']) && $pageData['id'] != null) {
+        $pageData['exists'] = true;
+    } else {
+        $pageData['exists'] = false;
+    }
+    unset($pageData['id']);
+
+    $tree = getPageComments($slug, $moderated, $userId, $isAdmin, $cpClientId);
+
+    $page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
+    $perPage = isset($_GET['per_page']) ? (int) $_GET['per_page'] : 20;
+    $perPage = min(max($perPage, 1), 100);
+    $sort = isset($_GET['sort']) ? $_GET['sort'] : 'oldest';
+    $maxDepth = isset($_GET['max_depth']) && $_GET['max_depth'] !== '' ? (int) $_GET['max_depth'] : null;
+
+    $tree = api_sort_tree($tree, $sort);
+    $sliced = api_paginate($tree, $page, $perPage);
+    $items = api_prune_depth($sliced['items'], $maxDepth);
+
+    $envelope = api_list($items, $sliced['total'], $sliced['page'], $sliced['per_page']);
+    $envelope['page_info'] = $pageData;
+    api_send($envelope, 200);
+});
+
+$router->post('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $cpClientId) {
+    $user = api_current_user();
+    $userId = $user['id'];
+    $slug = $params['slug'];
+    $body = api_read_json_body();
+    $text = isset($body['body']) ? $body['body'] : '';
+    $parentId = isset($body['parentId']) && $body['parentId'] !== '' ? $body['parentId'] : null;
+    if ($text === '') {
+        api_error(400, 'bad_request', 'Comment body is required.');
+    }
+
+    $pageData = getPageStatus($slug, $cpClientId);
+    // Per-client settings override the global configuration defaults returned above.
+    $manualPages = clientSettingBool($cpClient, 'manualPages', isset($pageData['manualPages']) && $pageData['manualPages'] == 'true');
+    $moderateComments = clientSettingBool($cpClient, 'moderateComments', isset($pageData['moderateComments']) && $pageData['moderateComments'] == 'true');
+    $unlimited = clientSettingBool($cpClient, 'unlimitedReplies', isset($pageData['unlimitedReplies']) && $pageData['unlimitedReplies'] == 'true');
+
+    if ($manualPages && !isset($pageData['id'])) {
+        api_error(400, 'page_not_found', "Page doesn't exist.");
+    }
+    if (!isset($pageData['id']) || $pageData['id'] === null) {
+        if (createPage($slug, $cpClientId) == 1) {
+            $pageData = getPageStatus($slug, $cpClientId);
+        } else {
+            api_error(500, 'server_error', 'Failed to auto-create missing page.');
+        }
+    }
+    if (isset($pageData['lockedComments']) && (int) $pageData['lockedComments'] === 1) {
+        api_error(403, 'comments_locked', 'Comments are locked on this page.');
+    }
+
+    if ($parentId !== null) {
+        $parent = getComment($parentId);
+        if (!isset($parent['id'])) {
+            api_error(404, 'parent_not_found', "Parent comment doesn't exist.");
+        }
+        if ($parent['pageId'] != $pageData['id']) {
+            api_error(400, 'bad_request', 'Parent comment must be on the same page.');
+        }
+        if ($moderateComments && $parent['approved'] != 1) {
+            api_error(400, 'parent_unapproved', 'Parent comment must be approved before replying.');
+        }
+        if (!$unlimited && isset($parent['parentId']) && $parent['parentId'] !== null) {
+            api_error(400, 'depth_exceeded', 'Unlimited replies are disabled; only one level of nesting is permitted.');
+        }
+    }
+
+    $outcome = createComment($userId, $pageData['id'], $parentId, $text);
+    if (isset($outcome['rowsChanged']) && $outcome['rowsChanged'] === 1) {
+        api_send(getReview($outcome['lastId']), 201);
+    }
+    api_error(500, 'server_error', 'Error saving comment.');
+});
+
+$router->patch('/v1/comments/{id}', function ($params) {
+    $user = api_current_user();
+    $id = $params['id'];
+    $body = api_read_json_body();
+    $text = isset($body['body']) ? $body['body'] : '';
+    if ($text === '') {
+        api_error(400, 'bad_request', 'Comment body is required.');
+    }
+    $comment = getComment($id);
+    if (!isset($comment['id'])) {
+        api_error(404, 'not_found', "Comment doesn't exist.");
+    }
+    if ($comment['userId'] != $user['id']) {
+        api_error(403, 'forbidden', 'You are not the author of this comment.');
+    }
+    $result = updateUserComment($id, $text);
+    if ($result === 1 || $result === 0) {
+        api_send(getReview($id), 200);
+    }
+    api_error(500, 'server_error', 'Error updating comment.');
+});
+
+$router->delete('/v1/comments/{id}', function ($params) {
+    $user = api_current_user();
+    $id = $params['id'];
+    $comment = getComment($id);
+    if (!isset($comment['id'])) {
+        api_error(404, 'not_found', "Comment doesn't exist.");
+    }
+    if ($comment['userId'] != $user['id'] && !api_is_moderator($user)) {
+        api_error(403, 'forbidden', 'You are not the author of this comment.');
+    }
+    $result = deleteUserComment($id);
+    if ($result === 1 || $result === 0) {
+        api_send(array('status' => 'deleted'), 200);
+    }
+    api_error(500, 'server_error', 'Error deleting comment.');
+});
+
+$router->post('/v1/comments/{id}/vote', function ($params) {
+    $user = api_current_user();
+    $id = $params['id'];
+    $body = api_read_json_body();
+    $value = isset($body['value']) ? (int) $body['value'] : null;
+    if (!in_array($value, array(-1, 0, 1), true)) {
+        api_error(400, 'bad_request', 'value must be -1, 0, or 1.');
+    }
+    $comment = getComment($id);
+    if (!isset($comment['id'])) {
+        api_error(404, 'not_found', "Comment doesn't exist.");
+    }
+    $score = voteComment($id, $user['id'], $value);
+    api_send(array('commentId' => $id, 'score' => $score, 'your_vote' => $value), 200);
+});
+
+$router->post('/v1/comments/{id}/flag', function ($params) {
+    $user = api_current_user();
+    $id = $params['id'];
+    $body = api_read_json_body();
+    $message = isset($body['message']) ? $body['message'] : '';
+    $type = isset($body['type']) ? $body['type'] : 'spam';
+    $comment = getComment($id);
+    if (!isset($comment['id'])) {
+        api_error(404, 'not_found', "Comment doesn't exist.");
+    }
+    $result = flagComment($id, $user['id'], $message, $type);
+    if ($result >= 1) {
+        api_send(array('status' => 'flagged'), 201);
+    }
+    api_error(500, 'server_error', 'Error flagging comment.');
+});
+
+// ---------------------------------------------------------------------------
+// Moderation (moderator/admin only)
+// ---------------------------------------------------------------------------
+$router->get('/v1/moderation/queue', function ($params) {
+    $user = api_current_user();
+    if (!api_is_moderator($user)) {
+        api_error(403, 'forbidden', 'Moderator access required.');
+    }
+    $items = getUnapprovedReviews();
+    api_send(array('data' => $items, 'meta' => array('total' => count($items))), 200);
+});
+
+$router->post('/v1/comments/{id}/approve', function ($params) {
+    $user = api_current_user();
+    if (!api_is_moderator($user)) {
+        api_error(403, 'forbidden', 'Moderator access required.');
+    }
+    $result = moderateComment(array('id' => $params['id'], 'approved' => 1));
+    if ($result || $result === 0) {
+        api_send(array('status' => 'approved'), 200);
+    }
+    api_error(500, 'server_error', 'Failed to approve comment.');
+});
+
+$router->post('/v1/comments/{id}/reject', function ($params) {
+    $user = api_current_user();
+    if (!api_is_moderator($user)) {
+        api_error(403, 'forbidden', 'Moderator access required.');
+    }
+    $result = moderateComment(array('id' => $params['id'], 'approved' => 0));
+    if ($result || $result === 0) {
+        api_send(array('status' => 'rejected'), 200);
+    }
+    api_error(500, 'server_error', 'Failed to reject comment.');
+});
+
+// ---------------------------------------------------------------------------
+// API root — capability discovery
+// ---------------------------------------------------------------------------
+$router->get('/', function () {
+    api_send(array('name' => 'CommentsPress API', 'version' => defined('APP_VERSION') ? APP_VERSION : null, 'api' => 'v1'), 200);
+});
+$router->get('/v1', function () {
+    api_send(array('name' => 'CommentsPress API', 'version' => defined('APP_VERSION') ? APP_VERSION : null, 'api' => 'v1'), 200);
+});
+
+// ---------------------------------------------------------------------------
+// Rate limiting for writes, then dispatch
+// ---------------------------------------------------------------------------
+if (in_array($method, array('POST', 'PATCH', 'PUT', 'DELETE'), true)) {
+    $ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : 'cli';
+    $rl = rate_limit_check(rate_limit_default_store(), 'ip:' . $ip, 60, 60);
+    header('X-RateLimit-Limit: ' . $rl['limit']);
+    header('X-RateLimit-Remaining: ' . $rl['remaining']);
+    if (!$rl['allowed']) {
+        header('Retry-After: ' . $rl['retry_after']);
+        api_error(429, 'rate_limited', 'Too many requests. Slow down.');
+    }
+}
+
+$matched = $router->match($method, $path);
+if ($matched === null) {
+    api_error(404, 'not_found', 'No such endpoint: ' . $method . ' ' . $path);
+}
+if ($matched['handler'] === null) {
+    if (!empty($matched['allowed'])) {
+        header('Allow: ' . implode(', ', $matched['allowed']));
+    }
+    api_error(405, 'method_not_allowed', 'Method not allowed for this endpoint.');
+}
+call_user_func($matched['handler'], $matched['params']);

@@ -82,14 +82,19 @@ function regClient($clientEmail, $clientDisplayName, $hashedPassword)
     $db = acmeConnect();
     // echo 'test';
     // exit();
-    // The SQL statement
-    $sql = 'INSERT INTO users (email, displayName, password)
-        VALUES (:clientEmail, :clientDisplayName, :clientPassword)';
+    // The SQL statement. Provide the id explicitly (PHP-generated UUID) so the
+    // insert works on trigger-less drivers (SQLite/PostgreSQL); on MySQL the
+    // BEFORE INSERT trigger only fills the id when null/empty, so this stays
+    // compatible.
+    $id = generateUuid();
+    $sql = 'INSERT INTO users (id, email, displayName, password)
+        VALUES (:id, :clientEmail, :clientDisplayName, :clientPassword)';
     // Create the prepared statement using the acme connection
     $stmt = $db->prepare($sql);
     // The next four lines replace the placeholders in the SQL
     // statement with the actual values in the variables
     // and tells the database the type of data it is
+    $stmt->bindValue(':id', $id, PDO::PARAM_STR);
     $stmt->bindValue(':clientDisplayName', $clientDisplayName, PDO::PARAM_STR);
     $stmt->bindValue(':clientEmail', $clientEmail, PDO::PARAM_STR);
     $stmt->bindValue(':clientPassword', $hashedPassword, PDO::PARAM_STR);

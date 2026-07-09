@@ -98,6 +98,32 @@ switch ($action) {
         }
         include $GLOBALS['root'] . 'view/admin.php';
         break;
+    case 'clients':
+        include $GLOBALS['root'] . 'view/clients.php';
+        break;
+    case 'createClient':
+        $name = filter_input(INPUT_POST, 'name', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        $slug = filter_input(INPUT_POST, 'slug', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        $origins = filter_input(INPUT_POST, 'allowedOrigins', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?: '*';
+        $settings = array(
+            'anonymousComments' => filter_input(INPUT_POST, 'anonymousComments') ? true : false,
+            'moderateComments'  => filter_input(INPUT_POST, 'moderateComments') ? true : false,
+            'unlimitedReplies'  => filter_input(INPUT_POST, 'unlimitedReplies') ? true : false,
+        );
+        if (empty($name) || empty($slug)) {
+            $_SESSION['message'] = "<p class='notice'>Client name and slug are required.</p>";
+        } else {
+            try {
+                $newClient = createClient($name, $slug, $origins, $settings);
+                $_SESSION['message'] = $newClient
+                    ? "<p class='notice'>Client '" . htmlspecialchars($name) . "' created. API key: <code>" . htmlspecialchars($newClient['apiKey']) . "</code> (store it now).</p>"
+                    : "<p class='notice'>Error creating client.</p>";
+            } catch (\Throwable $th) {
+                $_SESSION['message'] = "<p class='notice'>Error creating client: " . htmlspecialchars($th->getMessage()) . "</p>";
+            }
+        }
+        include $GLOBALS['root'] . 'view/clients.php';
+        break;
     case 'contactForms':
         include $GLOBALS['root'] . 'view/contactForms.php';
         break;

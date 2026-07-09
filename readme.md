@@ -12,12 +12,14 @@
   - [Manual setup without install page](#manual-setup-without-install-page)
 - [Configuration & deployment](#configuration--deployment)
 - [Database migrations & versioning](#database-migrations--versioning)
+- [Multi-client (multi-tenant)](#multi-client-multi-tenant)
 - [SSO (Facebook & Google login)](#sso-facebook--google-login)
   - [Settings stored in DB](#settings-stored-in-db)
   - [How to get Facebook OAuth credentials](#how-to-get-facebook-oauth-credentials)
   - [How to get Google OAuth credentials](#how-to-get-google-oauth-credentials)
   - [Login page](#login-page)
 - [Admin section](#admin-section)
+- [REST API v1](#rest-api-v1)
 - [API documentation](#api-documentation)
 - [Testing](#testing)
 - [Documentation](#documentation)
@@ -116,6 +118,29 @@ Running migrations is idempotent (safe to re-run). Installs that predate the
 migrator have their existing schema adopted as the baseline (`0001`)
 automatically, so upgrading never tries to recreate existing tables.
 
+## Multi-client (multi-tenant)
+
+One install can serve several independent sites ("clients" — e.g. blog1, blog2).
+Each client has its own pages/comments, API key, allowed origins, and settings.
+
+- **Manage clients:** **Admin → Clients (multi-site)** (superadmin only) to
+  create clients and view their API keys.
+- **How a request picks a client:** the API resolves the client from the
+  `X-Client-Key` request header, then from an exact `Origin` match, otherwise the
+  built-in **default** client (which owns all pre-existing content after upgrade).
+- **Per-client settings:** `anonymousComments`, `moderateComments`,
+  `unlimitedReplies` (and `theme`/`locale`) override the global configuration.
+- **CORS** for API responses echoes the resolved client's `allowedOrigins`.
+
+Upgrading an existing install is automatic: migration `0003` creates the default
+client and assigns all current pages/comments to it, so single-site behavior is
+unchanged until you add more clients.
+
+```bash
+# embed request scoped to a client
+curl https://your-host/api/v1/pages/hello/comments -H "X-Client-Key: <client api key>"
+```
+
 ## SSO (Facebook & Google login)
 
 CommentsPress supports OAuth2 login with **Facebook** and **Google**. All SSO settings are stored in the database and edited under **Admin → SSO Settings**.
@@ -186,6 +211,32 @@ php vendor/bin/phpunit --filter testPageComments
 
 Tests cover configuration (including `setConfigValue`), install helpers (connection test, schema/sample data, DB creation), SSO helpers (config and auth URL building with mocks), account model (e.g. `findOrCreateUserByEmail`), and the `/docs` route.
 
+## REST API v1
+
+A path-based, versioned JSON API is available under **`/api/v1`** (Apache
+rewrite via `api/.htaccess`; keep the legacy `?action=` endpoints for backward
+compatibility). Authentication uses JWT **Bearer** tokens.
+
+| Method & path | Auth | Purpose |
+|---|---|---|
+| `POST /api/v1/auth/login` | – | Returns `access_token` + `refresh_token` |
+| `POST /api/v1/auth/register` | – | Create a user |
+| `POST /api/v1/auth/refresh` | – | Exchange a refresh token for new tokens |
+| `GET /api/v1/me` | Bearer | Current user |
+| `GET /api/v1/pages/{slug}/comments` | optional | Nested comments; `?page=&per_page=&sort=oldest\|newest&max_depth=` |
+| `POST /api/v1/pages/{slug}/comments` | Bearer | Create a comment/reply (`body`, optional `parentId`) |
+| `PATCH /api/v1/comments/{id}` | Bearer | Edit your comment |
+| `DELETE /api/v1/comments/{id}` | Bearer | Soft-delete (author or moderator) |
+| `POST /api/v1/comments/{id}/vote` | Bearer | Vote `-1\|0\|1`, returns score |
+| `POST /api/v1/comments/{id}/flag` | Bearer | Flag `spam`/`offensive` |
+| `GET /api/v1/moderation/queue` | Moderator | Pending comments |
+| `POST /api/v1/comments/{id}/approve` \| `/reject` | Moderator | Moderate |
+
+- **List envelope:** `{ "data": [...], "meta": { total, page, per_page, total_pages }, "page_info": {...} }`.
+- **Errors:** `{ "error": { "code": "...", "message": "..." } }`.
+- **Rate limiting:** write requests are limited per IP (`X-RateLimit-*` headers; `429` when exceeded).
+- Running behind `php -S` (no Apache) requires a small router script to map `/api/*` to `api/index.php`; production uses the bundled `.htaccess`.
+
 ## API documentation
 
 Interactive API docs are available at **/docs/** (e.g. `http://localhost:8000/docs/`).
@@ -210,6 +261,8 @@ See the `rest/` folder for example HTTP requests (comments, registration, contac
 - ✅ First-time install page with DB and mail connection tests
 - ✅ **Multi-database support: MySQL/MariaDB, PostgreSQL, and SQLite** (selectable at install)
 - ✅ **Versioned schema migrations** (`php bin/migrate.php`, or **Admin → Upgrade Database**)
+- ✅ **REST API v1** under `/api/v1`: nested comments with pagination, voting, flagging, moderation, JWT access+refresh tokens, and per-IP rate limiting
+- ✅ **Multi-client / multi-tenant**: serve many sites from one install, each with its own API key, allowed origins, and settings
 - ✅ Database-backed configuration (DB, mail, app, SSO)
 - ✅ JWT authentication (adhocore/php-jwt)
 - ✅ Configuration flags
