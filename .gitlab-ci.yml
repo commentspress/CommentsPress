@@ -18,7 +18,8 @@ variables:
       when: manual
       allow_failure: false
 
-# Fast lane: SQLite, no service container.
+# Fast lane: SQLite, no service container. Also the coverage job (pcov is
+# fast to install and fast to run, unlike phpdbg/xdebug).
 sqlite:
   <<: *mr_rules
   stage: test
@@ -32,6 +33,8 @@ sqlite:
   before_script:
     - apt-get update -y && apt-get install -y git unzip libsqlite3-dev
     - docker-php-ext-install pdo pdo_sqlite || true
+    - pecl install pcov
+    - docker-php-ext-enable pcov
     - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
     - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
     - composer install --prefer-dist --no-interaction --no-progress
@@ -40,16 +43,18 @@ sqlite:
   script:
     - php ./tests/initialize.php
     - mkdir -p test-results
-    - vendor/bin/phpunit --configuration phpunit.xml --log-junit test-results/junit.xml
+    - vendor/bin/phpunit --configuration phpunit.xml --log-junit test-results/junit.xml --coverage-clover build/logs/clover.xml --coverage-text
   artifacts:
     when: always
     paths:
       - test-results/
+      - build/logs/clover.xml
     expire_in: 3 days
     reports:
       junit: test-results/junit.xml
+  coverage: '/Lines:\s*([0-9]+\.[0-9]+)%/'
 
-# MySQL integration, with coverage.
+# MySQL integration.
 mysql:
   <<: *mr_rules
   stage: test
@@ -78,16 +83,14 @@ mysql:
     - until mysqladmin ping -h "$DB_SERVER" -u root -p"$DB_PASSWORD" --silent; do echo "waiting for mysql"; sleep 1; done
     - php ./tests/initialize.php
     - mkdir -p test-results
-    - phpdbg -qrr vendor/bin/phpunit --configuration phpunit.xml --log-junit test-results/junit.xml --coverage-clover build/logs/clover.xml --coverage-text
+    - vendor/bin/phpunit --configuration phpunit.xml --log-junit test-results/junit.xml
   artifacts:
     when: always
     paths:
       - test-results/
-      - build/logs/clover.xml
     expire_in: 3 days
     reports:
       junit: test-results/junit.xml
-  coverage: '/Lines:\s*([0-9]+\.[0-9]+)%/'
 
 # MariaDB integration (same wire protocol/tooling as the mysql job, different service image).
 mariadb:
