@@ -2,26 +2,67 @@ stages:
   - test
 
 variables:
-  MYSQL_DATABASE: "testcomments"
-  MYSQL_ROOT_PASSWORD: "mysecretpw"
-  MYSQL_HOST: "mysql"
+  DB_NAME: "testcomments"
+  DB_SERVER: "mysql"
+  DB_USERNAME: "root"
+  DB_PASSWORD: "mysecretpw"
 
-unit_tests:
-  stage: test
-  image: php:7.4
-  # Cancel superseded pipelines and serialize runs (prevents duplicate parallel builds).
-  interruptible: true
-  resource_group: ci
-  # Run automatically on merge requests; manual-only on the default branch.
+# Shared rules: auto on merge requests, manual-only on the default branch.
+.mr_rules: &mr_rules
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: on_success
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
       when: manual
       allow_failure: false
+
+# Fast lane: SQLite, no service container.
+sqlite:
+  <<: *mr_rules
+  stage: test
+  image: php:7.4
+  interruptible: true
+  resource_group: ci-sqlite
+  variables:
+    APP_ENV: "testing"
+    DB_DRIVER: "sqlite"
+    DB_SQLITE_PATH: "$CI_PROJECT_DIR/ci.sqlite"
+  before_script:
+    - apt-get update -y && apt-get install -y git unzip libsqlite3-dev
+    - docker-php-ext-install pdo pdo_sqlite || true
+    - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+    - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+    - composer install --prefer-dist --no-interaction --no-progress
+    - cp ./config/connections-ci.php ./config/connections.php
+    - cp library/mailFunctions-sendGrid.php library/mailFunctions.php || true
+  script:
+    - php ./tests/initialize.php
+    - mkdir -p test-results
+    - vendor/bin/phpunit --configuration phpunit.xml --log-junit test-results/junit.xml
+  artifacts:
+    when: always
+    paths:
+      - test-results/
+    expire_in: 3 days
+    reports:
+      junit: test-results/junit.xml
+
+# MySQL integration, with coverage.
+mysql:
+  <<: *mr_rules
+  stage: test
+  image: php:7.4
+  interruptible: true
+  resource_group: ci-mysql
   services:
     - name: mysql:5.7
       alias: mysql
+  variables:
+    APP_ENV: "testing"
+    DB_DRIVER: "mysql"
+    DB_PORT: "3306"
+    MYSQL_DATABASE: "testcomments"
+    MYSQL_ROOT_PASSWORD: "mysecretpw"
   before_script:
     - apt-get update -y
     - apt-get install -y git unzip zlib1g-dev libzip-dev libxml2-dev pkg-config default-mysql-client
@@ -30,14 +71,12 @@ unit_tests:
     - docker-php-ext-enable xdebug || true
     - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
     - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
-    - composer --version
     - composer install --prefer-dist --no-interaction --no-progress
-    - cp ./config/connections-gitlab.php ./config/connections.php || true
+    - cp ./config/connections-ci.php ./config/connections.php
     - cp library/mailFunctions-sendGrid.php library/mailFunctions.php || true
   script:
-    # wait for mysql to be ready, initialize DB, then run phpunit with phpdbg for coverage
-    - until mysqladmin ping -h "$MYSQL_HOST" -u root -p"$MYSQL_ROOT_PASSWORD" --silent; do echo "waiting for mysql"; sleep 1; done
-    - php ./tests/initialize.php || true
+    - until mysqladmin ping -h "$DB_SERVER" -u root -p"$DB_PASSWORD" --silent; do echo "waiting for mysql"; sleep 1; done
+    - php ./tests/initialize.php
     - mkdir -p test-results
     - phpdbg -qrr vendor/bin/phpunit --configuration phpunit.xml --log-junit test-results/junit.xml --coverage-clover build/logs/clover.xml --coverage-text
   artifacts:
@@ -48,5 +87,4 @@ unit_tests:
     expire_in: 3 days
     reports:
       junit: test-results/junit.xml
-  # capture coverage percentage from phpunit --coverage-text output (example line: "Lines: 82.75% (123/148)")
   coverage: '/Lines:\s*([0-9]+\.[0-9]+)%/'

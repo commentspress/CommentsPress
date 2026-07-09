@@ -50,7 +50,7 @@ function startThread($clientId = null, $email = null)
 function sendMessage($conversationId, $message, $userId = null)
 {
     $db = acmeConnect();
-    $sql = 'INSERT INTO `conversations`(`threadId`, `message`, `userId`)
+    $sql = 'INSERT INTO conversations(threadId, message, userId)
         VALUES (:parentId, :message, :userId)';
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':parentId', $conversationId, PDO::PARAM_STR);

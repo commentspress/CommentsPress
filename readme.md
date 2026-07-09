@@ -344,6 +344,8 @@ See the `rest/` folder for example HTTP requests (comments, registration, contac
 - ✅ **Embeddable widget**: one-line `embed.js` loader + auto-resizing iframe, per-client theming (colors, dark mode, custom CSS), popup SSO, and headless React/Vue examples
 - ✅ **Chat widget & chatbot**: embeddable chat (`data-widget="chat"`) on the conversations store, with a pluggable responder (keyword rules or a webhook/LLM proxy), moderator inbox, and human handoff
 - ✅ **Contact forms**: honeypot-protected, per-client recipients, JSON API
+- ✅ **Admin dashboard** with per-client stat cards, a client switcher, and a responsive light/dark design system
+- ✅ **CI matrix** across SQLite, MySQL, MariaDB, and PostgreSQL (GitHub Actions) with JUnit reporting and Psalm
 - ✅ **Multi-client / multi-tenant**: serve many sites from one install, each with its own API key, allowed origins, and settings
 - ✅ **Per-client roles** (user / author / moderator / admin, plus global superadmin) with a role-hierarchy authorization check
 - ✅ **Moderation tools**: spam heuristics with auto-hold (banned words, link flooding; pluggable Akismet-style hook), flagged-comment queue, bulk approve/reject, and moderator email notifications

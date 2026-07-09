@@ -1,0 +1,153 @@
+/*
+ * CommentsPress design-system layer (app.css).
+ *
+ * Loaded after the legacy stylesheets to provide a cohesive, responsive,
+ * theme-aware look for the admin and public pages without rewriting every
+ * template. New components use the `cp-` prefix; a few gentle global rules are
+ * scoped to `.admin-page` so the public site is not disturbed.
+ */
+
+:root {
+  --app-bg: #f6f7f9;
+  --app-surface: #ffffff;
+  --app-text: #1f2430;
+  --app-muted: #6b7280;
+  --app-border: #e5e7eb;
+  --app-accent: #2563eb;
+  --app-accent-text: #ffffff;
+  --app-danger: #dc2626;
+  --app-radius: 10px;
+  --app-shadow: 0 1px 3px rgba(0, 0, 0, .08), 0 1px 2px rgba(0, 0, 0, .04);
+  --app-font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --app-bg: #0f1115;
+    --app-surface: #171a21;
+    --app-text: #e6e8ec;
+    --app-muted: #9aa3b2;
+    --app-border: #2a2f3a;
+    --app-shadow: none;
+  }
+}
+
+/* ---- Admin shell ---- */
+body.admin-page {
+  background: var(--app-bg);
+  color: var(--app-text);
+  font-family: var(--app-font);
+  line-height: 1.5;
+}
+body.admin-page main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+body.admin-page .admin-section {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  box-shadow: var(--app-shadow);
+  padding: 1.25rem 1.5rem;
+  margin: 1rem 0;
+}
+body.admin-page h1 { font-size: 1.5rem; margin-top: 0; }
+body.admin-page h2 { font-size: 1.2rem; }
+
+/* ---- Dashboard stat cards ---- */
+.cp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.cp-stat {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  box-shadow: var(--app-shadow);
+  padding: 1rem 1.1rem;
+}
+.cp-stat .cp-stat-num { font-size: 2rem; font-weight: 700; line-height: 1.1; }
+.cp-stat .cp-stat-label { color: var(--app-muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .03em; }
+.cp-stat.cp-stat-alert .cp-stat-num { color: var(--app-danger); }
+
+/* ---- Buttons ---- */
+.admin-page .btn,
+.cp-btn {
+  display: inline-block;
+  background: var(--app-accent);
+  color: var(--app-accent-text);
+  border: 0;
+  border-radius: var(--app-radius);
+  padding: .55rem .9rem;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+.admin-page .btn.red,
+.cp-btn.cp-btn-danger { background: var(--app-danger); }
+.admin-page .btn:hover, .cp-btn:hover { filter: brightness(.95); }
+
+/* ---- Forms ---- */
+.admin-page .form-block { margin: 0 0 .9rem; }
+.admin-page label { display: block; font-weight: 600; margin-bottom: .25rem; }
+.admin-page input[type="text"],
+.admin-page input[type="email"],
+.admin-page input[type="password"],
+.admin-page input[type="number"],
+.admin-page select,
+.admin-page textarea {
+  width: 100%;
+  max-width: 520px;
+  box-sizing: border-box;
+  padding: .5rem .6rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-surface);
+  color: var(--app-text);
+  font: inherit;
+}
+.admin-page input.long, .admin-page textarea.long { max-width: 100%; }
+.admin-page fieldset {
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  padding: .8rem 1rem;
+}
+
+/* ---- Tables & lists ---- */
+.admin-page table { border-collapse: collapse; width: 100%; }
+.admin-page th, .admin-page td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--app-border); }
+.userReviewList > div { padding: .6rem 0; }
+
+/* ---- Toast / message ---- */
+.admin-page .message, .admin-page .notice {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-left: 4px solid var(--app-accent);
+  border-radius: var(--app-radius);
+  padding: .6rem .9rem;
+  margin: .75rem 0;
+}
+.cp-muted, .hint { color: var(--app-muted); font-size: .88rem; }
+.pill {
+  display: inline-block; padding: .1rem .5rem; border-radius: 999px;
+  background: var(--app-border); color: var(--app-text); font-size: .78rem;
+}
+
+/* ---- Admin nav / client switcher ---- */
+.cp-adminbar {
+  display: flex; flex-wrap: wrap; gap: .75rem; align-items: center;
+  background: var(--app-surface);
+  border-bottom: 1px solid var(--app-border);
+  padding: .5rem 1rem;
+}
+.cp-adminbar .cp-spacer { flex: 1; }
+.cp-adminbar form { margin: 0; display: flex; gap: .4rem; align-items: center; }
+.cp-adminbar select { padding: .3rem .4rem; border-radius: var(--app-radius); border: 1px solid var(--app-border); }
+
+@media (max-width: 585px) {
+  body.admin-page main { padding: .5rem; }
+  body.admin-page .admin-section { padding: 1rem; }
+}

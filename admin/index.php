@@ -24,12 +24,20 @@ require_once '../model/configuration-model.php';
 require_once '../model/clients-model.php';
 require_once '../model/roles-model.php';
 require_once '../model/conversations-model.php';
+require_once '../model/dashboard-model.php';
 require_once '../library/sso.php';
 
 if (!IsLoggedInAndHasAccess(2)) {
     header('Location: /accounts/');
     exit;
 }
+
+// Client switcher: superadmins may scope the dashboard to a client (or "all").
+$switchClient = filter_input(INPUT_GET, 'adminClient', FILTER_SANITIZE_SPECIAL_CHARS);
+if ($switchClient !== null) {
+    $_SESSION['adminClientId'] = $switchClient !== '' ? $switchClient : null;
+}
+$adminClientId = isset($_SESSION['adminClientId']) ? $_SESSION['adminClientId'] : null;
 
 $settingsActions = array('updateConfig', 'updateConfigData', 'addConfigData', 'testEmail', 'sso', 'saveSsoSettings');
 if (in_array($action, $settingsActions)) {

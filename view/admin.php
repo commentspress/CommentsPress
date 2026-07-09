@@ -13,7 +13,7 @@ if (isset($_SESSION['loggedin'])) {
 
 <?php include '../common/head.php'; ?>
 
-<body>
+<body class="admin-page">
     <header>
         <?php include '../common/header.php'; ?>
     </header>
@@ -21,18 +21,49 @@ if (isset($_SESSION['loggedin'])) {
     <main>
         <?php if (isset($_SESSION['loggedin'])) { ?>
 
-            <section>
-                <h1><?php echo $_SESSION['clientData']['displayName'] ?></h1>
+            <section class="admin-section">
+                <h1>Dashboard — <?php echo htmlspecialchars($_SESSION['clientData']['displayName']) ?></h1>
                 <?php if (isset($_SESSION['message'])) {
-                    echo $_SESSION['message'];
+                    echo '<div class="message">' . $_SESSION['message'] . '</div>';
                     // unset message after displaying it
                     unset($_SESSION['message']);
                 } ?>
-                <p>You are logged in.</p>
+
+                <?php
+                // Dashboard stat cards (admins).
+                if ((int) $_SESSION['clientData']['clientLevel'] > 1 && function_exists('getDashboardStats')) {
+                    $dashScope = isset($adminClientId) ? $adminClientId : null;
+                    $stats = getDashboardStats($dashScope);
+                    ?>
+                    <div class="cp-grid">
+                        <div class="cp-stat <?php echo $stats['pendingComments'] > 0 ? 'cp-stat-alert' : ''; ?>">
+                            <div class="cp-stat-num"><?php echo (int) $stats['pendingComments']; ?></div>
+                            <div class="cp-stat-label">Pending</div>
+                        </div>
+                        <div class="cp-stat">
+                            <div class="cp-stat-num"><?php echo (int) $stats['totalComments']; ?></div>
+                            <div class="cp-stat-label">Comments</div>
+                        </div>
+                        <div class="cp-stat">
+                            <div class="cp-stat-num"><?php echo (int) $stats['threads']; ?></div>
+                            <div class="cp-stat-label">Chats</div>
+                        </div>
+                        <div class="cp-stat">
+                            <div class="cp-stat-num"><?php echo (int) $stats['contactForms']; ?></div>
+                            <div class="cp-stat-label">Messages</div>
+                        </div>
+                        <?php if ((int) $_SESSION['clientData']['clientLevel'] >= 3) { ?>
+                            <div class="cp-stat">
+                                <div class="cp-stat-num"><?php echo (int) $stats['clients']; ?></div>
+                                <div class="cp-stat-label">Clients</div>
+                            </div>
+                        <?php } ?>
+                    </div>
+                <?php } ?>
+
                 <ul>
-                    <li>Display Name: <?php echo $_SESSION['clientData']['displayName'] ?></li>
-                    <li>Email: <?= $_SESSION['clientData']['email'] ?></li>
-                    <li>User Level: <?= $_SESSION['clientData']['clientLevel'] ?></li>
+                    <li>Email: <?= htmlspecialchars($_SESSION['clientData']['email']) ?></li>
+                    <li>User Level: <?= htmlspecialchars($_SESSION['clientData']['clientLevel']) ?></li>
                 </ul>
 
                 <?php
