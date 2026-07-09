@@ -229,14 +229,36 @@ $router->get('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $cp
 });
 
 $router->post('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $cpClientId) {
-    $user = api_current_user();
-    $userId = $user['id'];
     $slug = $params['slug'];
     $body = api_read_json_body();
     $text = isset($body['body']) ? $body['body'] : '';
     $parentId = isset($body['parentId']) && $body['parentId'] !== '' ? $body['parentId'] : null;
     if ($text === '') {
         api_error(400, 'bad_request', 'Comment body is required.');
+    }
+
+    // Resolve the author. Logged-in users post as themselves; otherwise, if the
+    // client allows anonymous comments, a guest author is created from a
+    // supplied name + email.
+    $user = api_current_user(true);
+    if ($user) {
+        $userId = $user['id'];
+        $isAnon = false;
+    } else {
+        if (!clientSettingBool($cpClient, 'anonymousComments', false)) {
+            api_error(401, 'unauthorized', 'Authentication required to comment.');
+        }
+        $name = isset($body['name']) ? trim((string) $body['name']) : '';
+        $email = isset($body['email']) ? trim((string) $body['email']) : '';
+        if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            api_error(400, 'bad_request', 'Anonymous comments require a name and a valid email.');
+        }
+        $author = findOrCreateUserByEmail($email, $name);
+        if (!$author || !isset($author['id'])) {
+            api_error(500, 'server_error', 'Could not create guest author.');
+        }
+        $userId = $author['id'];
+        $isAnon = true;
     }
 
     $pageData = getPageStatus($slug, $cpClientId);

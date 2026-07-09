@@ -140,6 +140,45 @@ if (!function_exists('embed_build_css')) {
     }
 }
 
+if (!function_exists('embed_frame_ancestors')) {
+    /**
+     * The CSP `frame-ancestors` value for a client: the space-separated list of
+     * its allowed origins, or "*" when it allows any (or is unknown/legacy).
+     * This restricts which sites may frame the widget.
+     *
+     * @param array|false $client
+     * @return string
+     */
+    function embed_frame_ancestors($client)
+    {
+        if (!is_array($client) || !isset($client['allowedOrigins'])) {
+            return '*';
+        }
+        $list = array();
+        foreach (explode(',', (string) $client['allowedOrigins']) as $o) {
+            $o = trim($o);
+            if ($o !== '') {
+                $list[] = $o;
+            }
+        }
+        if (empty($list) || in_array('*', $list, true)) {
+            return '*';
+        }
+        return implode(' ', $list);
+    }
+}
+
+if (!function_exists('embed_send_frame_headers')) {
+    /** Emit the frame-ancestors CSP header for a client's widget (no-op if sent). */
+    function embed_send_frame_headers($client)
+    {
+        if (headers_sent()) {
+            return;
+        }
+        header('Content-Security-Policy: frame-ancestors ' . embed_frame_ancestors($client));
+    }
+}
+
 if (!function_exists('embed_origin_allowed')) {
     /**
      * Whether $origin is permitted to frame/consume a client's widget. '*' in

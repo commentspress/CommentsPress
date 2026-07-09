@@ -116,4 +116,24 @@ class embed_Test extends TestCase
     {
         $this->assertTrue(embed_origin_allowed(false, 'https://x.com'));
     }
+
+    public function testFrameAncestorsWildcard()
+    {
+        $this->assertSame('*', embed_frame_ancestors(array('allowedOrigins' => '*')));
+        $this->assertSame('*', embed_frame_ancestors(false)); // legacy/unknown
+        $this->assertSame('*', embed_frame_ancestors(array('allowedOrigins' => '')));
+    }
+
+    public function testFrameAncestorsExplicitOrigins()
+    {
+        $this->assertSame(
+            'https://a.com https://b.com',
+            embed_frame_ancestors(array('allowedOrigins' => 'https://a.com, https://b.com'))
+        );
+    }
+
+    public function testFrameAncestorsWildcardWinsIfListed()
+    {
+        $this->assertSame('*', embed_frame_ancestors(array('allowedOrigins' => 'https://a.com, *')));
+    }
 }

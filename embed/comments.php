@@ -21,6 +21,7 @@ require_once $root . '/config/connections.php';
 require_once $root . '/library/functions.php';
 require_once $root . '/model/configuration-model.php';
 require_once $root . '/model/clients-model.php';
+require_once $root . '/library/embed.php';
 require_once $root . '/library/sso.php';
 
 $clientSlug = isset($_GET['client']) ? preg_replace('/[^a-zA-Z0-9_-]/', '', $_GET['client']) : '';
@@ -47,12 +48,16 @@ if (function_exists('ssoEnabledProviders')) {
     }
 }
 
+// Restrict which sites may frame this widget to the client's allowed origins.
+embed_send_frame_headers($client);
+
 // Data passed to the widget script.
 $cfg = array(
     'client'    => $clientSlug,
     'slug'      => $pageSlug,
     'api'       => '/api/v1',
     'providers' => $providers,
+    'anonymous' => function_exists('clientSettingBool') ? clientSettingBool($client, 'anonymousComments', false) : false,
 );
 ?><!DOCTYPE html>
 <html lang="en">
@@ -66,6 +71,10 @@ $cfg = array(
 <div id="cp-root">
   <div id="cp-auth"></div>
   <div id="cp-form" style="margin:10px 0;display:none;">
+    <div id="cp-anon-fields" style="display:none;">
+      <input class="cp-input" id="cp-name" type="text" placeholder="Your name" style="margin-bottom:6px;">
+      <input class="cp-input" id="cp-email" type="email" placeholder="Your email (not shown)" style="margin-bottom:6px;">
+    </div>
     <textarea class="cp-input" id="cp-text" rows="3" placeholder="Add a comment…"></textarea>
     <div style="margin-top:6px;"><button class="cp-btn" id="cp-post">Post comment</button></div>
   </div>
@@ -165,12 +174,17 @@ $cfg = array(
         renderAuth();
       });
     } else {
-      $('cp-form').style.display = 'none';
-      var html = '<span class="cp-muted">Sign in to comment:</span> ';
+      // Not signed in: offer the guest form when the client allows anonymous
+      // comments, plus any configured SSO providers.
+      $('cp-form').style.display = CFG.anonymous ? 'block' : 'none';
+      $('cp-anon-fields').style.display = CFG.anonymous ? 'block' : 'none';
+      var html = '';
+      if (CFG.anonymous) { html += '<span class="cp-muted">Comment as a guest, or sign in:</span> '; }
+      else if (CFG.providers.length) { html += '<span class="cp-muted">Sign in to comment:</span> '; }
       CFG.providers.forEach(function (p) {
         html += '<button class="cp-btn cp-login" data-provider="' + esc(p.id) + '">' + esc(p.label) + '</button> ';
       });
-      if (!CFG.providers.length) { html += '<span class="cp-muted">(no SSO providers configured)</span>'; }
+      if (!CFG.providers.length && !CFG.anonymous) { html += '<span class="cp-muted">(commenting is disabled)</span>'; }
       a.innerHTML = html;
       Array.prototype.forEach.call(a.querySelectorAll('.cp-login'), function (btn) {
         btn.addEventListener('click', function () { openLogin(btn.dataset.provider); });
@@ -209,7 +223,13 @@ $cfg = array(
   $('cp-post').addEventListener('click', function () {
     var txt = $('cp-text').value.trim();
     if (!txt) return;
-    api('POST', '/v1/pages/' + encodeURIComponent(CFG.slug) + '/comments', { body: txt }).then(function (res) {
+    var payload = { body: txt };
+    if (!token && CFG.anonymous) {
+      payload.name = $('cp-name').value.trim();
+      payload.email = $('cp-email').value.trim();
+      if (!payload.name || !payload.email) { $('cp-status').textContent = 'Name and email are required to comment as a guest.'; return; }
+    }
+    api('POST', '/v1/pages/' + encodeURIComponent(CFG.slug) + '/comments', payload).then(function (res) {
       if (res.ok) { $('cp-text').value = ''; load(); }
       else { $('cp-status').textContent = (res.body && res.body.error) ? res.body.error.message : 'Error posting.'; }
     });

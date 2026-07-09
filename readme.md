@@ -134,7 +134,11 @@ Each client has its own pages/comments, API key, allowed origins, and settings.
   built-in **default** client (which owns all pre-existing content after upgrade).
 - **Per-client settings:** `anonymousComments`, `moderateComments`,
   `unlimitedReplies` (and `theme`/`locale`) override the global configuration.
-- **CORS** for API responses echoes the resolved client's `allowedOrigins`.
+  With `anonymousComments` on, visitors may post by supplying a name + email
+  (no account); otherwise commenting requires sign-in.
+- **CORS** for API responses echoes the resolved client's `allowedOrigins`, and
+  the embed widgets send a matching `frame-ancestors` CSP so only permitted
+  sites can frame them.
 
 Upgrading an existing install is automatic: migration `0003` creates the default
 client and assigns all current pages/comments to it, so single-site behavior is

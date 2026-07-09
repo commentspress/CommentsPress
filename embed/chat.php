@@ -18,18 +18,26 @@ require_once $root . '/config/connections.php';
 require_once $root . '/library/functions.php';
 require_once $root . '/model/configuration-model.php';
 require_once $root . '/model/clients-model.php';
+require_once $root . '/library/embed.php';
 
 $clientSlug = isset($_GET['client']) ? preg_replace('/[^a-zA-Z0-9_-]/', '', $_GET['client']) : '';
+$client = false;
 try {
-    if ($clientSlug === '' && function_exists('getDefaultClient')) {
-        $d = getDefaultClient();
-        if ($d && isset($d['slug'])) {
-            $clientSlug = $d['slug'];
+    if ($clientSlug !== '' && function_exists('getClientBySlug')) {
+        $client = getClientBySlug($clientSlug);
+    }
+    if (!$client && function_exists('getDefaultClient')) {
+        $client = getDefaultClient();
+        if ($client && isset($client['slug'])) {
+            $clientSlug = $client['slug'];
         }
     }
 } catch (\Throwable $e) {
     // clients table absent — widget still renders, API will resolve default
+    $client = false;
 }
+// Restrict which sites may frame the chat widget.
+embed_send_frame_headers($client);
 ?><!DOCTYPE html>
 <html lang="en">
 <head>

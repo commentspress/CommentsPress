@@ -6,7 +6,7 @@ if (!defined('APP_INIT')) {
 // Single source of truth is the VERSION file at the project root; the literal
 // below is only a fallback if that file is missing from a deployment.
 $cpVersionFile = dirname(__DIR__) . '/VERSION';
-$cpVersion = '1.0.0';
+$cpVersion = '1.0.1';
 if (is_file($cpVersionFile)) {
     $cpFileVersion = trim((string) file_get_contents($cpVersionFile));
     if ($cpFileVersion !== '') {
