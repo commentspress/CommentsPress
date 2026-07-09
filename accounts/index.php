@@ -24,6 +24,7 @@ require_once '../model/accounts-model.php';
 require_once '../model/pages-model.php';
 require_once '../model/reviews-model.php';
 require_once '../model/configuration-model.php';
+require_once '../model/clients-model.php';
 require_once '../library/sso.php';
 
 $directoryURI = $_SERVER['REQUEST_URI'];
@@ -36,15 +37,22 @@ if (in_array($action, $adminActions) && IsLoggedInAndHasAccess(2)) {
 
 if ($action === 'oauth_start') {
     $provider = strtolower(filter_input(INPUT_GET, 'provider', FILTER_SANITIZE_SPECIAL_CHARS));
-    if (!in_array($provider, array('facebook', 'google'), true)) {
+    if (!sso_provider_exists($provider)) {
         $_SESSION['message'] = '<p class="error">Invalid provider.</p>';
         header('Location: /accounts/?action=login');
         exit;
     }
+    // Optional per-client SSO: a client slug resolves that tenant's credentials.
+    $clientSlug = filter_input(INPUT_GET, 'client', FILTER_SANITIZE_SPECIAL_CHARS);
+    $ssoClient = ($clientSlug && function_exists('getClientBySlug')) ? getClientBySlug($clientSlug) : null;
+    $popup = filter_input(INPUT_GET, 'mode', FILTER_SANITIZE_SPECIAL_CHARS) === 'popup';
+
     $state = bin2hex(random_bytes(16));
     $_SESSION['oauth_state'] = $state;
     $_SESSION['oauth_provider'] = $provider;
-    $url = $provider === 'facebook' ? ssoFacebookAuthUrl($state) : ssoGoogleAuthUrl($state);
+    $_SESSION['oauth_client_slug'] = $clientSlug ?: '';
+    $_SESSION['oauth_mode'] = $popup ? 'popup' : 'redirect';
+    $url = ssoAuthUrl($provider, $state, null, $ssoClient);
     if ($url === '') {
         $_SESSION['message'] = '<p class="error">SSO is not configured for this provider.</p>';
         header('Location: /accounts/?action=login');
@@ -58,29 +66,35 @@ if ($action === 'oauth_callback') {
     $provider = isset($_SESSION['oauth_provider']) ? $_SESSION['oauth_provider'] : '';
     $state = filter_input(INPUT_GET, 'state', FILTER_SANITIZE_SPECIAL_CHARS);
     $code = filter_input(INPUT_GET, 'code', FILTER_SANITIZE_SPECIAL_CHARS);
-    if (!in_array($provider, array('facebook', 'google'), true) || $state === null || $state === '' || $code === null || $code === '') {
-        $_SESSION['message'] = '<p class="error">Invalid OAuth callback.</p>';
+    $mode = isset($_SESSION['oauth_mode']) ? $_SESSION['oauth_mode'] : 'redirect';
+    $clientSlug = isset($_SESSION['oauth_client_slug']) ? $_SESSION['oauth_client_slug'] : '';
+    $ssoClient = ($clientSlug !== '' && function_exists('getClientBySlug')) ? getClientBySlug($clientSlug) : null;
+
+    // Emit a popup postMessage response (embeds) or fall back to a redirect.
+    $ssoFail = function ($msg) use ($mode) {
+        if ($mode === 'popup') {
+            echo ssoPopupResponseHtml(array('type' => 'cp-sso', 'ok' => false, 'error' => $msg));
+            exit;
+        }
+        $_SESSION['message'] = '<p class="error">' . htmlspecialchars($msg) . '</p>';
         header('Location: /accounts/?action=login');
         exit;
+    };
+
+    if (!sso_provider_exists($provider) || $state === null || $state === '' || $code === null || $code === '') {
+        $ssoFail('Invalid OAuth callback.');
     }
     if (!isset($_SESSION['oauth_state']) || $_SESSION['oauth_state'] !== $state) {
-        $_SESSION['message'] = '<p class="error">Invalid state. Please try again.</p>';
-        header('Location: /accounts/?action=login');
-        exit;
+        $ssoFail('Invalid state. Please try again.');
     }
-    unset($_SESSION['oauth_state'], $_SESSION['oauth_provider']);
-    $tokenResult = ssoExchangeCodeForToken($provider, $code, $state);
+    unset($_SESSION['oauth_state'], $_SESSION['oauth_provider'], $_SESSION['oauth_mode'], $_SESSION['oauth_client_slug']);
+    $tokenResult = ssoExchangeCodeForToken($provider, $code, $state, null, $ssoClient);
     if (!is_array($tokenResult) || !isset($tokenResult['access_token'])) {
-        $err = isset($tokenResult['error']) ? $tokenResult['error'] : 'Token exchange failed';
-        $_SESSION['message'] = '<p class="error">' . htmlspecialchars($err) . '</p>';
-        header('Location: /accounts/?action=login');
-        exit;
+        $ssoFail(isset($tokenResult['error']) ? $tokenResult['error'] : 'Token exchange failed');
     }
-    $userInfo = ssoGetUserInfo($provider, $tokenResult['access_token']);
+    $userInfo = ssoGetUserInfo($provider, $tokenResult['access_token'], null, $ssoClient);
     if (!$userInfo || empty($userInfo['email'])) {
-        $_SESSION['message'] = '<p class="error">Could not get your email from the provider.</p>';
-        header('Location: /accounts/?action=login');
-        exit;
+        $ssoFail('Could not get your email from the provider.');
     }
     $clientData = findOrCreateUserByEmail(
         $userInfo['email'],
@@ -88,8 +102,12 @@ if ($action === 'oauth_callback') {
         isset($userInfo['picture']) ? $userInfo['picture'] : null
     );
     if (!$clientData) {
-        $_SESSION['message'] = '<p class="error">Could not create or find your account.</p>';
-        header('Location: /accounts/?action=login');
+        $ssoFail('Could not create or find your account.');
+    }
+    if ($mode === 'popup') {
+        // Hand a bearer token back to the opening window/iframe (see M7 embeds).
+        $token = getJwtToken($clientData);
+        echo ssoPopupResponseHtml(array('type' => 'cp-sso', 'ok' => true, 'token' => $token, 'user' => $clientData));
         exit;
     }
     $_SESSION['loggedin'] = true;

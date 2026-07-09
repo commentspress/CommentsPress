@@ -39,24 +39,27 @@ $val = function ($name) use ($row) {
             <p>Configure OAuth2 credentials. Leave empty to disable a provider. Redirect URI must match the URL configured in the provider dashboard (e.g. <code><?php echo isset($_SERVER['HTTP_HOST']) ? 'https://' . $_SERVER['HTTP_HOST'] : ''; ?>/accounts/?action=oauth_callback</code>).</p>
             <form action="/admin/" method="post">
                 <input type="hidden" name="action" value="saveSsoSettings">
-                <h2>Facebook</h2>
-                <div class="form-block"><label>App ID</label>
-                <input type="text" name="sso_facebook_app_id" value="<?php echo $val('sso_facebook_app_id'); ?>"></div>
-                <div class="form-block"><label>App Secret</label>
-                <input type="text" name="sso_facebook_app_secret" value="<?php echo $val('sso_facebook_app_secret'); ?>"></div>
-                <div class="form-block"><label>Redirect URI</label>
-                <input type="text" name="sso_facebook_redirect_uri" value="<?php echo $val('sso_facebook_redirect_uri'); ?>"></div>
-                <div class="form-block"><label>Scopes (comma-separated, e.g. email,public_profile)</label>
-                <input type="text" name="sso_facebook_scopes" value="<?php echo $val('sso_facebook_scopes'); ?>"></div>
-                <h2>Google</h2>
-                <div class="form-block"><label>Client ID</label>
-                <input type="text" name="sso_google_client_id" value="<?php echo $val('sso_google_client_id'); ?>"></div>
-                <div class="form-block"><label>Client Secret</label>
-                <input type="text" name="sso_google_client_secret" value="<?php echo $val('sso_google_client_secret'); ?>"></div>
-                <div class="form-block"><label>Redirect URI</label>
-                <input type="text" name="sso_google_redirect_uri" value="<?php echo $val('sso_google_redirect_uri'); ?>"></div>
-                <div class="form-block"><label>Scopes (e.g. openid email profile)</label>
-                <input type="text" name="sso_google_scopes" value="<?php echo $val('sso_google_scopes'); ?>"></div>
+                <?php
+                // Registry-driven: render a section per provider with its stored keys.
+                $labelFor = function ($storedKey) {
+                    $map = array(
+                        'app_id' => 'App ID', 'app_secret' => 'App Secret',
+                        'client_id' => 'Client ID', 'client_secret' => 'Client Secret',
+                        'redirect_uri' => 'Redirect URI', 'scopes' => 'Scopes',
+                        'auth_url' => 'Authorization URL', 'token_url' => 'Token URL',
+                        'userinfo_url' => 'Userinfo URL',
+                    );
+                    return isset($map[$storedKey]) ? $map[$storedKey] : ucwords(str_replace('_', ' ', $storedKey));
+                };
+                foreach (sso_providers() as $providerId => $def) {
+                    echo '<h2>' . htmlspecialchars($def['label']) . '</h2>';
+                    foreach (ssoStoredKeys($providerId) as $storedKey) {
+                        $name = 'sso_' . $providerId . '_' . $storedKey;
+                        echo '<div class="form-block"><label>' . htmlspecialchars($labelFor($storedKey)) . '</label>';
+                        echo '<input type="text" name="' . $name . '" value="' . $val($name) . '"></div>';
+                    }
+                }
+                ?>
                 <div class="form-actions">
                 <input type="submit" class="btn red" value="Save SSO Settings">
                 </div>
