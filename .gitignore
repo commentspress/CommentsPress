@@ -27,3 +27,4 @@ results.sarif
 debug.php
 .phpunit.result.cache
 archive
+release

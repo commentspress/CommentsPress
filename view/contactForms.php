@@ -49,6 +49,14 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2)
                                     <p>
                                         <?= $review['message'] ?>
                                     </p>
+                                    <form action="/admin/" method="post" style="margin:.4rem 0;">
+                                        <input type="hidden" name="action" value="replyContact">
+                                        <input type="hidden" name="email" value="<?= htmlspecialchars($review['email']) ?>">
+                                        <input type="hidden" name="subject" value="<?= htmlspecialchars($review['subject']) ?>">
+                                        <textarea name="message" rows="2" class="long" placeholder="Reply to <?= htmlspecialchars($review['email']) ?>…" required></textarea>
+                                        <button type="submit" class="btn">Reply (starts a conversation)</button>
+                                    </form>
+                                    <hr />
                                 </li>
 
                             <?php } ?>

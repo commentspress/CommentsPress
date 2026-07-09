@@ -43,6 +43,8 @@ php -S 127.0.0.1:8000
    - Let you **test the database connection** and **test mail (SMTP)** before saving
    - Save settings only after both tests pass, then create the DB schema and redirect you into the app
 
+   Prefer the command line or automating a shared-hosting/Softaculous install? See **[INSTALL.md](INSTALL.md)** for the silent CLI installer (`php install/cli.php …`) and upgrade instructions.
+
 3. **Alternative (manual):** Ensure MySQL is running, create a database, then copy the config template and run the schema yourself:
 
 ```bash
@@ -132,7 +134,11 @@ Each client has its own pages/comments, API key, allowed origins, and settings.
   built-in **default** client (which owns all pre-existing content after upgrade).
 - **Per-client settings:** `anonymousComments`, `moderateComments`,
   `unlimitedReplies` (and `theme`/`locale`) override the global configuration.
-- **CORS** for API responses echoes the resolved client's `allowedOrigins`.
+  With `anonymousComments` on, visitors may post by supplying a name + email
+  (no account); otherwise commenting requires sign-in.
+- **CORS** for API responses echoes the resolved client's `allowedOrigins`, and
+  the embed widgets send a matching `frame-ancestors` CSP so only permitted
+  sites can frame them.
 
 Upgrading an existing install is automatic: migration `0003` creates the default
 client and assigns all current pages/comments to it, so single-site behavior is
@@ -422,6 +428,7 @@ See the `rest/` folder for example HTTP requests (comments, registration, contac
 - ✅ **Contact forms**: honeypot-protected, per-client recipients, JSON API
 - ✅ **Admin dashboard** with per-client stat cards, a client switcher, and a responsive light/dark design system
 - ✅ **CI matrix** across SQLite, MySQL, MariaDB, and PostgreSQL (GitHub Actions) with JUnit reporting and Psalm
+- ✅ **Easy install & upgrade**: web installer, **silent CLI installer** (`install/cli.php`), idempotent upgrade hook, a release packager (`bin/package.php`), and Softaculous metadata — dependencies vendored, no Composer/shell needed at runtime
 - ✅ **Multi-client / multi-tenant**: serve many sites from one install, each with its own API key, allowed origins, and settings
 - ✅ **Per-client roles** (user / author / moderator / admin, plus global superadmin) with a role-hierarchy authorization check
 - ✅ **Moderation tools**: spam heuristics with auto-hold (banned words, link flooding; pluggable Akismet-style hook), flagged-comment queue, bulk approve/reject, and moderator email notifications

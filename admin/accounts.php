@@ -185,6 +185,36 @@ switch ($action) {
         $threadMessages = ($activeThreadId && function_exists('getConversation')) ? getConversation($activeThreadId) : array();
         include $GLOBALS['root'] . 'view/conversations.php';
         break;
+    case 'replyContact':
+        $toEmail = filter_input(INPUT_POST, 'email', FILTER_SANITIZE_EMAIL);
+        $subject = filter_input(INPUT_POST, 'subject', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        $reply = filter_input(INPUT_POST, 'message', FILTER_UNSAFE_RAW);
+        if ($toEmail && filter_var($toEmail, FILTER_VALIDATE_EMAIL) && $reply !== null && trim($reply) !== '') {
+            $agentId = isset($_SESSION['clientData']['id']) ? $_SESSION['clientData']['id'] : null;
+            $scopeClientId = isset($_SESSION['adminClientId']) ? $_SESSION['adminClientId'] : null;
+            try {
+                // Start a conversation thread with the submitter and record the reply.
+                $thread = startThread($scopeClientId, $toEmail);
+                if (isset($thread['lastId'])) {
+                    sendMessage($thread['lastId'], trim($reply), $agentId);
+                }
+                // Email the submitter (best-effort).
+                if (function_exists('sendEmail')) {
+                    try {
+                        sendEmail('Re: ' . ($subject ?: 'your message'), $toEmail, trim($reply));
+                    } catch (\Throwable $mailEx) {
+                        // ignore mail failure; the thread is still recorded
+                    }
+                }
+                $_SESSION['message'] = "<p class='notice'>Reply sent to " . htmlspecialchars($toEmail) . " and saved as a conversation.</p>";
+            } catch (\Throwable $th) {
+                $_SESSION['message'] = "<p class='notice'>Could not send reply: " . htmlspecialchars($th->getMessage()) . "</p>";
+            }
+        } else {
+            $_SESSION['message'] = "<p class='notice'>A valid recipient and message are required.</p>";
+        }
+        include $GLOBALS['root'] . 'view/contactForms.php';
+        break;
     case 'contactForms':
         include $GLOBALS['root'] . 'view/contactForms.php';
         break;
