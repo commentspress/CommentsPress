@@ -34,7 +34,17 @@ class migrator_Test extends TestCase
         }
         $this->assertSame('applied', $statuses['0001']);
         $this->assertSame('applied', $statuses['0002']);
-        $this->assertSame('0002', migrator_current_version($this->db));
+        $this->assertSame('applied', $statuses['0003']);
+        $this->assertSame('0003', migrator_current_version($this->db));
+    }
+
+    public function testClientsMigrationCreatesDefaultClient()
+    {
+        migrator_run($this->db, $this->dir);
+        $tables = $this->db->query("SELECT name FROM sqlite_master WHERE type='table'")->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertContains('clients', $tables);
+        $slug = $this->db->query("SELECT slug FROM clients")->fetchColumn();
+        $this->assertSame('default', $slug);
     }
 
     public function testCreatesSchemaAndSeeds()
@@ -74,7 +84,8 @@ class migrator_Test extends TestCase
         }
         $this->assertSame('baseline-adopted', $byVersion['0001'], '0001 must be adopted, not re-run');
         $this->assertSame('applied', $byVersion['0002']);
-        $this->assertSame('0002', migrator_current_version($this->db));
+        $this->assertSame('applied', $byVersion['0003']);
+        $this->assertSame('0003', migrator_current_version($this->db));
     }
 
     public function testPendingBeforeAndAfter()

@@ -32,10 +32,26 @@ require_once $appRoot . '/model/reviews-model.php';
 require_once $appRoot . '/model/pages-model.php';
 require_once $appRoot . '/model/accounts-model.php';
 require_once $appRoot . '/model/configuration-model.php';
+require_once $appRoot . '/model/clients-model.php';
 
-header('Access-Control-Allow-Origin: ' . Allowed_Origins);
+// ---- Resolve the tenant (client) for this request ----
+// X-Client-Key header, then Origin match, then the default client. A false
+// result (e.g. pre-multi-client database) means unscoped/legacy behavior.
+$cpClient = resolveClientFromRequest();
+$cpClientId = ($cpClient && isset($cpClient['id'])) ? $cpClient['id'] : null;
+
+// ---- Per-client CORS ----
+$cpOrigin = isset($_SERVER['HTTP_ORIGIN']) ? trim($_SERVER['HTTP_ORIGIN']) : '';
+$cpAllowed = $cpClient && isset($cpClient['allowedOrigins']) ? (string) $cpClient['allowedOrigins'] : Allowed_Origins;
+$cpAllowedList = array_map('trim', explode(',', $cpAllowed));
+if (in_array('*', $cpAllowedList, true)) {
+    header('Access-Control-Allow-Origin: *');
+} elseif ($cpOrigin !== '' && in_array($cpOrigin, $cpAllowedList, true)) {
+    header('Access-Control-Allow-Origin: ' . $cpOrigin);
+    header('Vary: Origin');
+}
 header('Access-Control-Allow-Methods: GET,POST,PATCH,DELETE,OPTIONS');
-header('Access-Control-Allow-Headers: Origin, X-Requested-With, Content-Type, Accept, Authorization');
+header('Access-Control-Allow-Headers: Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Client-Key');
 header('Content-type: application/json');
 
 $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
@@ -160,14 +176,14 @@ $router->get('/v1/me', function ($params) {
 // ---------------------------------------------------------------------------
 // Comments
 // ---------------------------------------------------------------------------
-$router->get('/v1/pages/{slug}/comments', function ($params) {
+$router->get('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $cpClientId) {
     $slug = $params['slug'];
     $user = api_current_user(true);
     $userId = $user ? $user['id'] : null;
     $isAdmin = api_is_moderator($user);
 
-    $pageData = getPageStatus($slug);
-    $moderated = isset($pageData['moderateComments']) && $pageData['moderateComments'] == 'true';
+    $pageData = getPageStatus($slug, $cpClientId);
+    $moderated = clientSettingBool($cpClient, 'moderateComments', isset($pageData['moderateComments']) && $pageData['moderateComments'] == 'true');
     if (isset($pageData['id']) && $pageData['id'] != null) {
         $pageData['exists'] = true;
     } else {
@@ -175,7 +191,7 @@ $router->get('/v1/pages/{slug}/comments', function ($params) {
     }
     unset($pageData['id']);
 
-    $tree = getPageComments($slug, $moderated, $userId, $isAdmin);
+    $tree = getPageComments($slug, $moderated, $userId, $isAdmin, $cpClientId);
 
     $page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
     $perPage = isset($_GET['per_page']) ? (int) $_GET['per_page'] : 20;
@@ -192,7 +208,7 @@ $router->get('/v1/pages/{slug}/comments', function ($params) {
     api_send($envelope, 200);
 });
 
-$router->post('/v1/pages/{slug}/comments', function ($params) {
+$router->post('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $cpClientId) {
     $user = api_current_user();
     $userId = $user['id'];
     $slug = $params['slug'];
@@ -203,13 +219,18 @@ $router->post('/v1/pages/{slug}/comments', function ($params) {
         api_error(400, 'bad_request', 'Comment body is required.');
     }
 
-    $pageData = getPageStatus($slug);
-    if (isset($pageData['manualPages']) && $pageData['manualPages'] == 'true' && !isset($pageData['id'])) {
+    $pageData = getPageStatus($slug, $cpClientId);
+    // Per-client settings override the global configuration defaults returned above.
+    $manualPages = clientSettingBool($cpClient, 'manualPages', isset($pageData['manualPages']) && $pageData['manualPages'] == 'true');
+    $moderateComments = clientSettingBool($cpClient, 'moderateComments', isset($pageData['moderateComments']) && $pageData['moderateComments'] == 'true');
+    $unlimited = clientSettingBool($cpClient, 'unlimitedReplies', isset($pageData['unlimitedReplies']) && $pageData['unlimitedReplies'] == 'true');
+
+    if ($manualPages && !isset($pageData['id'])) {
         api_error(400, 'page_not_found', "Page doesn't exist.");
     }
     if (!isset($pageData['id']) || $pageData['id'] === null) {
-        if (createPage($slug) == 1) {
-            $pageData = getPageStatus($slug);
+        if (createPage($slug, $cpClientId) == 1) {
+            $pageData = getPageStatus($slug, $cpClientId);
         } else {
             api_error(500, 'server_error', 'Failed to auto-create missing page.');
         }
@@ -226,11 +247,9 @@ $router->post('/v1/pages/{slug}/comments', function ($params) {
         if ($parent['pageId'] != $pageData['id']) {
             api_error(400, 'bad_request', 'Parent comment must be on the same page.');
         }
-        $moderated = isset($pageData['moderateComments']) && $pageData['moderateComments'] == 'true' && $parent['approved'] != 1;
-        if ($moderated) {
+        if ($moderateComments && $parent['approved'] != 1) {
             api_error(400, 'parent_unapproved', 'Parent comment must be approved before replying.');
         }
-        $unlimited = isset($pageData['unlimitedReplies']) && $pageData['unlimitedReplies'] == 'true';
         if (!$unlimited && isset($parent['parentId']) && $parent['parentId'] !== null) {
             api_error(400, 'depth_exceeded', 'Unlimited replies are disabled; only one level of nesting is permitted.');
         }

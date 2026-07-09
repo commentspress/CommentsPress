@@ -19,17 +19,24 @@ function getUserReviews($clientId)
 /**
  * get config data options and current page status
  */
-function getPageStatus($slug)
+function getPageStatus($slug, $clientId = null)
 {
     $db = acmeConnect();
+    // When a clientId is supplied, page lookups are scoped to that tenant so a
+    // slug may exist independently per client. When null, behavior is unscoped
+    // (single-tenant / legacy callers).
+    $pageWhere = 'p.slug = :slug' . ($clientId !== null ? ' AND p.clientId = :cid' : '');
     $sql = 'SELECT (SELECT c.data FROM configuration  c WHERE c.name = "manualPages") as "manualPages",
     (SELECT c.data FROM configuration  c WHERE c.name = "unlimitedReplies") as "unlimitedReplies",
     (SELECT c.data FROM configuration  c WHERE c.name = "moderateComments") as "moderateComments",
-    (SELECT p.id FROM pages p WHERE p.slug = :slug) as id,
-    (SELECT p.deleted_at FROM pages p WHERE p.slug = :slug) as deletedAt,
-    (SELECT p.lockedComments FROM pages p WHERE p.slug = :slug) as lockedComments';
+    (SELECT p.id FROM pages p WHERE ' . $pageWhere . ') as id,
+    (SELECT p.deleted_at FROM pages p WHERE ' . $pageWhere . ') as deletedAt,
+    (SELECT p.lockedComments FROM pages p WHERE ' . $pageWhere . ') as lockedComments';
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':slug', $slug, PDO::PARAM_STR);
+    if ($clientId !== null) {
+        $stmt->bindValue(':cid', $clientId, PDO::PARAM_STR);
+    }
     $stmt->execute();
     $prodInfo = $stmt->fetch(PDO::FETCH_ASSOC);
     $stmt->closeCursor();
@@ -64,14 +71,15 @@ function buildTree(array $elements, $userId, $parentId = "")
 /**
  * grab a pages reviews, maybe also grab unapproved one that user owns
  */
-function getPageComments($slug, $moderatedComments, $userId, $isAdmin)
+function getPageComments($slug, $moderatedComments, $userId, $isAdmin, $clientId = null)
 {
     // see a logged in users unapproved comments, maybe separate call
     // see the logged in users deleted comments
     $db = acmeConnect();
     $approvedText = $moderatedComments ? "c.approved, c.reviewed_at, " : "";
-    $sql = 'SELECT c.id, c.commentText, c.parentId, u.displayName, ' . $approvedText . 'c.created_at, c.updated_at, c.userId 
-        FROM comments c join pages p on c.pageId = p.id join users u on u.id = c.userId WHERE p.slug = :slug and p.deleted_at  is null and c.deleted_at is null';
+    $clientClause = $clientId !== null ? ' and p.clientId = :cid' : '';
+    $sql = 'SELECT c.id, c.commentText, c.parentId, u.displayName, ' . $approvedText . 'c.created_at, c.updated_at, c.userId
+        FROM comments c join pages p on c.pageId = p.id join users u on u.id = c.userId WHERE p.slug = :slug and p.deleted_at  is null and c.deleted_at is null' . $clientClause;
     // if not admin and moderated query by approved or user id
     if (!$isAdmin && $moderatedComments) {
         if (isset($userId)) {
@@ -84,6 +92,9 @@ function getPageComments($slug, $moderatedComments, $userId, $isAdmin)
     $sql .= ' order by c.created_at asc';
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':slug', $slug, PDO::PARAM_STR);
+    if ($clientId !== null) {
+        $stmt->bindValue(':cid', $clientId, PDO::PARAM_STR);
+    }
     if (!$isAdmin && $moderatedComments && isset($userId)) {
         $stmt->bindValue(':userId', $userId, PDO::PARAM_STR);
     }

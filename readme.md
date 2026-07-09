@@ -12,6 +12,7 @@
   - [Manual setup without install page](#manual-setup-without-install-page)
 - [Configuration & deployment](#configuration--deployment)
 - [Database migrations & versioning](#database-migrations--versioning)
+- [Multi-client (multi-tenant)](#multi-client-multi-tenant)
 - [SSO (Facebook & Google login)](#sso-facebook--google-login)
   - [Settings stored in DB](#settings-stored-in-db)
   - [How to get Facebook OAuth credentials](#how-to-get-facebook-oauth-credentials)
@@ -116,6 +117,29 @@ php bin/migrate.php          # apply all pending migrations
 Running migrations is idempotent (safe to re-run). Installs that predate the
 migrator have their existing schema adopted as the baseline (`0001`)
 automatically, so upgrading never tries to recreate existing tables.
+
+## Multi-client (multi-tenant)
+
+One install can serve several independent sites ("clients" — e.g. blog1, blog2).
+Each client has its own pages/comments, API key, allowed origins, and settings.
+
+- **Manage clients:** **Admin → Clients (multi-site)** (superadmin only) to
+  create clients and view their API keys.
+- **How a request picks a client:** the API resolves the client from the
+  `X-Client-Key` request header, then from an exact `Origin` match, otherwise the
+  built-in **default** client (which owns all pre-existing content after upgrade).
+- **Per-client settings:** `anonymousComments`, `moderateComments`,
+  `unlimitedReplies` (and `theme`/`locale`) override the global configuration.
+- **CORS** for API responses echoes the resolved client's `allowedOrigins`.
+
+Upgrading an existing install is automatic: migration `0003` creates the default
+client and assigns all current pages/comments to it, so single-site behavior is
+unchanged until you add more clients.
+
+```bash
+# embed request scoped to a client
+curl https://your-host/api/v1/pages/hello/comments -H "X-Client-Key: <client api key>"
+```
 
 ## SSO (Facebook & Google login)
 
@@ -238,6 +262,7 @@ See the `rest/` folder for example HTTP requests (comments, registration, contac
 - ✅ **Multi-database support: MySQL/MariaDB, PostgreSQL, and SQLite** (selectable at install)
 - ✅ **Versioned schema migrations** (`php bin/migrate.php`, or **Admin → Upgrade Database**)
 - ✅ **REST API v1** under `/api/v1`: nested comments with pagination, voting, flagging, moderation, JWT access+refresh tokens, and per-IP rate limiting
+- ✅ **Multi-client / multi-tenant**: serve many sites from one install, each with its own API key, allowed origins, and settings
 - ✅ Database-backed configuration (DB, mail, app, SSO)
 - ✅ JWT authentication (adhocore/php-jwt)
 - ✅ Configuration flags

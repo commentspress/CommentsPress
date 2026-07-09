@@ -48,6 +48,10 @@ if (isset($_SESSION['loggedin'])) {
                     echo '<p><a href="/admin/?action=moderate">Moderate</a></p>';
                     // link to API docs (Swagger UI) for admins
                     echo '<p><a href="/docs/swagger.php">API Docs (Swagger)</a></p>';
+                    // multi-client (tenant) management — superadmin only
+                    if ((int) $_SESSION['clientData']['clientLevel'] >= 3) {
+                        echo '<p><a href="/admin/?action=clients">Clients (multi-site)</a></p>';
+                    }
                     // database maintenance
                     if (function_exists('migrator_current_version') && function_exists('acmeConnect')) {
                         $dbVersion = null;
