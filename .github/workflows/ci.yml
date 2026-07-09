@@ -19,41 +19,82 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  unit_tests:
+  tests:
+    name: tests (${{ matrix.db }})
     runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:5.7.29
-        ports:
-          - 33306:3306
-        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
-        env:
-          MYSQL_DATABASE: "testcomments"
-          MYSQL_ROOT_PASSWORD: "mysecretpw"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - db: sqlite
+          - db: mysql
+            image: mysql:8.0
+          - db: mariadb
+            image: mariadb:11
+          - db: postgres
+            image: postgres:16
+    env:
+      # Consumed by config/connections-ci.php + tests/initialize.php.
+      APP_ENV: testing
+      DB_NAME: testcomments
+      DB_SERVER: 127.0.0.1
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup PHP with composer v2
+      - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: '7.4'
-          extensions: mbstring, pdo, pdo_mysql, sqlite, json
+          extensions: mbstring, pdo, pdo_mysql, pdo_pgsql, sqlite, json
           tools: composer:v2
 
       - name: Install dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
 
-      - name: Prepare config and initialize database
-        env:
-          MYSQL_HOST: localhost
+      - name: Prepare config
         run: |
-          cp ./config/connections-github.php ./config/connections.php
+          cp ./config/connections-ci.php ./config/connections.php
           cp library/mailFunctions-sendGrid.php library/mailFunctions.php
-          php ./tests/initialize.php
+
+      # --- Bring up the matrix database (skipped for SQLite) ---
+      - name: Start MySQL/MariaDB
+        if: matrix.db == 'mysql' || matrix.db == 'mariadb'
+        run: |
+          docker run -d --name cpdb -p 3306:3306 \
+            -e MYSQL_ROOT_PASSWORD=mysecretpw -e MYSQL_DATABASE=testcomments \
+            ${{ matrix.image }}
+          for i in $(seq 1 30); do
+            docker exec cpdb sh -c 'mysqladmin ping -h127.0.0.1 -uroot -pmysecretpw --silent' && break
+            echo "waiting for db..."; sleep 2
+          done
+
+      - name: Start PostgreSQL
+        if: matrix.db == 'postgres'
+        run: |
+          docker run -d --name cpdb -p 5432:5432 \
+            -e POSTGRES_PASSWORD=mysecretpw -e POSTGRES_DB=testcomments \
+            ${{ matrix.image }}
+          for i in $(seq 1 30); do
+            docker exec cpdb sh -c 'pg_isready -U postgres' && break
+            echo "waiting for db..."; sleep 2
+          done
+
+      - name: Initialize database (schema + fixtures)
+        env:
+          DB_DRIVER: ${{ matrix.db }}
+          DB_SQLITE_PATH: ${{ github.workspace }}/ci.sqlite
+          DB_PORT: ${{ (matrix.db == 'postgres' && '5432') || (matrix.db == 'sqlite' && '') || '3306' }}
+          DB_USERNAME: ${{ (matrix.db == 'postgres' && 'postgres') || 'root' }}
+          DB_PASSWORD: ${{ (matrix.db == 'sqlite' && '') || 'mysecretpw' }}
+        run: php tests/initialize.php
 
       - name: Run tests (JUnit output)
         env:
-          MYSQL_HOST: localhost
+          DB_DRIVER: ${{ matrix.db }}
+          DB_SQLITE_PATH: ${{ github.workspace }}/ci.sqlite
+          DB_PORT: ${{ (matrix.db == 'postgres' && '5432') || (matrix.db == 'sqlite' && '') || '3306' }}
+          DB_USERNAME: ${{ (matrix.db == 'postgres' && 'postgres') || 'root' }}
+          DB_PASSWORD: ${{ (matrix.db == 'sqlite' && '') || 'mysecretpw' }}
         run: |
           mkdir -p test-results
           vendor/bin/phpunit --log-junit test-results/junit.xml
@@ -62,6 +103,7 @@ jobs:
         uses: EnricoMi/publish-unit-test-result-action@v2
         if: (!cancelled())
         with:
+          check_name: Test Results (${{ matrix.db }})
           files: |
             test-results/**/*.xml
 
@@ -69,6 +111,20 @@ jobs:
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: test-results
+          name: test-results-${{ matrix.db }}
           path: test-results/
           retention-days: 3
+
+  static_analysis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          tools: composer:v2, vimeo/psalm
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+      - name: Psalm
+        run: psalm --no-progress --output-format=github || true

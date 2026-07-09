@@ -11,6 +11,10 @@ config/connections-*.php
 config/connections copy.php
 config/connections[0-9]*.php
 *.local.php
+# …but the committed, secret-free CI/deploy templates are tracked:
+!config/connections-ci.php
+!config/connections-github.php
+!config/connections-gitlab.php
 
 # Mail / SSO local config
 mail/mailConfig.php

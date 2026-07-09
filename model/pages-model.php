@@ -88,7 +88,7 @@ function deletePage($id){
     $db = acmeConnect();
     // The SQL statement to be used with the database
     $sql = '
-    UPDATE `pages` SET `deleted_at`=CURRENT_TIMESTAMP WHERE id = :id';
+    UPDATE pages SET deleted_at=CURRENT_TIMESTAMP WHERE id = :id';
     // echo $sql;
     // exit();
     $stmt = $db->prepare($sql);
@@ -108,7 +108,7 @@ function updatePage($input)
     $db = acmeConnect();
     // The SQL statement
     $sql = '
-    UPDATE `pages` SET `slug`=:slug, `lockedComments`=:lockedComments, `deleted_at`=null WHERE id = :id';
+    UPDATE pages SET slug=:slug, lockedComments=:lockedComments, deleted_at=null WHERE id = :id';
 
     // Create the prepared statement using the acme connection
     $stmt = $db->prepare($sql);

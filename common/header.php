@@ -30,9 +30,33 @@ if (isset($_COOKIE['firstname'])) {
     ?>
   </div>
 </div>
+<?php
+// Admin bar with a client (tenant) switcher — superadmins only, and only when
+// the multi-client model is loaded (admin pages).
+if (
+    isset($_SESSION['loggedin']) && isset($_SESSION['clientData']['clientLevel'])
+    && (int) $_SESSION['clientData']['clientLevel'] >= 3
+    && function_exists('listClients')
+) {
+    $switcherClients = array();
+    try { $switcherClients = listClients(); } catch (\Throwable $e) { $switcherClients = array(); }
+    if (!empty($switcherClients)) {
+        $currentScope = isset($_SESSION['adminClientId']) ? $_SESSION['adminClientId'] : '';
+        echo '<div class="cp-adminbar"><strong>Admin</strong><span class="cp-spacer"></span>';
+        echo '<form method="get" action="/admin/"><label for="cp-client-switch">Scope:</label>';
+        echo '<select id="cp-client-switch" name="adminClient" onchange="this.form.submit()">';
+        echo '<option value=""' . ($currentScope === '' || $currentScope === null ? ' selected' : '') . '>All clients</option>';
+        foreach ($switcherClients as $sc) {
+            $sel = ($currentScope == $sc['id']) ? ' selected' : '';
+            echo '<option value="' . htmlspecialchars($sc['id']) . '"' . $sel . '>' . htmlspecialchars($sc['name']) . '</option>';
+        }
+        echo '</select></form></div>';
+    }
+}
+?>
 <nav id="bottomNav">
   <div>
-    <?php 
+    <?php
     // echo $navList;
 
     /*<ul>
