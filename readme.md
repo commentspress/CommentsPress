@@ -43,6 +43,8 @@ php -S 127.0.0.1:8000
    - Let you **test the database connection** and **test mail (SMTP)** before saving
    - Save settings only after both tests pass, then create the DB schema and redirect you into the app
 
+   Prefer the command line or automating a shared-hosting/Softaculous install? See **[INSTALL.md](INSTALL.md)** for the silent CLI installer (`php install/cli.php …`) and upgrade instructions.
+
 3. **Alternative (manual):** Ensure MySQL is running, create a database, then copy the config template and run the schema yourself:
 
 ```bash
@@ -422,6 +424,7 @@ See the `rest/` folder for example HTTP requests (comments, registration, contac
 - ✅ **Contact forms**: honeypot-protected, per-client recipients, JSON API
 - ✅ **Admin dashboard** with per-client stat cards, a client switcher, and a responsive light/dark design system
 - ✅ **CI matrix** across SQLite, MySQL, MariaDB, and PostgreSQL (GitHub Actions) with JUnit reporting and Psalm
+- ✅ **Easy install & upgrade**: web installer, **silent CLI installer** (`install/cli.php`), idempotent upgrade hook, a release packager (`bin/package.php`), and Softaculous metadata — dependencies vendored, no Composer/shell needed at runtime
 - ✅ **Multi-client / multi-tenant**: serve many sites from one install, each with its own API key, allowed origins, and settings
 - ✅ **Per-client roles** (user / author / moderator / admin, plus global superadmin) with a role-hierarchy authorization check
 - ✅ **Moderation tools**: spam heuristics with auto-hold (banned words, link flooding; pluggable Akismet-style hook), flagged-comment queue, bulk approve/reject, and moderator email notifications
