@@ -283,6 +283,76 @@ paths:
         '200': { description: Rejected }
         '403': { description: Moderator access required }
 
+  /api/v1/chat/config:
+    get:
+      tags: [v1 chat]
+      summary: Chat widget config for the resolved client (enabled + greeting)
+      responses:
+        '200': { description: "{ enabled, greeting }" }
+
+  /api/v1/chat/threads:
+    post:
+      tags: [v1 chat]
+      summary: Start a chat thread
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { email: { type: string } } }
+      responses:
+        '201': { description: "{ threadId }" }
+    get:
+      tags: [v1 chat]
+      security: [{ bearerAuth: [] }]
+      summary: List chat threads for the client (moderator only)
+      responses:
+        '200': { description: Threads with message counts }
+        '403': { description: Moderator access required }
+
+  /api/v1/chat/threads/{id}:
+    get:
+      tags: [v1 chat]
+      summary: Get a chat thread's messages
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: "{ threadId, messages }" }
+        '404': { description: Not found }
+
+  /api/v1/chat/threads/{id}/messages:
+    post:
+      tags: [v1 chat]
+      summary: Post a message; may return a bot auto-reply
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [message], properties: { message: { type: string } } }
+      responses:
+        '201': { description: "{ messages, botReply }" }
+        '404': { description: Not found }
+
+  /api/v1/contact:
+    post:
+      tags: [v1 contact]
+      summary: Submit a contact form (honeypot-protected, per-client recipients)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, message]
+              properties:
+                email: { type: string, format: email }
+                subject: { type: string }
+                message: { type: string }
+                website: { type: string, description: "Honeypot — leave empty; bots that fill it are dropped" }
+      responses:
+        '201': { description: Received }
+        '400': { description: Valid email and message required }
+
   # ==================== Legacy endpoints (deprecated) ====================
   /comments/:
     post:

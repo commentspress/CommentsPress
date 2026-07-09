@@ -47,6 +47,7 @@ if (isset($_SESSION['loggedin'])) {
                     echo "<p>use the link below to moderate comments.</p>";
                     echo '<p><a href="/admin/?action=moderate">Moderate</a></p>';
                     echo '<p><a href="/admin/?action=flagged">Flagged Comments</a></p>';
+                    echo '<p><a href="/admin/?action=conversations">Conversations (chat)</a></p>';
                     // link to API docs (Swagger UI) for admins
                     echo '<p><a href="/docs/swagger.php">API Docs (Swagger)</a></p>';
                     // multi-client (tenant) management + roles — superadmin only

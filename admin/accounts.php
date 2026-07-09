@@ -167,6 +167,24 @@ switch ($action) {
         }
         include $GLOBALS['root'] . 'view/roles.php';
         break;
+    case 'conversations':
+        $threadList = function_exists('listThreads') ? listThreads() : array();
+        $activeThreadId = filter_input(INPUT_GET, 'threadId', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        $threadMessages = ($activeThreadId && function_exists('getConversation')) ? getConversation($activeThreadId) : array();
+        include $GLOBALS['root'] . 'view/conversations.php';
+        break;
+    case 'replyThread':
+        $activeThreadId = filter_input(INPUT_POST, 'threadId', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        $reply = filter_input(INPUT_POST, 'message', FILTER_UNSAFE_RAW);
+        if ($activeThreadId && $reply !== null && trim($reply) !== '') {
+            $agentId = isset($_SESSION['clientData']['id']) ? $_SESSION['clientData']['id'] : null;
+            sendMessage($activeThreadId, trim($reply), $agentId);
+            $_SESSION['message'] = "<p class='notice'>Reply sent.</p>";
+        }
+        $threadList = function_exists('listThreads') ? listThreads() : array();
+        $threadMessages = ($activeThreadId && function_exists('getConversation')) ? getConversation($activeThreadId) : array();
+        include $GLOBALS['root'] . 'view/conversations.php';
+        break;
     case 'contactForms':
         include $GLOBALS['root'] . 'view/contactForms.php';
         break;
