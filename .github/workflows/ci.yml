@@ -28,7 +28,7 @@ jobs:
         include:
           - db: sqlite
           - db: mysql
-            image: mysql:8.0
+            image: mysql:5.7
           - db: mariadb
             image: mariadb:11
           - db: postgres

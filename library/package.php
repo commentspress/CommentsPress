@@ -18,7 +18,7 @@ if (!function_exists('package_exclude_patterns')) {
     {
         return array(
             '.git/', '.github/', '.gitlab-ci.yml', '.gitignore', '.gitattributes',
-            '.vscode/', 'archive/', 'tests/', 'build/', 'node_modules/',
+            '.vscode/', '.claude/', '.idea/', 'archive/', 'tests/', 'build/', 'node_modules/',
             'phpunit.xml', 'psalm.xml', 'psalm-baseline.xml', '.phpunit.result.cache',
             'composer.lock',           // vendor is shipped; lock is dev metadata
             'results.sarif',

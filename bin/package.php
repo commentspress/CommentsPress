@@ -36,6 +36,31 @@ echo "    " . count($files) . " files\n";
 @mkdir($outDir, 0755, true);
 $archivePath = null;
 
+// Stage the included files under <outDir>/<name>/... once (plain copies). Both
+// archivers then package the staging tree in a single operation, avoiding the
+// O(n^2) cost of appending files one at a time to a growing archive.
+echo "==> Staging...\n";
+$staging = $outDir . '/' . $name;
+if (is_dir($staging)) {
+    // clear a previous staging dir
+    $it = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($staging, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST
+    );
+    foreach ($it as $f) {
+        $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
+    }
+    @rmdir($staging);
+}
+foreach ($files as $rel) {
+    $dest = $staging . '/' . $rel;
+    $destDir = dirname($dest);
+    if (!is_dir($destDir)) {
+        @mkdir($destDir, 0755, true);
+    }
+    copy($root . '/' . $rel, $dest);
+}
+
 if ($format === 'zip' && class_exists('ZipArchive')) {
     $archivePath = $outDir . '/' . $name . '.zip';
     @unlink($archivePath);
@@ -44,8 +69,15 @@ if ($format === 'zip' && class_exists('ZipArchive')) {
         fwrite(STDERR, "Could not create zip.\n");
         exit(1);
     }
-    foreach ($files as $rel) {
-        $zip->addFile($root . '/' . $rel, $name . '/' . $rel);
+    $it = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($staging, FilesystemIterator::SKIP_DOTS)
+    );
+    $prefixLen = strlen($outDir) + 1; // keep the <name>/ prefix inside the zip
+    foreach ($it as $f) {
+        if ($f->isFile()) {
+            $local = substr(str_replace('\\', '/', $f->getPathname()), $prefixLen);
+            $zip->addFile($f->getPathname(), $local);
+        }
     }
     $zip->close();
 } elseif (class_exists('PharData')) {
@@ -55,11 +87,11 @@ if ($format === 'zip' && class_exists('ZipArchive')) {
     @unlink($tar . '.gz');
     try {
         $phar = new PharData($tar);
-        foreach ($files as $rel) {
-            $phar->addFile($root . '/' . $rel, $name . '/' . $rel);
-        }
+        // Single native operation over the staged tree (fast).
+        $phar->buildFromDirectory($outDir, '#^' . preg_quote($staging, '#') . '#');
         $phar->compress(Phar::GZ);
-        unlink($tar);
+        unset($phar);
+        @unlink($tar);
         $archivePath = $tar . '.gz';
     } catch (Exception $e) {
         fwrite(STDERR, "PharData failed (" . $e->getMessage() . "). Re-run with: php -d phar.readonly=0 bin/package.php\n");
@@ -68,6 +100,18 @@ if ($format === 'zip' && class_exists('ZipArchive')) {
 } else {
     fwrite(STDERR, "No ZipArchive or PharData available; install php-zip.\n");
     exit(1);
+}
+
+// Remove the staging tree now that the archive is built.
+if (is_dir($staging)) {
+    $it = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($staging, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST
+    );
+    foreach ($it as $f) {
+        $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
+    }
+    @rmdir($staging);
 }
 
 $sum = hash_file('sha256', $archivePath);
