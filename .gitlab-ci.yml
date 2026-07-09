@@ -8,7 +8,9 @@ variables:
   DB_PASSWORD: "mysecretpw"
 
 # Shared rules: auto on merge requests, manual-only on the default branch.
+# Also caps every job at 15m so a hung service container/step fails fast.
 .mr_rules: &mr_rules
+  timeout: 15m
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: on_success
@@ -67,8 +69,6 @@ mysql:
     - apt-get update -y
     - apt-get install -y git unzip zlib1g-dev libzip-dev libxml2-dev pkg-config default-mysql-client
     - docker-php-ext-install pdo pdo_mysql
-    - pecl install xdebug || true
-    - docker-php-ext-enable xdebug || true
     - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
     - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
     - composer install --prefer-dist --no-interaction --no-progress
