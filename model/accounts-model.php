@@ -26,7 +26,7 @@ function getClientReviews($clientId)
 {
     $db = acmeConnect();
     $sql = '
-    SELECT `reviewId`, `reviewText`, `reviewDate`, inventory.invName as `invName`, `clientId` FROM `reviews` JOIN inventory ON reviews.invId = inventory.invId WHERE clientId = :clientId';
+    SELECT reviewId, reviewText, reviewDate, inventory.invName as invName, clientId FROM reviews JOIN inventory ON reviews.invId = inventory.invId WHERE clientId = :clientId';
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':clientId', $clientId, PDO::PARAM_STR);
     $stmt->execute();

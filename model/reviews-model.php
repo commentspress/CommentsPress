@@ -208,7 +208,7 @@ function getReview($reviewId)
 function deleteReview($reviewId)
 {
     $db = acmeConnect();
-    $sql = 'DELETE FROM `comments` WHERE id = :reviewId';
+    $sql = 'DELETE FROM comments WHERE id = :reviewId';
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':reviewId', $reviewId, PDO::PARAM_STR);
     $stmt->execute();
@@ -226,7 +226,7 @@ function updateUserComment($id, $body)
     // The SQL statement to be used with the database
     // reset approved if it's been updated
     $sql = '
-    UPDATE `comments` SET `commentText`=:reviewText, `approved`=0 WHERE id = :reviewId';
+    UPDATE comments SET commentText=:reviewText, approved=0 WHERE id = :reviewId';
     // echo $sql;
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':reviewId', $id, PDO::PARAM_STR);
@@ -246,7 +246,7 @@ function deleteUserComment($id)
     $db = acmeConnect();
     // The SQL statement to be used with the database
     $sql = '
-    UPDATE `comments` SET `deleted_at`=CURRENT_TIMESTAMP WHERE id = :reviewId';
+    UPDATE comments SET deleted_at=CURRENT_TIMESTAMP WHERE id = :reviewId';
     // echo $sql;
     // exit();
     $stmt = $db->prepare($sql);
@@ -267,7 +267,7 @@ function moderateComment($input)
     $db = acmeConnect();
     // The SQL statement to be used with the database
     $sql = '
-    UPDATE `comments` SET  `reviewed_at`=CURRENT_TIMESTAMP, `approved`=:approved WHERE id=:id';
+    UPDATE comments SET  reviewed_at=CURRENT_TIMESTAMP, approved=:approved WHERE id=:id';
 
     $stmt = $db->prepare($sql);
 
@@ -292,7 +292,7 @@ function updateReview(
     $db = acmeConnect();
     // The SQL statement to be used with the database
     $sql = '
-    UPDATE `reviews` SET `reviewText`=:reviewText,`reviewDate`=:reviewDate,`invId`=:invId,`clientId`=:clientId WHERE reviewId = :reviewId';
+    UPDATE reviews SET reviewText=:reviewText,reviewDate=:reviewDate,invId=:invId,clientId=:clientId WHERE reviewId = :reviewId';
 
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':reviewId', $reviewId, PDO::PARAM_INT);
@@ -395,7 +395,7 @@ function addReview($reviewText, $reviewDate, $invId, $clientId)
     // Create a connection object using the acme connection function
     $db = acmeConnect();
     // The SQL statement
-    $sql = 'INSERT INTO `reviews` (`reviewText`, `reviewDate`, `invId`, `clientId`) VALUES (:reviewText, :reviewDate, :invId, :clientId)';
+    $sql = 'INSERT INTO reviews (reviewText, reviewDate, invId, clientId) VALUES (:reviewText, :reviewDate, :invId, :clientId)';
 
     // Create the prepared statement using the acme connection
     $stmt = $db->prepare($sql);
