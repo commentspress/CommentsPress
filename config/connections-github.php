@@ -51,6 +51,12 @@ function getConnConfig()
 // http://localhost/acme/library/connections.php
 function acmeConnect()
 {
+    // Testing environment: honor an injected in-memory test DB (see
+    // tests/model/votesFlags_model_Test.php, tests/model/clients_model_Test.php).
+    if (getenv('APP_ENV') === 'testing' && isset($GLOBALS['acme_test_db'])) {
+        return $GLOBALS['acme_test_db'];
+    }
+
     $config = getConnConfig();
 
     // same config from docker
