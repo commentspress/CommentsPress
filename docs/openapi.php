@@ -227,9 +227,38 @@ paths:
     get:
       tags: [v1 moderation]
       security: [{ bearerAuth: [] }]
-      summary: List unapproved comments (moderator only)
+      summary: List unapproved comments for the resolved client (moderator only)
       responses:
         '200': { description: Queue of pending comments }
+        '403': { description: Moderator access required }
+
+  /api/v1/moderation/flagged:
+    get:
+      tags: [v1 moderation]
+      security: [{ bearerAuth: [] }]
+      summary: List flagged comments for the resolved client (moderator only)
+      responses:
+        '200': { description: Flagged comments with reason/type }
+        '403': { description: Moderator access required }
+
+  /api/v1/moderation/bulk:
+    post:
+      tags: [v1 moderation]
+      security: [{ bearerAuth: [] }]
+      summary: Bulk approve/reject comments (moderator only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids, action]
+              properties:
+                ids: { type: array, items: { type: string } }
+                action: { type: string, enum: [approve, reject] }
+      responses:
+        '200': { description: "{ processed: N }" }
+        '400': { description: "ids[] and action required" }
         '403': { description: Moderator access required }
 
   /api/v1/comments/{id}/approve:

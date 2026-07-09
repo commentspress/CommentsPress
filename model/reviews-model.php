@@ -152,15 +152,44 @@ function createComment($userId, $pageId, $parentId, $body)
     return $result;
 }
 
-function getUnapprovedReviews()
+function getUnapprovedReviews($clientId = null)
 {
     $db = acmeConnect();
-    $sql = 'SELECT c.*, p.slug FROM comments as c join pages as p on c.pageId = p.id  WHERE c.approved is null or c.approved != 1;';
+    $clientClause = $clientId !== null ? ' AND p.clientId = :cid' : '';
+    $sql = 'SELECT c.*, p.slug FROM comments as c join pages as p on c.pageId = p.id  WHERE (c.approved is null or c.approved != 1) and c.deleted_at is null' . $clientClause . ' ORDER BY c.created_at asc';
     $stmt = $db->prepare($sql);
+    if ($clientId !== null) {
+        $stmt->bindValue(':cid', $clientId, PDO::PARAM_STR);
+    }
     $stmt->execute();
     $prodInfo = $stmt->fetchAll(PDO::FETCH_ASSOC);
     $stmt->closeCursor();
     return $prodInfo;
+}
+
+/**
+ * List flagged comments (optionally scoped to a client) with the flag details
+ * and the comment/page they belong to, for moderator review.
+ */
+function getFlaggedComments($clientId = null)
+{
+    $db = acmeConnect();
+    $clientClause = $clientId !== null ? ' AND p.clientId = :cid' : '';
+    $sql = 'SELECT f.id as flagId, f.type, f.message as flagMessage, f.created_at as flaggedAt,
+                   c.id, c.commentText, c.approved, c.userId, p.slug
+            FROM flaggedComment f
+            JOIN comments c ON c.id = f.commentId
+            JOIN pages p ON p.id = c.pageId
+            WHERE c.deleted_at is null' . $clientClause . '
+            ORDER BY f.created_at desc';
+    $stmt = $db->prepare($sql);
+    if ($clientId !== null) {
+        $stmt->bindValue(':cid', $clientId, PDO::PARAM_STR);
+    }
+    $stmt->execute();
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $stmt->closeCursor();
+    return $rows;
 }
 
 

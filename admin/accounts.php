@@ -124,6 +124,38 @@ switch ($action) {
         }
         include $GLOBALS['root'] . 'view/clients.php';
         break;
+    case 'flagged':
+        $flaggedComments = getFlaggedComments();
+        include $GLOBALS['root'] . 'view/flaggedComments.php';
+        break;
+    case 'roles':
+        include $GLOBALS['root'] . 'view/roles.php';
+        break;
+    case 'assignRole':
+        // Superadmin only (global clientLevel 3).
+        if ((int) $_SESSION['clientData']['clientLevel'] < 3) {
+            $_SESSION['message'] = "<p class='notice'>Only a superadmin can assign roles.</p>";
+            include $GLOBALS['root'] . 'view/roles.php';
+            break;
+        }
+        $roleEmail = filter_input(INPUT_POST, 'email', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        $roleClientId = filter_input(INPUT_POST, 'clientId', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        $roleName = filter_input(INPUT_POST, 'role', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        try {
+            $targetUser = $roleEmail ? getClient($roleEmail) : null;
+            if (!$targetUser || !isset($targetUser['id'])) {
+                $_SESSION['message'] = "<p class='notice'>No user found for that email.</p>";
+            } elseif (empty($roleClientId)) {
+                $_SESSION['message'] = "<p class='notice'>A client is required.</p>";
+            } else {
+                setUserClientRole($targetUser['id'], $roleClientId, $roleName);
+                $_SESSION['message'] = "<p class='notice'>Role '" . htmlspecialchars($roleName) . "' assigned to " . htmlspecialchars($roleEmail) . ".</p>";
+            }
+        } catch (\Throwable $th) {
+            $_SESSION['message'] = "<p class='notice'>Error assigning role: " . htmlspecialchars($th->getMessage()) . "</p>";
+        }
+        include $GLOBALS['root'] . 'view/roles.php';
+        break;
     case 'contactForms':
         include $GLOBALS['root'] . 'view/contactForms.php';
         break;

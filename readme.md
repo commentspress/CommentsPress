@@ -13,6 +13,7 @@
 - [Configuration & deployment](#configuration--deployment)
 - [Database migrations & versioning](#database-migrations--versioning)
 - [Multi-client (multi-tenant)](#multi-client-multi-tenant)
+- [Roles & moderation](#roles--moderation)
 - [SSO (Facebook & Google login)](#sso-facebook--google-login)
   - [Settings stored in DB](#settings-stored-in-db)
   - [How to get Facebook OAuth credentials](#how-to-get-facebook-oauth-credentials)
@@ -141,6 +142,34 @@ unchanged until you add more clients.
 curl https://your-host/api/v1/pages/hello/comments -H "X-Client-Key: <client api key>"
 ```
 
+## Roles & moderation
+
+**Roles** rank low → high: `user < author < moderator < admin`, plus a global
+`superadmin` (account `clientLevel = 3`) who has full access to every client.
+Roles other than superadmin are **per client**, so a person can moderate blog1
+while being a plain user on blog2. Superadmins assign roles under
+**Admin → Roles**. Authorization checks use the hierarchy (e.g. a moderator or
+above may reach the moderation endpoints for their client).
+
+**Moderation tools:**
+
+- **Spam auto-hold** — new comments are scored with local heuristics (excess
+  links, per-client banned words, shouting). Comments at/over the client's
+  `spamThreshold` are held (`approved = 0`). An external checker can be plugged
+  in via `spam_register_checker()` (Akismet-compatible), which takes precedence
+  over the local score.
+- **Flagged queue** — readers flag comments (`spam`/`offensive`); moderators
+  review them under **Admin → Flagged Comments** or `GET /api/v1/moderation/flagged`.
+- **Bulk moderation** — `POST /api/v1/moderation/bulk` with `{ "ids": [...],
+  "action": "approve"|"reject" }`.
+- **Notifications** — moderators can be emailed about pending/flagged comments;
+  toggle per client with the `notifyModerators` setting (flagged on, pending off
+  by default). Delivery is best-effort and never blocks the request.
+
+Per-client moderation settings (`moderateComments`, `unlimitedReplies`,
+`anonymousComments`, `bannedWords`, `spamThreshold`, `notifyModerators`) live in
+the client's `settings` JSON and fall back to the global `configuration` table.
+
 ## SSO (Facebook & Google login)
 
 CommentsPress supports OAuth2 login with **Facebook** and **Google**. All SSO settings are stored in the database and edited under **Admin → SSO Settings**.
@@ -263,6 +292,8 @@ See the `rest/` folder for example HTTP requests (comments, registration, contac
 - ✅ **Versioned schema migrations** (`php bin/migrate.php`, or **Admin → Upgrade Database**)
 - ✅ **REST API v1** under `/api/v1`: nested comments with pagination, voting, flagging, moderation, JWT access+refresh tokens, and per-IP rate limiting
 - ✅ **Multi-client / multi-tenant**: serve many sites from one install, each with its own API key, allowed origins, and settings
+- ✅ **Per-client roles** (user / author / moderator / admin, plus global superadmin) with a role-hierarchy authorization check
+- ✅ **Moderation tools**: spam heuristics with auto-hold (banned words, link flooding; pluggable Akismet-style hook), flagged-comment queue, bulk approve/reject, and moderator email notifications
 - ✅ Database-backed configuration (DB, mail, app, SSO)
 - ✅ JWT authentication (adhocore/php-jwt)
 - ✅ Configuration flags

@@ -35,7 +35,10 @@ class migrator_Test extends TestCase
         $this->assertSame('applied', $statuses['0001']);
         $this->assertSame('applied', $statuses['0002']);
         $this->assertSame('applied', $statuses['0003']);
-        $this->assertSame('0003', migrator_current_version($this->db));
+        // Current version tracks the highest available migration (future-proof).
+        $all = migrator_discover($this->dir);
+        $latest = end($all)['version'];
+        $this->assertSame($latest, migrator_current_version($this->db));
     }
 
     public function testClientsMigrationCreatesDefaultClient()
@@ -85,7 +88,9 @@ class migrator_Test extends TestCase
         $this->assertSame('baseline-adopted', $byVersion['0001'], '0001 must be adopted, not re-run');
         $this->assertSame('applied', $byVersion['0002']);
         $this->assertSame('applied', $byVersion['0003']);
-        $this->assertSame('0003', migrator_current_version($this->db));
+        $all = migrator_discover($this->dir);
+        $latest = end($all)['version'];
+        $this->assertSame($latest, migrator_current_version($this->db));
     }
 
     public function testPendingBeforeAndAfter()
