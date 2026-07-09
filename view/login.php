@@ -40,14 +40,15 @@ include '../common/head.php';
         </div>
       </form>
       <?php
-      $fbRow = function_exists('getConfigData') ? getConfigData('sso_facebook_app_id') : null;
-      $goRow = function_exists('getConfigData') ? getConfigData('sso_google_client_id') : null;
-      $fb = $fbRow && isset($fbRow['data']) && $fbRow['data'] !== '';
-      $go = $goRow && isset($goRow['data']) && $goRow['data'] !== '';
-      if ($fb || $go) {
+      // Render a "Sign in with …" button for every configured provider.
+      $ssoEnabled = function_exists('ssoEnabledProviders') ? ssoEnabledProviders() : array();
+      if (!empty($ssoEnabled)) {
+          $labels = function_exists('sso_providers') ? sso_providers() : array();
           echo '<p><strong>Or sign in with:</strong></p>';
-          if ($fb) echo '<p><a href="/accounts/?action=oauth_start&provider=facebook" class="btn">Login with Facebook</a></p>';
-          if ($go) echo '<p><a href="/accounts/?action=oauth_start&provider=google" class="btn">Login with Google</a></p>';
+          foreach ($ssoEnabled as $providerId) {
+              $label = isset($labels[$providerId]['label']) ? $labels[$providerId]['label'] : ucfirst($providerId);
+              echo '<p><a href="/accounts/?action=oauth_start&provider=' . urlencode($providerId) . '" class="btn">Login with ' . htmlspecialchars($label) . '</a></p>';
+          }
       }
       ?>
       <h2>Not a member?</h2>

@@ -172,7 +172,15 @@ the client's `settings` JSON and fall back to the global `configuration` table.
 
 ## SSO (Facebook & Google login)
 
-CommentsPress supports OAuth2 login with **Facebook** and **Google**. All SSO settings are stored in the database and edited under **Admin → SSO Settings**.
+CommentsPress supports OAuth2 / OIDC login through a **provider registry**
+(`library/sso_providers.php`) driven by one generic driver. Built-in providers:
+**Google, Facebook, GitHub, Microsoft**, and a **generic OIDC** provider (supply
+your own authorize/token/userinfo URLs). Adding a provider is configuration, not
+code. All settings are stored in the database and edited under **Admin → SSO
+Settings**; each provider shows its own credential fields there. Credentials can
+be **per client** (a tenant's `settings`) with a fallback to the global config,
+and an embedded popup flow (`&mode=popup`) posts the token back to the opener via
+`postMessage`.
 
 ### Settings stored in DB
 
@@ -208,13 +216,13 @@ Leave a provider’s credentials empty to hide that button on the login page.
 
 ### Login page
 
-If at least one provider has credentials configured, the login page shows **Login with Facebook** and/or **Login with Google**. The callback validates the OAuth `state` (CSRF), exchanges the code for a token, fetches user email/name, and either finds an existing user or creates one, then logs them in.
+The login page shows a **Login with …** button for every configured provider. The callback validates the OAuth `state` (CSRF), exchanges the code for a token, fetches user email/name, and either finds an existing user or creates one, then logs them in.
 
 ## Admin section
 
 - **/admin/** — entry for all admin actions (requires login and `clientLevel` >= 2).
 - **Admin → Update Configuration** — DB/mail/app and other keys (stored in `configuration` table).
-- **Admin → SSO Settings** — Facebook and Google OAuth2 credentials.
+- **Admin → SSO Settings** — OAuth2/OIDC credentials for every registered provider (Google, Facebook, GitHub, Microsoft, generic OIDC).
 - **Admin → Manage Pages**, **Moderate**, **View Messages**, **Test Email** — pages, comment moderation, contact forms, and mail test.
 
 Account-related actions (login, register, logout, update profile, change password) remain under **/accounts/**.
@@ -299,7 +307,7 @@ See the `rest/` folder for example HTTP requests (comments, registration, contac
 - ✅ Configuration flags
 - ✅ Comment moderation
 - ✅ Contact form support
-- ✅ **SSO: Facebook and Google login** (OAuth2, settings in DB)
+- ✅ **SSO framework** (OAuth2/OIDC): Google, Facebook, GitHub, Microsoft, and generic OIDC via a data-driven provider registry — per-client credentials, popup flow for embeds, settings in DB
 - User management: Register, Login, Change password, Update display name, View own comments
 - Admin: Update Configuration, SSO Settings, Manage Pages, Moderate, Contact Forms, Test Email
 

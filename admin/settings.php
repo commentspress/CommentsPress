@@ -59,10 +59,14 @@ switch ($action) {
         include $GLOBALS['root'] . 'view/ssoSettings.php';
         break;
     case 'saveSsoSettings':
-        $keys = array(
-            'sso_facebook_app_id', 'sso_facebook_app_secret', 'sso_facebook_redirect_uri', 'sso_facebook_scopes',
-            'sso_google_client_id', 'sso_google_client_secret', 'sso_google_redirect_uri', 'sso_google_scopes',
-        );
+        // Build the saved-key list from the provider registry so new providers
+        // (GitHub, Microsoft, generic OIDC) are handled automatically.
+        $keys = array();
+        foreach (array_keys(sso_providers()) as $providerId) {
+            foreach (ssoStoredKeys($providerId) as $storedKey) {
+                $keys[] = 'sso_' . $providerId . '_' . $storedKey;
+            }
+        }
         foreach ($keys as $key) {
             $val = filter_input(INPUT_POST, $key, FILTER_SANITIZE_SPECIAL_CHARS);
             if ($val !== null) {
