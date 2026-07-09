@@ -26,6 +26,8 @@ class package_Test extends TestCase
             'config/db.php',
             'config/env.php',
             'commentspress-v1.0.0.zip',
+            '.claude/settings.local.json',
+            '.vscode/settings.json',
         ) as $rel) {
             $this->assertTrue(package_should_exclude($rel), "should exclude $rel");
         }

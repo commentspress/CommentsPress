@@ -277,7 +277,7 @@ any supported database without editing code — this is exactly what the
 
 ```bash
 docker run -d --name cp-mysql -p 3306:3306 \
-  -e MYSQL_ROOT_PASSWORD=mysecretpw -e MYSQL_DATABASE=testcomments mysql:8.0
+  -e MYSQL_ROOT_PASSWORD=mysecretpw -e MYSQL_DATABASE=testcomments mysql:5.7
 
 export APP_ENV=testing DB_DRIVER=mysql DB_SERVER=127.0.0.1 DB_PORT=3306 \
        DB_NAME=testcomments DB_USERNAME=root DB_PASSWORD=mysecretpw
