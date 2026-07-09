@@ -28,11 +28,14 @@ require_once $appRoot . '/library/functions.php';
 require_once $appRoot . '/library/api.php';
 require_once $appRoot . '/library/router.php';
 require_once $appRoot . '/library/rate_limit.php';
+require_once $appRoot . '/library/spam.php';
+require_once $appRoot . '/library/notifications.php';
 require_once $appRoot . '/model/reviews-model.php';
 require_once $appRoot . '/model/pages-model.php';
 require_once $appRoot . '/model/accounts-model.php';
 require_once $appRoot . '/model/configuration-model.php';
 require_once $appRoot . '/model/clients-model.php';
+require_once $appRoot . '/model/roles-model.php';
 
 // ---- Resolve the tenant (client) for this request ----
 // X-Client-Key header, then Origin match, then the default client. A false
@@ -106,10 +109,23 @@ function api_current_user($optional = false)
     return $client;
 }
 
-/** @return bool whether the user row is a moderator/admin (clientLevel >= 2). */
-function api_is_moderator($user)
+/**
+ * Whether the user holds at least the 'moderator' role for the resolved client.
+ * Global superadmins (clientLevel 3) and admins pass everywhere; per-client
+ * moderator/admin roles pass for their client (see model/roles-model.php).
+ *
+ * @param array|null  $user
+ * @param string|null $clientId
+ */
+function api_is_moderator($user, $clientId = null)
 {
-    return $user && isset($user['clientLevel']) && (int) $user['clientLevel'] >= 2;
+    if (!$user) {
+        return false;
+    }
+    if (function_exists('userCan')) {
+        return userCan($user, $clientId, 'moderator');
+    }
+    return isset($user['clientLevel']) && (int) $user['clientLevel'] >= 2;
 }
 
 $router = new Router();
@@ -180,7 +196,7 @@ $router->get('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $cp
     $slug = $params['slug'];
     $user = api_current_user(true);
     $userId = $user ? $user['id'] : null;
-    $isAdmin = api_is_moderator($user);
+    $isAdmin = api_is_moderator($user, $cpClientId);
 
     $pageData = getPageStatus($slug, $cpClientId);
     $moderated = clientSettingBool($cpClient, 'moderateComments', isset($pageData['moderateComments']) && $pageData['moderateComments'] == 'true');
@@ -256,10 +272,36 @@ $router->post('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $c
     }
 
     $outcome = createComment($userId, $pageData['id'], $parentId, $text);
-    if (isset($outcome['rowsChanged']) && $outcome['rowsChanged'] === 1) {
-        api_send(getReview($outcome['lastId']), 201);
+    if (!isset($outcome['rowsChanged']) || $outcome['rowsChanged'] !== 1) {
+        api_error(500, 'server_error', 'Error saving comment.');
     }
-    api_error(500, 'server_error', 'Error saving comment.');
+    $newId = $outcome['lastId'];
+
+    // Spam heuristics: hold the comment (approved=0) when it looks spammy.
+    $spam = spam_check($text, array(
+        'banned_words' => spam_parse_banned_words(clientSetting($cpClient, 'bannedWords', '')),
+        'threshold'    => (int) clientSetting($cpClient, 'spamThreshold', 3),
+    ));
+    $held = false;
+    if ($spam['hold']) {
+        moderateComment(array('id' => $newId, 'approved' => 0));
+        $held = true;
+    }
+
+    // Notify moderators of anything needing attention (best-effort, never fatal).
+    if ($cpClientId !== null && ($held || $moderateComments) && should_notify_moderators($cpClient, 'pending')) {
+        notify_moderators(
+            $cpClientId,
+            'CommentsPress: a comment needs moderation',
+            'A new comment on "' . $slug . '" is awaiting review' . ($held ? ' (auto-held as possible spam).' : '.')
+        );
+    }
+
+    $review = getReview($newId);
+    if (is_array($review)) {
+        $review['held'] = $held;
+    }
+    api_send($review, 201);
 });
 
 $router->patch('/v1/comments/{id}', function ($params) {
@@ -284,14 +326,14 @@ $router->patch('/v1/comments/{id}', function ($params) {
     api_error(500, 'server_error', 'Error updating comment.');
 });
 
-$router->delete('/v1/comments/{id}', function ($params) {
+$router->delete('/v1/comments/{id}', function ($params) use ($cpClientId) {
     $user = api_current_user();
     $id = $params['id'];
     $comment = getComment($id);
     if (!isset($comment['id'])) {
         api_error(404, 'not_found', "Comment doesn't exist.");
     }
-    if ($comment['userId'] != $user['id'] && !api_is_moderator($user)) {
+    if ($comment['userId'] != $user['id'] && !api_is_moderator($user, $cpClientId)) {
         api_error(403, 'forbidden', 'You are not the author of this comment.');
     }
     $result = deleteUserComment($id);
@@ -337,18 +379,51 @@ $router->post('/v1/comments/{id}/flag', function ($params) {
 // ---------------------------------------------------------------------------
 // Moderation (moderator/admin only)
 // ---------------------------------------------------------------------------
-$router->get('/v1/moderation/queue', function ($params) {
+$router->get('/v1/moderation/queue', function ($params) use ($cpClientId) {
     $user = api_current_user();
-    if (!api_is_moderator($user)) {
+    if (!api_is_moderator($user, $cpClientId)) {
         api_error(403, 'forbidden', 'Moderator access required.');
     }
-    $items = getUnapprovedReviews();
+    $items = getUnapprovedReviews($cpClientId);
     api_send(array('data' => $items, 'meta' => array('total' => count($items))), 200);
 });
 
-$router->post('/v1/comments/{id}/approve', function ($params) {
+$router->get('/v1/moderation/flagged', function ($params) use ($cpClientId) {
     $user = api_current_user();
-    if (!api_is_moderator($user)) {
+    if (!api_is_moderator($user, $cpClientId)) {
+        api_error(403, 'forbidden', 'Moderator access required.');
+    }
+    $items = getFlaggedComments($cpClientId);
+    api_send(array('data' => $items, 'meta' => array('total' => count($items))), 200);
+});
+
+$router->post('/v1/moderation/bulk', function ($params) use ($cpClientId) {
+    $user = api_current_user();
+    if (!api_is_moderator($user, $cpClientId)) {
+        api_error(403, 'forbidden', 'Moderator access required.');
+    }
+    $body = api_read_json_body();
+    $ids = isset($body['ids']) && is_array($body['ids']) ? $body['ids'] : array();
+    $action = isset($body['action']) ? $body['action'] : '';
+    if (empty($ids) || !in_array($action, array('approve', 'reject'), true)) {
+        api_error(400, 'bad_request', 'ids[] and action (approve|reject) are required.');
+    }
+    $approved = $action === 'approve' ? 1 : 0;
+    $done = 0;
+    foreach ($ids as $id) {
+        try {
+            moderateComment(array('id' => $id, 'approved' => $approved));
+            $done++;
+        } catch (\Throwable $e) {
+            // skip failures, continue the batch
+        }
+    }
+    api_send(array('status' => 'ok', 'action' => $action, 'processed' => $done), 200);
+});
+
+$router->post('/v1/comments/{id}/approve', function ($params) use ($cpClientId) {
+    $user = api_current_user();
+    if (!api_is_moderator($user, $cpClientId)) {
         api_error(403, 'forbidden', 'Moderator access required.');
     }
     $result = moderateComment(array('id' => $params['id'], 'approved' => 1));
@@ -358,9 +433,9 @@ $router->post('/v1/comments/{id}/approve', function ($params) {
     api_error(500, 'server_error', 'Failed to approve comment.');
 });
 
-$router->post('/v1/comments/{id}/reject', function ($params) {
+$router->post('/v1/comments/{id}/reject', function ($params) use ($cpClientId) {
     $user = api_current_user();
-    if (!api_is_moderator($user)) {
+    if (!api_is_moderator($user, $cpClientId)) {
         api_error(403, 'forbidden', 'Moderator access required.');
     }
     $result = moderateComment(array('id' => $params['id'], 'approved' => 0));
