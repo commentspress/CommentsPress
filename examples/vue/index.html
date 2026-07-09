@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CommentsPress — Vue example (headless, /api/v1)</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    .comment { border-bottom: 1px solid #e5e7eb; padding: 8px 0; }
+    .children { margin-left: 20px; border-left: 2px solid #e5e7eb; padding-left: 12px; }
+    .muted { color: #6b7280; font-size: .85em; }
+    textarea { width: 100%; box-sizing: border-box; }
+    button { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Vue example</h1>
+  <p class="muted">Headless component talking to <code>/api/v1</code> directly (no build step; Vue via CDN).
+     Set <code>HOST</code>, <code>CLIENT</code>, <code>SLUG</code> below.</p>
+
+  <div id="app">
+    <div v-if="loading">Loading…</div>
+    <p v-if="error" class="muted">{{ error }}</p>
+
+    <div v-if="token">
+      <textarea v-model="draft" rows="3" placeholder="Add a comment…"></textarea>
+      <div><button @click="post()">Post</button> <a href="#" @click.prevent="logout()">sign out</a></div>
+    </div>
+    <p v-else class="muted">Sign in on the CommentsPress site to post; this demo lists comments read-only when signed out.</p>
+
+    <comment-node v-for="c in comments" :key="c.id" :node="c" :on-reply="reply"></comment-node>
+  </div>
+
+  <script>
+    const HOST = '';                 // e.g. 'https://comments.example.com' ('' = same origin)
+    const CLIENT = 'default';
+    const SLUG = 'example-article';
+
+    const api = (method, path, body, token) => {
+      const headers = { 'Content-Type': 'application/json', 'X-Client-Slug': CLIENT };
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      const sep = path.includes('?') ? '&' : '?';
+      return fetch(HOST + '/api/v1' + path + sep + 'client=' + encodeURIComponent(CLIENT), {
+        method, headers, body: body ? JSON.stringify(body) : undefined
+      }).then(r => r.json());
+    };
+
+    const CommentNode = {
+      name: 'comment-node',
+      props: ['node', 'onReply'],
+      template: `
+        <div class="comment">
+          <div><strong>{{ node.displayName || 'User' }}</strong> <span class="muted">{{ node.created_at }}</span></div>
+          <div>{{ node.commentText }}</div>
+          <div class="children" v-if="node.children && node.children.length">
+            <comment-node v-for="k in node.children" :key="k.id" :node="k" :on-reply="onReply"></comment-node>
+          </div>
+        </div>`
+    };
+
+    Vue.createApp({
+      components: { CommentNode },
+      data() {
+        return { comments: [], loading: true, error: '', draft: '', token: localStorage.getItem('cp_token_' + CLIENT) };
+      },
+      methods: {
+        load() {
+          this.loading = true;
+          api('GET', '/pages/' + encodeURIComponent(SLUG) + '/comments?per_page=100', null, this.token)
+            .then(res => { this.comments = (res && res.data) || []; this.loading = false; })
+            .catch(() => { this.error = 'Could not load comments.'; this.loading = false; });
+        },
+        post() {
+          if (!this.draft.trim()) return;
+          api('POST', '/pages/' + encodeURIComponent(SLUG) + '/comments', { body: this.draft }, this.token)
+            .then(() => { this.draft = ''; this.load(); });
+        },
+        reply(parentId, text) {
+          api('POST', '/pages/' + encodeURIComponent(SLUG) + '/comments', { body: text, parentId }, this.token).then(() => this.load());
+        },
+        logout() { localStorage.removeItem('cp_token_' + CLIENT); this.token = null; }
+      },
+      mounted() { this.load(); }
+    }).mount('#app');
+  </script>
+</body>
+</html>

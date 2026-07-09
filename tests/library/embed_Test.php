@@ -1,0 +1,119 @@
+<?php
+if (!defined('APP_INIT')) { define('APP_INIT', true); }
+require_once __DIR__ . '/../../config/connections.php';
+require_once __DIR__ . '/../../library/functions.php';
+require_once __DIR__ . '/../../model/configuration-model.php';
+require_once __DIR__ . '/../../model/clients-model.php';
+require_once __DIR__ . '/../../library/embed.php';
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Tests the pure embed-theming logic: default/merged theme, CSS generation,
+ * custom-CSS sanitization (XSS), value sanitization, and frame-origin checks.
+ */
+class embed_Test extends TestCase
+{
+    public function testDefaultThemeHasCoreTokens()
+    {
+        $t = embed_default_theme();
+        $this->assertArrayHasKey('colorAccent', $t);
+        $this->assertArrayHasKey('mode', $t);
+        $this->assertSame('light', $t['mode']);
+    }
+
+    public function testThemeFromClientMergesSettings()
+    {
+        $client = array('settings' => json_encode(array('theme_colorAccent' => '#ff0000', 'theme_mode' => 'dark', 'customCss' => '.x{color:red}')));
+        $t = embed_theme_from_client($client);
+        $this->assertSame('#ff0000', $t['colorAccent']);
+        $this->assertSame('dark', $t['mode']);
+        $this->assertSame('.x{color:red}', $t['customCss']);
+        // untouched tokens keep defaults
+        $this->assertSame(embed_default_theme()['colorText'], $t['colorText']);
+    }
+
+    public function testBuildCssEmitsCustomPropertiesAndAccent()
+    {
+        $css = embed_build_css(array('colorAccent' => '#123456'));
+        $this->assertStringContainsString(':root{', $css);
+        $this->assertStringContainsString('--cp-accent:#123456', $css);
+        $this->assertStringContainsString('.cp-btn{', $css);
+    }
+
+    public function testDarkModeEmitsDarkRule()
+    {
+        $css = embed_build_css(array('mode' => 'dark'));
+        $this->assertStringContainsString('#0f1115', $css);
+        $this->assertStringNotContainsString('@media', $css);
+    }
+
+    public function testAutoModeUsesMediaQuery()
+    {
+        $css = embed_build_css(array('mode' => 'auto'));
+        $this->assertStringContainsString('@media (prefers-color-scheme: dark)', $css);
+    }
+
+    public function testAvatarSquareUsesRadiusVar()
+    {
+        $css = embed_build_css(array('avatarShape' => 'square'));
+        $this->assertStringContainsString('.cp-avatar{border-radius:var(--cp-radius);}', $css);
+    }
+
+    public function testCustomCssStrippedOfAngleBracketsAndScript()
+    {
+        $evil = '</style><script>alert(1)</script> .ok{color:green}';
+        $out = embed_sanitize_custom_css($evil);
+        // Removing angle brackets is the key defense: nothing can break out of
+        // the <style> element or form a <script> tag. Residual inert text is fine.
+        $this->assertStringNotContainsString('<', $out);
+        $this->assertStringNotContainsString('>', $out);
+        $this->assertStringContainsString('.ok{color:green}', $out);
+    }
+
+    public function testCustomCssNeutralizesDangerousConstructs()
+    {
+        $out = embed_sanitize_custom_css('a{background:url(javascript:alert(1))} b{x:expression(1)} @import "x";');
+        $this->assertStringNotContainsString('javascript:', $out);
+        $this->assertStringNotContainsString('expression(', $out);
+        $this->assertStringNotContainsString('@import', $out);
+    }
+
+    public function testCustomCssHiddenInCommentsRemoved()
+    {
+        $out = embed_sanitize_custom_css('/* </style> */ .a{color:red}');
+        $this->assertStringNotContainsString('<', $out);
+        $this->assertStringContainsString('.a{color:red}', $out);
+    }
+
+    public function testBuildCssAppendsSanitizedCustom()
+    {
+        $css = embed_build_css(array('customCss' => '</style>.hax{}'));
+        $this->assertStringNotContainsString('</style>', $css);
+        $this->assertStringContainsString('.hax{}', $css);
+    }
+
+    public function testCssSafeValueStripsBracesAndSemicolons()
+    {
+        $this->assertSame('red', embed_css_safe_value('red;}'));
+        $this->assertSame('16px', embed_css_safe_value('16px'));
+    }
+
+    public function testOriginAllowedWildcard()
+    {
+        $this->assertTrue(embed_origin_allowed(array('allowedOrigins' => '*'), 'https://anything.com'));
+    }
+
+    public function testOriginAllowedExactMatchOnly()
+    {
+        $client = array('allowedOrigins' => 'https://a.com, https://b.com');
+        $this->assertTrue(embed_origin_allowed($client, 'https://b.com'));
+        $this->assertFalse(embed_origin_allowed($client, 'https://evil.com'));
+        $this->assertFalse(embed_origin_allowed($client, ''));
+    }
+
+    public function testOriginAllowedLegacyClientPasses()
+    {
+        $this->assertTrue(embed_origin_allowed(false, 'https://x.com'));
+    }
+}

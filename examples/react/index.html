@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CommentsPress — React example (headless, /api/v1)</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    .comment { border-bottom: 1px solid #e5e7eb; padding: 8px 0; }
+    .children { margin-left: 20px; border-left: 2px solid #e5e7eb; padding-left: 12px; }
+    .muted { color: #6b7280; font-size: .85em; }
+    textarea { width: 100%; box-sizing: border-box; }
+    button { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>React example</h1>
+  <p class="muted">Headless component calling <code>/api/v1</code> directly (no build step; React + Babel via CDN).
+     Set <code>HOST</code>, <code>CLIENT</code>, <code>SLUG</code> in the script.</p>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const HOST = '';               // '' = same origin, else e.g. 'https://comments.example.com'
+    const CLIENT = 'default';
+    const SLUG = 'example-article';
+
+    function api(method, path, body, token) {
+      const headers = { 'Content-Type': 'application/json', 'X-Client-Slug': CLIENT };
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      const sep = path.includes('?') ? '&' : '?';
+      return fetch(HOST + '/api/v1' + path + sep + 'client=' + encodeURIComponent(CLIENT), {
+        method, headers, body: body ? JSON.stringify(body) : undefined
+      }).then(r => r.json());
+    }
+
+    function Comment({ node }) {
+      return (
+        <div className="comment">
+          <div><strong>{node.displayName || 'User'}</strong> <span className="muted">{node.created_at}</span></div>
+          <div>{node.commentText}</div>
+          {node.children && node.children.length > 0 && (
+            <div className="children">
+              {node.children.map(k => <Comment key={k.id} node={k} />)}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function App() {
+      const [comments, setComments] = React.useState([]);
+      const [status, setStatus] = React.useState('Loading…');
+      const [draft, setDraft] = React.useState('');
+      const [token, setToken] = React.useState(() => localStorage.getItem('cp_token_' + CLIENT));
+
+      const load = React.useCallback(() => {
+        api('GET', '/pages/' + encodeURIComponent(SLUG) + '/comments?per_page=100', null, token)
+          .then(res => { const d = (res && res.data) || []; setComments(d); setStatus(d.length ? '' : 'No comments yet.'); })
+          .catch(() => setStatus('Could not load comments.'));
+      }, [token]);
+
+      React.useEffect(() => { load(); }, [load]);
+
+      function post() {
+        if (!draft.trim()) return;
+        api('POST', '/pages/' + encodeURIComponent(SLUG) + '/comments', { body: draft }, token)
+          .then(() => { setDraft(''); load(); });
+      }
+
+      return (
+        <div>
+          {token ? (
+            <div>
+              <textarea rows="3" value={draft} onChange={e => setDraft(e.target.value)} placeholder="Add a comment…" />
+              <div>
+                <button onClick={post}>Post</button>{' '}
+                <a href="#" onClick={e => { e.preventDefault(); localStorage.removeItem('cp_token_' + CLIENT); setToken(null); }}>sign out</a>
+              </div>
+            </div>
+          ) : <p className="muted">Sign in on the CommentsPress site to obtain a token; read-only here when signed out.</p>}
+          {status && <p className="muted">{status}</p>}
+          {comments.map(c => <Comment key={c.id} node={c} />)}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

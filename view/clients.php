@@ -48,6 +48,8 @@ try {
                         anonymous=<?php echo !empty($settings['anonymousComments']) ? 'yes' : 'no'; ?>,
                         moderate=<?php echo !empty($settings['moderateComments']) ? 'yes' : 'no'; ?>,
                         unlimitedReplies=<?php echo !empty($settings['unlimitedReplies']) ? 'yes' : 'no'; ?>
+                        <br /><a href="/embed/comments.php?client=<?php echo htmlspecialchars(urlencode($row['slug'])); ?>&slug=preview" target="_blank">Preview widget</a>
+                        · <a href="/embed/theme.css.php?client=<?php echo htmlspecialchars(urlencode($row['slug'])); ?>" target="_blank">theme.css</a>
                         <hr />
                     </div>
                 <?php } ?>
@@ -64,6 +66,30 @@ try {
                 <label><input type="checkbox" name="anonymousComments" value="1"> Allow anonymous comments</label><br />
                 <label><input type="checkbox" name="moderateComments" value="1"> Moderate comments</label><br />
                 <label><input type="checkbox" name="unlimitedReplies" value="1"> Unlimited reply nesting</label><br />
+                <fieldset style="margin-top:.6rem;">
+                    <legend>Embed theme (optional)</legend>
+                    <label>Accent color</label><br />
+                    <input name="theme_colorAccent" type="text" placeholder="#2563eb"><br />
+                    <label>Background color</label><br />
+                    <input name="theme_colorBg" type="text" placeholder="#ffffff"><br />
+                    <label>Text color</label><br />
+                    <input name="theme_colorText" type="text" placeholder="#1a1a1a"><br />
+                    <label>Mode</label><br />
+                    <select name="theme_mode">
+                        <option value="">(default)</option>
+                        <option value="light">light</option>
+                        <option value="dark">dark</option>
+                        <option value="auto">auto</option>
+                    </select><br />
+                    <label>Avatar shape</label><br />
+                    <select name="theme_avatarShape">
+                        <option value="">(default)</option>
+                        <option value="circle">circle</option>
+                        <option value="square">square</option>
+                    </select><br />
+                    <label>Custom CSS</label><br />
+                    <textarea name="customCss" rows="4" class="long" placeholder=".cp-comment { ... }"></textarea>
+                </fieldset>
                 <input type="hidden" name="action" value="createClient">
                 <input type="submit" class="btn red" value="Create Client">
             </form>
