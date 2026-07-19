@@ -61,6 +61,11 @@ foreach ($files as $rel) {
     copy($root . '/' . $rel, $dest);
 }
 
+// Is the system `zip` command available (for hosts without ext-zip)?
+$whichZip = @shell_exec((stripos(PHP_OS, 'WIN') === 0 ? 'where zip' : 'command -v zip') . ' 2>&1');
+$zipCli = (is_string($whichZip) && trim($whichZip) !== '' && stripos($whichZip, 'not found') === false
+    && stripos($whichZip, 'could not find') === false);
+
 if ($format === 'zip' && class_exists('ZipArchive')) {
     $archivePath = $outDir . '/' . $name . '.zip';
     @unlink($archivePath);
@@ -80,6 +85,21 @@ if ($format === 'zip' && class_exists('ZipArchive')) {
         }
     }
     $zip->close();
+} elseif ($format === 'zip' && $zipCli) {
+    // No ext-zip, but the system `zip` command exists — zip the staged tree so
+    // the archive root is <name>/.
+    $archivePath = $outDir . '/' . $name . '.zip';
+    @unlink($archivePath);
+    $cwd = getcwd();
+    chdir($outDir);
+    $out = array();
+    $rc = 0;
+    exec('zip -r -q ' . escapeshellarg($name . '.zip') . ' ' . escapeshellarg($name), $out, $rc);
+    chdir($cwd);
+    if ($rc !== 0) {
+        fwrite(STDERR, "system zip failed (exit $rc).\n");
+        exit(1);
+    }
 } elseif (class_exists('PharData')) {
     // Fallback: tar.gz (requires phar.readonly=0: run `php -d phar.readonly=0`).
     $tar = $outDir . '/' . $name . '.tar';
