@@ -1,7 +1,37 @@
+# Maps RUNNER_MODE to a runner tag pipeline-wide so linux jobs can be toggled
+# between hosted and self-hosted runners. RUNNER_TAG values must be literal
+# tag names (tags: expands variables only one level deep); the catch-all rule
+# falls back to the small hosted runner for any unexpected RUNNER_MODE.
+workflow:
+  rules:
+    - if: '$RUNNER_MODE == "self-linux"'
+      variables:
+        RUNNER_TAG: "self-linux"
+    - if: '$RUNNER_MODE == "hosted-medium"'
+      variables:
+        RUNNER_TAG: "saas-linux-medium-amd64"
+    # Catch-all: keep variables in the same rule entry as its if:, or the
+    # matching rule leaves RUNNER_TAG unset and later rules are ignored.
+    - variables:
+        RUNNER_TAG: "saas-linux-small-amd64"
+
+# Default linux jobs run on the toggled runner tag. Jobs with their own tags
+# (e.g. Windows runners) override this.
+default:
+  tags:
+    - $RUNNER_TAG
+
 stages:
   - test
 
 variables:
+  # RUNNER_MODE selects the runner for linux jobs:
+  #   self-linux    -> self-hosted Docker runner (Ubuntu Linux containers)
+  #   hosted-medium -> GitLab-hosted medium runner (2x compute-minute cost)
+  #   anything else -> GitLab-hosted small runner (saas-linux-small-amd64)
+  # Default is hosted small; set RUNNER_MODE at group/project level (or on a
+  # manual pipeline run) to switch, e.g. self-linux when minutes run out.
+  RUNNER_MODE: "hosted"
   DB_NAME: "testcomments"
   DB_SERVER: "mysql"
   DB_USERNAME: "root"
