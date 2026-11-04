@@ -51,7 +51,7 @@ sqlite:
     DB_DRIVER: "sqlite"
     DB_SQLITE_PATH: "$CI_PROJECT_DIR/ci.sqlite"
   before_script:
-    - sed -i -e 's|http://deb.debian.org/debian-security|http://archive.debian.org/debian-security|g' -e 's|http://security.debian.org/debian-security|http://archive.debian.org/debian-security|g' -e 's|http://deb.debian.org/debian|http://archive.debian.org/debian|g' -e '/-updates/d' /etc/apt/sources.list
+    - sed -i -e 's|http://deb.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://security.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://deb.debian.org/debian|https://archive.debian.org/debian|g' -e '/-updates/d' /etc/apt/sources.list
     - apt-get -o Acquire::Check-Valid-Until=false update -y && apt-get install -y git unzip libsqlite3-dev
     - docker-php-ext-install pdo pdo_sqlite || true
     - pecl install pcov
@@ -92,7 +92,7 @@ mysql:
     MYSQL_DATABASE: "testcomments"
     MYSQL_ROOT_PASSWORD: "mysecretpw"
   before_script:
-    - sed -i -e 's|http://deb.debian.org/debian-security|http://archive.debian.org/debian-security|g' -e 's|http://security.debian.org/debian-security|http://archive.debian.org/debian-security|g' -e 's|http://deb.debian.org/debian|http://archive.debian.org/debian|g' -e '/-updates/d' /etc/apt/sources.list
+    - sed -i -e 's|http://deb.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://security.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://deb.debian.org/debian|https://archive.debian.org/debian|g' -e '/-updates/d' /etc/apt/sources.list
     - apt-get -o Acquire::Check-Valid-Until=false update -y
     - apt-get install -y git unzip zlib1g-dev libzip-dev libxml2-dev pkg-config default-mysql-client
     - docker-php-ext-install pdo pdo_mysql
@@ -132,7 +132,7 @@ mariadb:
     MYSQL_DATABASE: "testcomments"
     MYSQL_ROOT_PASSWORD: "mysecretpw"
   before_script:
-    - sed -i -e 's|http://deb.debian.org/debian-security|http://archive.debian.org/debian-security|g' -e 's|http://security.debian.org/debian-security|http://archive.debian.org/debian-security|g' -e 's|http://deb.debian.org/debian|http://archive.debian.org/debian|g' -e '/-updates/d' /etc/apt/sources.list
+    - sed -i -e 's|http://deb.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://security.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://deb.debian.org/debian|https://archive.debian.org/debian|g' -e '/-updates/d' /etc/apt/sources.list
     - apt-get -o Acquire::Check-Valid-Until=false update -y
     - apt-get install -y git unzip zlib1g-dev libzip-dev libxml2-dev pkg-config default-mysql-client
     - docker-php-ext-install pdo pdo_mysql
@@ -173,7 +173,7 @@ postgres:
     POSTGRES_DB: "testcomments"
     POSTGRES_PASSWORD: "mysecretpw"
   before_script:
-    - sed -i -e 's|http://deb.debian.org/debian-security|http://archive.debian.org/debian-security|g' -e 's|http://security.debian.org/debian-security|http://archive.debian.org/debian-security|g' -e 's|http://deb.debian.org/debian|http://archive.debian.org/debian|g' -e '/-updates/d' /etc/apt/sources.list
+    - sed -i -e 's|http://deb.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://security.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://deb.debian.org/debian|https://archive.debian.org/debian|g' -e '/-updates/d' /etc/apt/sources.list
     - apt-get -o Acquire::Check-Valid-Until=false update -y
     - apt-get install -y git unzip zlib1g-dev libzip-dev libxml2-dev pkg-config libpq-dev postgresql-client
     - docker-php-ext-install pdo pdo_pgsql
