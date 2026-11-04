@@ -1,3 +1,23 @@
+# Pipeline-wide runner toggle. The group-level RUNNER_MODE variable picks the runner for every
+# Linux job: self-linux -> the self-hosted x86 Docker runner, hosted-medium -> saas-linux-medium-amd64,
+# anything else -> saas-linux-small-amd64. RUNNER_TAG must be a literal tag name because tags:
+# expands variables only one level deep. Jobs that need another OS or CPU (Windows, macOS, arm64)
+# set their own tags and are unaffected.
+workflow:
+  rules:
+    - if: '$RUNNER_MODE == "self-linux"'
+      variables:
+        RUNNER_TAG: "self-linux"
+    - if: '$RUNNER_MODE == "hosted-medium"'
+      variables:
+        RUNNER_TAG: "saas-linux-medium-amd64"
+    - variables:
+        RUNNER_TAG: "saas-linux-small-amd64"
+
+default:
+  tags:
+    - $RUNNER_TAG
+
 stages:
   - test
 
