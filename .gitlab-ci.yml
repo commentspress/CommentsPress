@@ -1,7 +1,8 @@
-# Maps RUNNER_MODE to a runner tag pipeline-wide so linux jobs can be toggled
-# between hosted and self-hosted runners. RUNNER_TAG values must be literal
-# tag names (tags: expands variables only one level deep); the catch-all rule
-# falls back to the small hosted runner for any unexpected RUNNER_MODE.
+# Pipeline-wide runner toggle. The group-level RUNNER_MODE variable picks the runner for every
+# Linux job: self-linux -> the self-hosted x86 Docker runner, hosted-medium -> saas-linux-medium-amd64,
+# anything else -> saas-linux-small-amd64. RUNNER_TAG must be a literal tag name because tags:
+# expands variables only one level deep. Jobs that need another OS or CPU (Windows, macOS, arm64)
+# set their own tags and are unaffected.
 workflow:
   rules:
     - if: '$RUNNER_MODE == "self-linux"'
@@ -10,13 +11,9 @@ workflow:
     - if: '$RUNNER_MODE == "hosted-medium"'
       variables:
         RUNNER_TAG: "saas-linux-medium-amd64"
-    # Catch-all: keep variables in the same rule entry as its if:, or the
-    # matching rule leaves RUNNER_TAG unset and later rules are ignored.
     - variables:
         RUNNER_TAG: "saas-linux-small-amd64"
 
-# Default linux jobs run on the toggled runner tag. Jobs with their own tags
-# (e.g. Windows runners) override this.
 default:
   tags:
     - $RUNNER_TAG
@@ -25,13 +22,6 @@ stages:
   - test
 
 variables:
-  # RUNNER_MODE selects the runner for linux jobs:
-  #   self-linux    -> self-hosted Docker runner (Ubuntu Linux containers)
-  #   hosted-medium -> GitLab-hosted medium runner (2x compute-minute cost)
-  #   anything else -> GitLab-hosted small runner (saas-linux-small-amd64)
-  # Default is hosted small; set RUNNER_MODE at group/project level (or on a
-  # manual pipeline run) to switch, e.g. self-linux when minutes run out.
-  RUNNER_MODE: "hosted"
   DB_NAME: "testcomments"
   DB_SERVER: "mysql"
   DB_USERNAME: "root"
@@ -61,7 +51,8 @@ sqlite:
     DB_DRIVER: "sqlite"
     DB_SQLITE_PATH: "$CI_PROJECT_DIR/ci.sqlite"
   before_script:
-    - apt-get update -y && apt-get install -y git unzip libsqlite3-dev
+    - sed -i -e 's|http://deb.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://security.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://deb.debian.org/debian|https://archive.debian.org/debian|g' -e '/-updates/d' /etc/apt/sources.list
+    - apt-get -o Acquire::Check-Valid-Until=false update -y && apt-get install -y git unzip libsqlite3-dev
     - docker-php-ext-install pdo pdo_sqlite || true
     - pecl install pcov
     - docker-php-ext-enable pcov
@@ -101,7 +92,8 @@ mysql:
     MYSQL_DATABASE: "testcomments"
     MYSQL_ROOT_PASSWORD: "mysecretpw"
   before_script:
-    - apt-get update -y
+    - sed -i -e 's|http://deb.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://security.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://deb.debian.org/debian|https://archive.debian.org/debian|g' -e '/-updates/d' /etc/apt/sources.list
+    - apt-get -o Acquire::Check-Valid-Until=false update -y
     - apt-get install -y git unzip zlib1g-dev libzip-dev libxml2-dev pkg-config default-mysql-client
     - docker-php-ext-install pdo pdo_mysql
     - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
@@ -140,7 +132,8 @@ mariadb:
     MYSQL_DATABASE: "testcomments"
     MYSQL_ROOT_PASSWORD: "mysecretpw"
   before_script:
-    - apt-get update -y
+    - sed -i -e 's|http://deb.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://security.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://deb.debian.org/debian|https://archive.debian.org/debian|g' -e '/-updates/d' /etc/apt/sources.list
+    - apt-get -o Acquire::Check-Valid-Until=false update -y
     - apt-get install -y git unzip zlib1g-dev libzip-dev libxml2-dev pkg-config default-mysql-client
     - docker-php-ext-install pdo pdo_mysql
     - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
@@ -180,7 +173,8 @@ postgres:
     POSTGRES_DB: "testcomments"
     POSTGRES_PASSWORD: "mysecretpw"
   before_script:
-    - apt-get update -y
+    - sed -i -e 's|http://deb.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://security.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://deb.debian.org/debian|https://archive.debian.org/debian|g' -e '/-updates/d' /etc/apt/sources.list
+    - apt-get -o Acquire::Check-Valid-Until=false update -y
     - apt-get install -y git unzip zlib1g-dev libzip-dev libxml2-dev pkg-config libpq-dev postgresql-client
     - docker-php-ext-install pdo pdo_pgsql
     - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
