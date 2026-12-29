@@ -37,7 +37,7 @@ class package_Test extends TestCase
             'assets/logoRaw.afdesign',
             'mail/testSmtp.php',
             'rest/users.rest',
-            'softaculous.json',
+            'softaculous/info.xml',
         ) as $rel) {
             $this->assertTrue(package_should_exclude($rel), "should exclude $rel");
         }

@@ -1,0 +1,23 @@
+<softinstall xmlns="http://www.softaculous.com">
+	<settings>
+		<group>
+			<heading>{{ad_act}}</heading>
+			<input type="text" name="admin_username" size="30" value="admin">
+				<head>{{ad_name}}</head>
+				<exp>{{ad_name_exp}}</exp>
+				<handle>__display_name</handle>
+			</input>
+			<input type="text" name="admin_email" size="30" value="admin" softmail="true">
+				<head>{{ad_email}}</head>
+				<exp>{{ad_email_exp}}</exp>
+				<handle>__email_address</handle>
+			</input>
+			<input type="text" name="admin_pass" size="30" value="">
+				<head>{{ad_pass}}</head>
+				<exp>{{ad_pass_exp}}</exp>
+				<handle>__ad_pass</handle>
+			</input>
+		</group>
+	</settings>
+	<db>mysql</db>
+</softinstall>

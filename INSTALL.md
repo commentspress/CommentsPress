@@ -28,7 +28,7 @@ server. Once configured, `/install/` refuses to run again.
 
 ## Option B — Silent / CLI installer
 
-For automation, shared hosting with CLI, or Softaculous:
+For automation and shared hosting with a command line:
 
 ```bash
 # SQLite (simplest — no server needed)
@@ -62,6 +62,22 @@ php install/upgrade.php        # CLI
 Upgrades are idempotent and only advance the schema — they never drop data.
 Installs that predate the migrator have their existing schema adopted as the
 baseline automatically.
+
+## Softaculous
+
+`php bin/package.php` also writes `release/softaculous/commentspress/`, a custom
+package in Softaculous's own format (it needs PHP's zip extension). A host adds
+it by copying that folder to `/var/softaculous/commentspress/` and registering
+`commentspress` under Softaculous's **Add Custom Scripts**. The logos to copy
+into its theme are in the package's `images/` folder. It installs on MySQL and
+MariaDB.
+
+The form and scripts are in `softaculous/`. After adding a migration, rewrite the
+SQL file it imports from an empty scratch database:
+
+```bash
+php bin/softaculous-sql.php --host=127.0.0.1 --dbname=scratch --user=root --pass=secret
+```
 
 ## Building a release archive
 
