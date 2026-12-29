@@ -75,21 +75,6 @@ if (!function_exists('package_should_exclude')) {
     }
 }
 
-if (!function_exists('package_release_copies')) {
-    /**
-     * Files the app needs that are git-ignored in a checkout, mapped to the
-     * tracked template each one is copied from when a release is staged.
-     *
-     * @return array<string,string> release path => source path
-     */
-    function package_release_copies()
-    {
-        return array(
-            'library/mailFunctions.php' => 'library/mailFunctions-sendGrid.php',
-        );
-    }
-}
-
 if (!function_exists('package_tracked_files')) {
     /**
      * Project-relative paths git tracks under $root, or null when $root is not

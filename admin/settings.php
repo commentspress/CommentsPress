@@ -5,8 +5,9 @@
 switch ($action) {
     case 'testEmail':
         $formEmails = getContactFormEmails();
-        $sentEmail = sentTestEmail($formEmails);
-        echo $sentEmail;
+        $_SESSION['message'] = sentTestEmail($formEmails)
+            ? "<p class='notice'>Test email sent to " . htmlspecialchars($formEmails['data']) . ".</p>"
+            : "<p class='notice'>The test email was not sent. Email is off, or the mail settings are wrong; the server log has the reason.</p>";
         include $GLOBALS['root'] . 'view/admin.php';
         break;
     case 'updateConfig':

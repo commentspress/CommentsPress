@@ -20,33 +20,55 @@ class Install_Test extends TestCase
         $this->assertEquals('install_test_value', $row['data']);
     }
 
-    /**
-     * Install view must contain init schema checkbox, sample data checkbox, and Test Connection.
-     */
-    public function testInstallViewContainsSchemaAndConnectionOptions()
+    /** Render view/install.php the way install/index.php does. */
+    private function renderInstallPage(array $in, array $errors)
     {
-        $viewPath = dirname(__DIR__) . '/view/install.php';
-        $this->assertFileExists($viewPath);
-        $content = file_get_contents($viewPath);
-        $this->assertStringContainsString('init_schema', $content);
-        $this->assertStringContainsString('load_sample_data', $content);
-        $this->assertStringContainsString('Test Connection', $content);
-        $this->assertStringContainsString('acme-db.sql', $content);
-        $this->assertStringContainsString('acme-data.sql', $content);
+        require_once dirname(__DIR__) . '/library/installer.php';
+        $configWritable = true;
+        $sqliteExample = '/home/site/commentspress.sqlite';
+        $documentRoot = isset($GLOBALS['documentRoot']) ? $GLOBALS['documentRoot'] : null;
+        $GLOBALS['documentRoot'] = '../';
+        ob_start();
+        try {
+            include dirname(__DIR__) . '/view/install.php';
+            return ob_get_contents();
+        } finally {
+            ob_end_clean();
+            $GLOBALS['documentRoot'] = $documentRoot;
+        }
     }
 
-    /**
-     * Install controller defines DB init helpers (installDatabaseExists, installCreateDatabase, installRunSchema).
-     */
-    public function testInstallControllerDefinesDatabaseHelpers()
+    public function testInstallPageAsksForTheAdminAndLinksItsOwnStyles()
     {
-        $installPath = dirname(__DIR__) . '/install/index.php';
-        $this->assertFileExists($installPath);
-        $content = file_get_contents($installPath);
-        $this->assertStringContainsString('function installDatabaseExists', $content);
-        $this->assertStringContainsString('function installCreateDatabase', $content);
-        $this->assertStringContainsString('function installRunSchema', $content);
-        $this->assertStringContainsString('function installRunDataFile', $content);
-        $this->assertStringContainsString('test_connection', $content);
+        $html = $this->renderInstallPage(array('db_driver' => 'mysql', 'mail_method' => 'disabled'), array());
+        foreach (array('db_name', 'db_username', 'db_password', 'db_sqlite_path', 'admin_email', 'admin_password', 'mail_method', 'sample_data') as $field) {
+            $this->assertStringContainsString('name="' . $field . '"', $html);
+        }
+        $this->assertStringContainsString('href="../css/app.css"', $html);
+        $this->assertStringContainsString('src="../images/site/logo.svg"', $html);
+        $this->assertStringNotContainsString('app_secret', $html, 'the secret is generated, not typed');
+        $this->assertStringNotContainsString('CHANGEME', $html);
+        $this->assertStringNotContainsString('role="alert"', $html);
+    }
+
+    public function testInstallPageShowsWhatWentWrongAndKeepsWhatWasTyped()
+    {
+        $html = $this->renderInstallPage(
+            array('db_driver' => 'pgsql', 'db_name' => 'my"db', 'mail_method' => 'smtp'),
+            array('db_name' => 'Enter the database name.', 'mail_host' => 'Enter the SMTP server, or turn email off.')
+        );
+        $this->assertStringContainsString('role="alert"', $html);
+        $this->assertStringContainsString('Enter the SMTP server, or turn email off.', $html);
+        $this->assertStringContainsString('value="my&quot;db"', $html);
+        $this->assertStringContainsString('aria-invalid="true"', $html);
+        $this->assertStringContainsString('<option value="pgsql" selected>', $html);
+        $this->assertStringContainsString('<details class="box" open>', $html);
+    }
+
+    public function testInstallControllerUsesTheSharedInstaller()
+    {
+        $content = file_get_contents(dirname(__DIR__) . '/install/index.php');
+        $this->assertStringContainsString('installer_install(', $content);
+        $this->assertStringNotContainsString('CHANGEME', $content);
     }
 }

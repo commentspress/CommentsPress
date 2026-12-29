@@ -54,7 +54,7 @@ class package_Test extends TestCase
             '.htaccess',
             'api/.htaccess',
             'bin/migrate.php',
-            'library/mailFunctions-sendGrid.php',
+            'library/mail.php',
             'config/connections.sample.php',
             'config/env.sample.php',
             'public/embed.js',
@@ -108,17 +108,5 @@ class package_Test extends TestCase
             unlink($root . '/' . $stray);
         }
         $this->assertNotContains($stray, $files);
-    }
-
-    public function testReleaseCopiesComeFromTrackedTemplates()
-    {
-        $root = dirname(__DIR__, 2);
-        $copies = package_release_copies();
-        $this->assertArrayHasKey('library/mailFunctions.php', $copies);
-        foreach ($copies as $rel => $source) {
-            $this->assertTrue(package_should_exclude($rel), "$rel is replaced, so the local copy must not ship");
-            $this->assertFalse(package_should_exclude($source), "$source must ship");
-            $this->assertFileExists($root . '/' . $source);
-        }
     }
 }

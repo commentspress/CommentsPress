@@ -62,9 +62,6 @@ foreach ($files as $rel) {
     }
     copy($root . '/' . $rel, $dest);
 }
-foreach (package_release_copies() as $rel => $source) {
-    copy($root . '/' . $source, $staging . '/' . $rel);
-}
 
 echo "==> Installing production dependencies...\n";
 $composer = isset($args['composer']) ? $args['composer'] : 'composer';

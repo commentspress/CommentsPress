@@ -54,7 +54,6 @@ jobs:
       - name: Prepare config
         run: |
           cp ./config/connections-ci.php ./config/connections.php
-          cp library/mailFunctions-sendGrid.php library/mailFunctions.php
 
       # --- Bring up the matrix database (skipped for SQLite) ---
       - name: Start MySQL/MariaDB

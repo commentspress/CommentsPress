@@ -125,6 +125,7 @@ $adminEmail = $opt('admin-email', '');
 $adminPass = $opt('admin-pass', '');
 if ($adminEmail !== '' && $adminPass !== '') {
     installer_create_admin($db, $adminEmail, $adminPass);
+    installer_claim_contact_address($db, $adminEmail);
     echo "==> Admin user: {$adminEmail}\n";
 } else {
     echo "==> No admin created (pass --admin-email and --admin-pass to create one).\n";

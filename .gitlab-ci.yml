@@ -60,7 +60,6 @@ sqlite:
     - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
     - composer install --prefer-dist --no-interaction --no-progress
     - cp ./config/connections-ci.php ./config/connections.php
-    - cp library/mailFunctions-sendGrid.php library/mailFunctions.php || true
   script:
     - php ./tests/initialize.php
     - mkdir -p test-results
@@ -93,7 +92,6 @@ sqlite-php8:
     - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
     - composer install --prefer-dist --no-interaction --no-progress
     - cp ./config/connections-ci.php ./config/connections.php
-    - cp library/mailFunctions-sendGrid.php library/mailFunctions.php || true
   script:
     - php ./tests/initialize.php
     - mkdir -p test-results
@@ -131,7 +129,6 @@ mysql:
     - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
     - composer install --prefer-dist --no-interaction --no-progress
     - cp ./config/connections-ci.php ./config/connections.php
-    - cp library/mailFunctions-sendGrid.php library/mailFunctions.php || true
   script:
     - until mysqladmin ping -h "$DB_SERVER" -u root -p"$DB_PASSWORD" --silent; do echo "waiting for mysql"; sleep 1; done
     - php ./tests/initialize.php
@@ -171,7 +168,6 @@ mariadb:
     - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
     - composer install --prefer-dist --no-interaction --no-progress
     - cp ./config/connections-ci.php ./config/connections.php
-    - cp library/mailFunctions-sendGrid.php library/mailFunctions.php || true
   script:
     - until mysqladmin ping -h "$DB_SERVER" -u root -p"$DB_PASSWORD" --silent; do echo "waiting for mariadb"; sleep 1; done
     - php ./tests/initialize.php
@@ -212,7 +208,6 @@ postgres:
     - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
     - composer install --prefer-dist --no-interaction --no-progress
     - cp ./config/connections-ci.php ./config/connections.php
-    - cp library/mailFunctions-sendGrid.php library/mailFunctions.php || true
   script:
     - until pg_isready -h "$DB_SERVER" -U "$DB_USERNAME"; do echo "waiting for postgres"; sleep 1; done
     - php ./tests/initialize.php

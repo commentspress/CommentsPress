@@ -15,7 +15,6 @@ require_once '../config/connections.php';
 require_once '../library/functions.php';
 require_once '../model/form-model.php';
 require_once '../library/error_responses.php';
-require_once '../library/mailFunctions.php';
 require_once '../model/configuration-model.php';
 
 header("Access-Control-Allow-Origin: " . Allowed_Origins);

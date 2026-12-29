@@ -39,9 +39,9 @@ php -S 127.0.0.1:8000
 ```
 
 2. **First-time setup (recommended):** Open **http://localhost:8000/install/** in your browser. The install page will:
-   - Collect database and mail settings
-   - Let you **test the database connection** and **test mail (SMTP)** before saving
-   - Save settings only after both tests pass, then create the DB schema and redirect you into the app
+   - Ask for the database and for the email and password of the admin account
+   - Create the tables and the admin, and generate the secret used to sign tokens
+   - Send you to the sign-in page. Email is optional and can be left off
 
    Prefer the command line or automating a shared-hosting/Softaculous install? See **[INSTALL.md](INSTALL.md)** for the silent CLI installer (`php install/cli.php …`) and upgrade instructions.
 
@@ -65,13 +65,11 @@ When `config/db.php` does not exist, the app redirects to **/install/**.
 ### Install page behaviour
 
 - **Detects “not configured”** when `config/db.php` is missing.
-- **Database connection:** host, port, database name, username, password.
-- **Test Connection** — tests connectivity only; does **not** create the database or run any SQL. Use this to verify credentials before saving.
-- **Initialize schema (acme-db.sql)** — checkbox, **checked by default**. When checked, after connection succeeds the app runs `sql/acme-db.sql` to create tables. If the `configuration` table already exists, the step is skipped and a clear message is shown (idempotent).
-- **Load sample data (acme-data.sql)** — checkbox, **unchecked by default**. When checked, after schema creation the app runs `sql/acme-data.sql`.
-- **Create database if missing:** If you enable “Initialize schema” and the database does not exist, the installer will attempt to create it (user must have `CREATE` privilege), then run the schema.
-- **Mail (SMTP)** and **Application** settings are collected as well; **Test Mail Settings** tests SMTP without sending mail.
-- **Save Settings** is allowed only after both “Test Connection” and “Test Mail Settings” succeed. On save, the app writes `config/db.php` and `config/connections.php`, runs schema (and optionally sample data), saves settings to the `configuration` table, then redirects to the home page.
+- **Database:** MySQL or MariaDB, PostgreSQL, or a SQLite file. For the server databases it asks for host, port, database name, username and password. If the database does not exist it tries to create it, which needs the `CREATE` privilege.
+- **Admin account:** an email and a password. This is the account you sign in with. The password needs 8 characters with an upper-case letter, a lower-case letter, a number and a symbol.
+- **Email (optional):** off by default. It can go through the server's own mail, an SMTP server or SendGrid.
+- **Add sample data** (MySQL only, unchecked by default) runs `sql/acme-data.sql`. It adds test accounts whose password is public, so keep it to trial installs.
+- **Install** connects, creates the tables with the migrations, creates the admin, stores the settings and a random secret in the `configuration` table, and writes `config/db.php` and `config/connections.php` last. If any step fails, nothing is written and the form comes back with the reason.
 
 ### Manual setup without install page
 
@@ -99,7 +97,7 @@ return array(
 - **Admin panel:** After logging in with an account that has `clientLevel` >= 2, use:
   - **Update Configuration** — edit all config keys (contactFormEmails, manualPages, moderateComments, etc.).
   - **SSO Settings (Facebook / Google)** — edit OAuth2 credentials for social login (see below).
-- **Mail:** If you use SendGrid, copy `library/mailFunctions-sendGrid.php` to `library/mailFunctions.php` and set the SendGrid key in configuration (or in install).
+- **Mail:** the `app_mail_method` key decides how mail is sent: `disabled`, `mail` (PHP's mail function), `smtp` or `sendgrid`. The `mail_*` keys hold the server, account, From address and SendGrid key. **Admin → Test Email** sends a message to the contact form addresses. A site that needs something else can add its own `library/mailFunctions.php` defining `sendEmail($subject, $to, $msg)`; it is git-ignored and used when present.
 - **Deploy:** Copy the project to your host; exclude `assets`, `rest`, `mail` if not needed. Ensure `config/db.php` and `config/connections.php` are present and not committed (they are in `.gitignore`).
 
 ## Database migrations & versioning

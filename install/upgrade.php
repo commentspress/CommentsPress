@@ -21,9 +21,10 @@ if (!file_exists($root . '/config/connections.php')) {
     exit;
 }
 
+require_once $root . '/library/installer.php';
+installer_refresh_connections($root . '/config');
 require_once $root . '/config/connections.php';
 require_once $root . '/library/functions.php';
-require_once $root . '/library/migrator.php';
 
 try {
     $db = acmeConnect();
@@ -45,7 +46,8 @@ try {
     echo json_encode(array('status' => 'ok', 'version' => $version, 'applied' => $applied));
 } catch (\Throwable $e) {
     if ($isCli) { fwrite(STDERR, $e->getMessage() . "\n"); exit(1); }
+    error_log('CommentsPress upgrade: ' . $e->getMessage());
     http_response_code(500);
     header('Content-Type: application/json');
-    echo json_encode(array('status' => 'error', 'message' => $e->getMessage()));
+    echo json_encode(array('status' => 'error', 'message' => 'The upgrade failed. The server log has the reason.'));
 }
