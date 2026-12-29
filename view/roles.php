@@ -4,7 +4,7 @@ if (!defined('APP_INIT')) {
 }
 // Superadmin only: role assignment is a privileged, cross-tenant operation.
 if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 3) {
-    header('location: /accounts/');
+    header('Location: ' . cp_url('accounts/'));
     exit;
 }
 $clientRows = array();
@@ -37,7 +37,7 @@ try {
                 Global superadmins (account level 3) already have full access to every client.</p>
 
             <h3>Assign a role</h3>
-            <form action="/admin/" method="post">
+            <form action="<?php echo cp_url('admin/'); ?>" method="post">
                 <label>User email *</label><br />
                 <input name="email" class="long" type="email" required><br />
                 <label>Client *</label><br />

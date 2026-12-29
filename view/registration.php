@@ -22,7 +22,7 @@ if (!defined('APP_INIT')) {
         echo '<div class="message">' . $_SESSION['message'] . '</div>';
       }
       ?>
-      <form action="/accounts/?action=registration" method="post">
+      <form action="<?php echo cp_url('accounts/?action=registration'); ?>" method="post">
         <div class="form-block">
         <label>Display Name *</label>
         <input name="clientDisplayName" id="clientFirstname" type="text" <?php echo htmlentities(isset($clientDisplayName) ? "value='$clientDisplayName'" : "") ?> required>

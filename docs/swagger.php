@@ -6,7 +6,7 @@ require_once $GLOBALS['root'] . 'config/connections.php';
 require_once $GLOBALS['root'] . 'library/functions.php';
 
 if (!IsLoggedInAndHasAccess()) {
-    header('Location: /accounts/?action=login');
+    header('Location: ' . cp_url('accounts/?action=login'));
     exit;
 }
 ?>
@@ -26,7 +26,7 @@ if (!IsLoggedInAndHasAccess()) {
   <script>
     window.onload = function() {
       const ui = SwaggerUIBundle({
-        url: '/docs/openapi.php',
+        url: 'openapi.php',
         dom_id: '#swagger-ui',
         presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
         layout: 'StandaloneLayout'

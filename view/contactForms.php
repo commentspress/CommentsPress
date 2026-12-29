@@ -3,7 +3,7 @@ if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
 if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2) {
-    header('location: /admin/');
+    header('Location: ' . cp_url('admin/'));
     // $clientId = $_SESSION['id'];
     // $reviewArray = getUserReviews($clientId);
 } else {
@@ -49,7 +49,7 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2)
                                     <p>
                                         <?= $review['message'] ?>
                                     </p>
-                                    <form action="/admin/" method="post" style="margin:.4rem 0;">
+                                    <form action="<?php echo cp_url('admin/'); ?>" method="post" style="margin:.4rem 0;">
                                         <input type="hidden" name="action" value="replyContact">
                                         <input type="hidden" name="email" value="<?= htmlspecialchars($review['email']) ?>">
                                         <input type="hidden" name="subject" value="<?= htmlspecialchars($review['subject']) ?>">

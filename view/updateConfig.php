@@ -3,7 +3,7 @@ if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
 if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2) {
-    header('location: /accounts/');
+    header('Location: ' . cp_url('accounts/'));
     exit;
 }
 $rows = isset($rows) ? $rows : getConfig();
@@ -31,11 +31,11 @@ $rows = isset($rows) ? $rows : getConfig();
 
                 <?php if (isset($rows) && count($rows)) { ?>
                     <h3>Config</h3>
-                    <p><a href="/admin/?action=sso">SSO Settings (Facebook / Google)</a></p>
+                    <p><a href="<?php echo cp_url('admin/?action=sso'); ?>">SSO Settings (Facebook / Google)</a></p>
                     <p>Edit and add configuration values. Check docs for what each value does.</p>
                     <div class="userReviewList">
                         <?php foreach ($rows as $row) { ?>
-                            <form action="/admin/" method="post">
+                            <form action="<?php echo cp_url('admin/'); ?>" method="post">
                                 <div><strong><?= $row['id'] ?></strong> (Created on <?php echo date("d F, Y", strtotime($row['created_at'])) ?>):
 
                                     <input type="hidden" name="id" value="<?= $row['id'] ?>" />
@@ -52,7 +52,7 @@ $rows = isset($rows) ? $rows : getConfig();
                                 </div>
                             </form>
                         <?php } ?>
-                        <form action="/admin/" method="post">
+                        <form action="<?php echo cp_url('admin/'); ?>" method="post">
                             <div>
                                 <label>Name:</label>
                                 <br />

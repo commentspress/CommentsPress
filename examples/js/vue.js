@@ -50,7 +50,7 @@ Vue.component('comment-thread', {
 
             this.$root.$emit("comment-loading", true);
 
-            this.$http.post("/comments/?action=moderate", request, config).then((response) => {
+            this.$http.post("../comments/?action=moderate", request, config).then((response) => {
                 // this.loading = false;
                 this.$root.$emit("comment-loading", false);
                 console.log(response)
@@ -107,7 +107,7 @@ Vue.component('comment-thread', {
             this.$root.$emit("comment-loading", true);
             // this.loading = true;
 
-            this.$http.post("/comments/?action=mod", request, config).then((response) => {
+            this.$http.post("../comments/?action=mod", request, config).then((response) => {
                 // this.loading = false;
                 this.$root.$emit("comment-loading", false);
                 console.log(response)
@@ -154,7 +154,7 @@ Vue.component('comment-thread', {
             // this.$emit("update:loading", true);
             this.$root.$emit("comment-loading", true);
             console.log(request)
-            this.$http.post("/comments/?action=submit", request, config).then((response) => {
+            this.$http.post("../comments/?action=submit", request, config).then((response) => {
                 this.$emit("update:loading", false);
                 console.log(response)
                 // this.message = response.data.message;
@@ -190,7 +190,7 @@ Vue.component('comment-thread', {
         :class="level == 0 ? '' :  'comment_level_' + level" class="comment comment_guest comment_theme_light "
         style="">
         <div class="comment__info">
-            <img class="avatar-icon avatar-icon_theme_light comment__avatar" src="/images/no-image.png" alt="">
+            <img class="avatar-icon avatar-icon_theme_light comment__avatar" src="../images/no-image.png" alt="">
             <span role="button" tabindex="0" class="comment__username" :title="'anonymous_'+ comment.id">{{
                 comment.displayName }}</span>
             <span role="button" v-if="pendingApproval" class="comment__score_view_negative">&nbsp;Pending
@@ -317,7 +317,7 @@ var app = new Vue({
             this.status = null;
             let request = JSON.parse(JSON.stringify(this.form));
             this.loading.form = true;
-            this.$http.post("/form/?action=submit", request).then((response) => {
+            this.$http.post("../form/?action=submit", request).then((response) => {
                 this.loading.form = false;
                 console.log(response)
                 // this.message = response.data.message;
@@ -353,7 +353,7 @@ var app = new Vue({
             console.log(request);
             this.loading.chat = true;
 
-            this.$http.post("/conversations/?action=submit", request, config).then((response) => {
+            this.$http.post("../conversations/?action=submit", request, config).then((response) => {
                 this.loading.chat = false;
                 console.log(response)
                 // this.message = response.data.message;
@@ -396,7 +396,7 @@ var app = new Vue({
             }
             this.loading.general = true;
 
-            this.$http.post("/comments/?action=submit", request, config).then((response) => {
+            this.$http.post("../comments/?action=submit", request, config).then((response) => {
                 this.loading.general = false;
                 console.log(response)
                 // this.message = response.data.message;
@@ -440,7 +440,7 @@ var app = new Vue({
                 this.errors = null;
                 console.log(request)
                 this.loading.general = true;
-                this.$http.post("/users/?action=login", request).then((response) => {
+                this.$http.post("../users/?action=login", request).then((response) => {
                     this.loading.general = false;
                     console.log(response)
                     // this.message = response.data.message;
@@ -475,7 +475,7 @@ var app = new Vue({
                     }
                 };
             }
-            this.$http.post("/conversations/?action=get", { "threadId": threadId }, config).then((response) => {
+            this.$http.post("../conversations/?action=get", { "threadId": threadId }, config).then((response) => {
                 this.loading.chat = false;
                 console.log(response)
                 // this.message = response.data.message;
@@ -504,7 +504,7 @@ var app = new Vue({
                     }
                 };
             }
-            this.$http.post("/comments/?action=get", { "slug": this.pageSlug }, config).then((response) => {
+            this.$http.post("../comments/?action=get", { "slug": this.pageSlug }, config).then((response) => {
                 this.loading.comments = false;
                 console.log(response)
                 // this.message = response.data.message;

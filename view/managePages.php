@@ -3,7 +3,7 @@ if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
 if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2) {
-    header('location: /accounts/');
+    header('Location: ' . cp_url('accounts/'));
     exit;
 }
 $rows = isset($rows) ? $rows : getPages();
@@ -35,7 +35,7 @@ $rows = isset($rows) ? $rows : getPages();
                     <div class="userReviewList">
                         <?php foreach ($rows as $row) { ?>
                             <div>
-                                <form action="/admin/" method="post">
+                                <form action="<?php echo cp_url('admin/'); ?>" method="post">
 
                                     <strong><?= $row['id'] ?></strong> (Created on <?php echo date("d F, Y", strtotime($row['created_at'])) ?>) Comments=<?= $row['TotalComments'] ?>
                                     <?php
@@ -64,7 +64,7 @@ $rows = isset($rows) ? $rows : getPages();
 
                             </div>
                         <?php } ?>
-                        <form action="/admin/" method="post">
+                        <form action="<?php echo cp_url('admin/'); ?>" method="post">
                             <div>
                                 <label>Page slug:</label>
                                 <br />

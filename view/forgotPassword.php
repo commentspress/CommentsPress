@@ -22,7 +22,7 @@ if (!defined('APP_INIT')) {
         echo $_SESSION['message'];
       }
       ?>
-      <form action="/accounts/?action=forgotPassword" method="post">
+      <form action="<?php echo cp_url('accounts/?action=forgotPassword'); ?>" method="post">
         <label>Email Address *</label>
         <br>
         <input name="clientEmail" id="clientEmail" <?php echo (isset($clientEmail)) ? "value='$clientEmail'" : "" ?> type="email" required>
@@ -32,7 +32,7 @@ if (!defined('APP_INIT')) {
         <input type="hidden" name="action" value="forgot_password">
         <br />
 
-        <a href="/accounts/?action=resetPassword" class="btn">Reset Password</a>
+        <a href="<?php echo cp_url('accounts/?action=resetPassword'); ?>" class="btn">Reset Password</a>
 
 
       </form>

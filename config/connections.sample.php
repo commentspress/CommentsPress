@@ -14,7 +14,6 @@ if (!defined('APP_INIT')) {
     require_once __DIR__ . '/../library/defaultRouting.php';
 }
 
-$GLOBALS['documentRoot'] = '/';
 if (!isset($GLOBALS['root'])) {
     $GLOBALS['root'] = '';
 }

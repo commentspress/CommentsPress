@@ -4,6 +4,7 @@ if (!defined('APP_INIT')) {
 }
 require_once 'error_responses.php';
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/paths.php';
 require_once 'jwt/ValidatesJWT.php';
 require_once 'jwt/JWTException.php';
 require_once 'jwt/JWT.php';

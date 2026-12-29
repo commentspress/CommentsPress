@@ -3,7 +3,7 @@ if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
 if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2) {
-    header('location: /accounts/');
+    header('Location: ' . cp_url('accounts/'));
     exit;
 }
 $threadList = isset($threadList) ? $threadList : array();
@@ -37,7 +37,7 @@ $activeThreadId = isset($activeThreadId) ? $activeThreadId : '';
                 <?php } else {
                     foreach ($threadList as $t) { ?>
                         <div>
-                            <a href="/admin/?action=conversations&threadId=<?php echo htmlspecialchars(urlencode($t['id'])); ?>">
+                            <a href="<?php echo cp_url('admin/?action=conversations&threadId='); ?><?php echo htmlspecialchars(urlencode($t['id'])); ?>">
                                 Thread <?php echo htmlspecialchars(substr($t['id'], 0, 8)); ?>…
                             </a>
                             — <?php echo (int) $t['messageCount']; ?> message(s)
@@ -60,7 +60,7 @@ $activeThreadId = isset($activeThreadId) ? $activeThreadId : '';
                         </div>
                     <?php } ?>
                 </div>
-                <form action="/admin/" method="post">
+                <form action="<?php echo cp_url('admin/'); ?>" method="post">
                     <input type="hidden" name="action" value="replyThread">
                     <input type="hidden" name="threadId" value="<?php echo htmlspecialchars($activeThreadId); ?>">
                     <div class="form-block">

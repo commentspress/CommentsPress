@@ -10,7 +10,6 @@ define('APP_INIT', true);
 session_start();
 $root = dirname(__DIR__);
 $GLOBALS['root'] = $root . '/';
-$GLOBALS['documentRoot'] = '../';
 require_once $root . '/library/installer.php';
 
 if (is_file($root . '/config/db.php') && is_file($root . '/config/connections.php')) {

@@ -26,15 +26,12 @@ class Install_Test extends TestCase
         require_once dirname(__DIR__) . '/library/installer.php';
         $configWritable = true;
         $sqliteExample = '/home/site/commentspress.sqlite';
-        $documentRoot = isset($GLOBALS['documentRoot']) ? $GLOBALS['documentRoot'] : null;
-        $GLOBALS['documentRoot'] = '../';
         ob_start();
         try {
             include dirname(__DIR__) . '/view/install.php';
             return ob_get_contents();
         } finally {
             ob_end_clean();
-            $GLOBALS['documentRoot'] = $documentRoot;
         }
     }
 
@@ -45,7 +42,7 @@ class Install_Test extends TestCase
             $this->assertStringContainsString('name="' . $field . '"', $html);
         }
         $this->assertStringContainsString('href="../css/app.css"', $html);
-        $this->assertStringContainsString('src="../images/site/logo.svg"', $html);
+        $this->assertStringContainsString('images/site/logo.svg" width', $html);
         $this->assertStringNotContainsString('app_secret', $html, 'the secret is generated, not typed');
         $this->assertStringNotContainsString('CHANGEME', $html);
         $this->assertStringNotContainsString('role="alert"', $html);

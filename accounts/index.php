@@ -7,8 +7,9 @@
 define('APP_INIT', true);
 session_start();
 $GLOBALS['root'] = "../";
+require_once __DIR__ . '/../library/paths.php';
 if (!file_exists(__DIR__ . '/../config/db.php')) {
-    header('Location: /install/');
+    header('Location: ' . cp_url('install/'));
     exit;
 }
 $action = filter_input(INPUT_POST, 'action');
@@ -31,7 +32,7 @@ $directoryURI = $_SERVER['REQUEST_URI'];
 
 $adminActions = array('moderate', 'testEmail', 'updateConfig', 'moderateComment', 'deleteUpdatePage', 'updateConfigData', 'addPage', 'addConfigData', 'contactForms', 'managePages');
 if (in_array($action, $adminActions) && IsLoggedInAndHasAccess(2)) {
-    header('Location: /admin/?action=' . $action);
+    header('Location: ' . cp_url('admin/?action=') . $action);
     exit;
 }
 
@@ -39,7 +40,7 @@ if ($action === 'oauth_start') {
     $provider = strtolower(filter_input(INPUT_GET, 'provider', FILTER_SANITIZE_SPECIAL_CHARS));
     if (!sso_provider_exists($provider)) {
         $_SESSION['message'] = '<p class="error">Invalid provider.</p>';
-        header('Location: /accounts/?action=login');
+        header('Location: ' . cp_url('accounts/?action=login'));
         exit;
     }
     // Optional per-client SSO: a client slug resolves that tenant's credentials.
@@ -55,7 +56,7 @@ if ($action === 'oauth_start') {
     $url = ssoAuthUrl($provider, $state, null, $ssoClient);
     if ($url === '') {
         $_SESSION['message'] = '<p class="error">SSO is not configured for this provider.</p>';
-        header('Location: /accounts/?action=login');
+        header('Location: ' . cp_url('accounts/?action=login'));
         exit;
     }
     header('Location: ' . $url);
@@ -77,7 +78,7 @@ if ($action === 'oauth_callback') {
             exit;
         }
         $_SESSION['message'] = '<p class="error">' . htmlspecialchars($msg) . '</p>';
-        header('Location: /accounts/?action=login');
+        header('Location: ' . cp_url('accounts/?action=login'));
         exit;
     };
 
@@ -112,7 +113,7 @@ if ($action === 'oauth_callback') {
     }
     $_SESSION['loggedin'] = true;
     $_SESSION['clientData'] = $clientData;
-    header('Location: /accounts/');
+    header('Location: ' . cp_url('accounts/'));
     exit;
 }
 
@@ -125,7 +126,7 @@ switch ($action) {
         // destroy session
         session_destroy();
         session_start();
-        header('location: /');
+        header('Location: ' . cp_url());
         break;
     case 'register_user':
         // echo 'You are in the register case statement.';
@@ -272,7 +273,7 @@ switch ($action) {
             }
             // Store the array into the session
             $_SESSION['clientData'] = $clientData;
-            header('location: /accounts/');
+            header('Location: ' . cp_url('accounts/'));
             exit;
         } else {
             $message = "<p class='notice'>Error. $clientDisplayName was not updated.</p>";
@@ -307,7 +308,7 @@ switch ($action) {
         if ($updateResult) {
             $message = "<p class='notice'>Your password update was successful.</p>";
             $_SESSION['message'] = $message;
-            header('location: /accounts/');
+            header('Location: ' . cp_url('accounts/'));
             exit;
         } else {
             $message = "<p class='notice'>Error. Password was not updated.</p>";

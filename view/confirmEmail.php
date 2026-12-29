@@ -22,7 +22,7 @@ if (!defined('APP_INIT')) {
         echo $_SESSION['message'];
       }
       ?>
-      <form action="/accounts/?action=confirmEmail" method="post">
+      <form action="<?php echo cp_url('accounts/?action=confirmEmail'); ?>" method="post">
 
         <label>Email Address *</label>
         <br />

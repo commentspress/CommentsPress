@@ -21,7 +21,7 @@ if (!defined('APP_INIT')) {
         echo $_SESSION['message'];
       }
       ?>
-      <form action="/accounts/" method="post">
+      <form action="<?php echo cp_url('accounts/'); ?>" method="post">
         <p>Use this form to update your name or email information</p>
         <div class="red-border">
           <label>Display Name:</label>
@@ -55,7 +55,7 @@ if (!defined('APP_INIT')) {
       }
       ?>
 
-      <form action="/accounts/" method="post">
+      <form action="<?php echo cp_url('accounts/'); ?>" method="post">
         <p>Use this form to change your password</p>
         <div class="red-border">
 

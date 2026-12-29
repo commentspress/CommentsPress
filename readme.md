@@ -377,7 +377,8 @@ Drop comments onto any page with a one-line loader (Disqus-style):
 ```
 
 - `data-client` — the client (tenant) **slug**; `data-slug` — the page id
-  (defaults to the current pathname); `data-host` — your CommentsPress origin.
+  (defaults to the current pathname); `data-host` — where CommentsPress is
+  installed, folder included (defaults to where the script was loaded from).
 - The loader injects an **auto-resizing iframe** served by
   `/embed/comments.php`, which renders the nested thread from `/api/v1`, lets
   readers sign in via the SSO **popup** flow, and posts comments/replies/votes.

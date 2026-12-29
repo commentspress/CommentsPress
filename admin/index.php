@@ -5,8 +5,9 @@
 define('APP_INIT', true);
 session_start();
 $GLOBALS['root'] = "../";
+require_once __DIR__ . '/../library/paths.php';
 if (!file_exists(__DIR__ . '/../config/db.php')) {
-    header('Location: /install/');
+    header('Location: ' . cp_url('install/'));
     exit;
 }
 $action = filter_input(INPUT_POST, 'action', FILTER_SANITIZE_SPECIAL_CHARS);
@@ -28,7 +29,7 @@ require_once '../model/dashboard-model.php';
 require_once '../library/sso.php';
 
 if (!IsLoggedInAndHasAccess(2)) {
-    header('Location: /accounts/');
+    header('Location: ' . cp_url('accounts/'));
     exit;
 }
 

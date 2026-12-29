@@ -50,7 +50,6 @@ if (!function_exists('installer_connections_php')) {
 if (!defined(\'APP_INIT\')) {
     require_once __DIR__ . \'/../library/defaultRouting.php\';
 }
-$GLOBALS[\'documentRoot\'] = \'/\';
 require_once __DIR__ . \'/../library/Core.php\';
 require_once __DIR__ . \'/../library/db.php\';
 $dbConfig = require __DIR__ . \'/db.php\';
