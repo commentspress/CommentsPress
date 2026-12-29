@@ -140,16 +140,13 @@ if (!function_exists('migrator_pending')) {
 
 if (!function_exists('migrator_run_sql_file')) {
     /**
-     * Execute a .sql file, choosing the statement delimiter by driver: MySQL's
-     * canonical schema is ';;'-delimited (to allow triggers); everything else
-     * uses a single ';'.
+     * Execute a .sql file of ';'-delimited statements, one at a time.
      */
     function migrator_run_sql_file($db, $path)
     {
         if (!is_file($path)) {
             throw new RuntimeException('Schema file not found: ' . $path);
         }
-        $driver = db_driver($db);
         $content = file_get_contents($path);
         $commands = '';
         foreach (explode("\n", $content) as $line) {
@@ -158,8 +155,7 @@ if (!function_exists('migrator_run_sql_file')) {
                 $commands .= $line . "\n";
             }
         }
-        $delimiter = ($driver === 'mysql') ? ';;' : ';';
-        foreach (explode($delimiter, $commands) as $sql) {
+        foreach (explode(';', $commands) as $sql) {
             $sql = trim($sql);
             if ($sql !== '') {
                 $db->exec($sql);
