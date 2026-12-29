@@ -1,60 +1,30 @@
 <?php
 if (!defined('APP_INIT')) {
-  require_once '../library/defaultRouting.php';
+    require_once '../library/defaultRouting.php';
 }
+require_once __DIR__ . '/../common/page.php';
+page_start('Comments for your own websites');
 ?>
-<!DOCTYPE html>
-<html lang="en">
-
-<?php
-$titleValue = "CommentsPress";
-include 'common/head.php';
-?>
-
-<body>
-  <header>
-    <?php include 'common/header.php'; ?>
-  </header>
-
-  <main>
-    <section>
-      <h1 id="welcome">Welcome to CommentsPress</h1>
-
-      <!-- Hero description text -->
-      <div class="row">
-        <div class="col col-12">
-          <!-- Hero Product Review text -->
-          <h3>Comment </h3>
-          <ul>
-
-            <?php if (isset($_SESSION['loggedin'])) { ?>
-              <li><a href="<?php echo cp_url('accounts/'); ?>">Account</a></li>
-            <?php } else { ?>
-              <li><a href="<?php echo cp_url('accounts/?action=login'); ?>">Login</a></li>
-            <?php } ?>
-            <?php if (folder_exist('examples')) { ?>
-              <li><a href="<?php echo cp_url('examples/vue.html?page=test'); ?>">Examples</a></li>
-            <?php } ?>
-          </ul>
-          <?php if (DEMO) { ?>
-            <h3>Demo</h3>
-            <p>Some demo users or you can register a new account. Data is periodically reset</p>
-            <ul>
-              <li>test@me.com 2Manytests!</li>
-              <li>admin@me.com 2Manytests!</li>
-            </ul>
-          <?php } ?>
-        </div>
-
-      </div>
-      <hr>
-    </section>
-  </main>
-
-  <footer class="text-center">
-    <!-- Footer Text  -->
-    <?php include 'common/footer.php'; ?>
-  </footer>
-</body>
-
-</html>
+<p class="lead">CommentsPress adds comments, a contact form and chat to your pages, and keeps them in your own database.</p>
+<p class="actions">
+  <?php if (isset($_SESSION['loggedin'])) { ?>
+    <a class="btn" href="<?php echo cp_url((int) $_SESSION['clientData']['clientLevel'] >= 2 ? 'admin/' : 'accounts/'); ?>"><?php echo (int) $_SESSION['clientData']['clientLevel'] >= 2 ? 'Open the dashboard' : 'Open your account'; ?></a>
+  <?php } else { ?>
+    <a class="btn" href="<?php echo cp_url('accounts/?action=login'); ?>">Sign in</a>
+    <a class="btn plain" href="<?php echo cp_url('accounts/?action=registration'); ?>">Create an account</a>
+  <?php } ?>
+  <?php if (folder_exist('examples')) { ?>
+    <a class="btn plain" href="<?php echo cp_url('examples/iframe.html'); ?>">See it on a page</a>
+  <?php } ?>
+</p>
+<?php if (DEMO) { ?>
+  <div class="card">
+    <h2>Demo accounts</h2>
+    <p>Use one of these or create your own. The data is reset from time to time.</p>
+    <ul>
+      <li>test@me.com 2Manytests!</li>
+      <li>admin@me.com 2Manytests!</li>
+    </ul>
+  </div>
+<?php } ?>
+<?php page_end();

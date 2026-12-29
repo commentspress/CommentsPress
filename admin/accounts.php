@@ -1,220 +1,167 @@
 <?php
 /**
- * Admin accounts: pages, contact forms, comment moderation.
+ * Admin pages: comments, messages, chats, pages, sites and roles.
  */
-if (isset($_SESSION['loggedin'])) {
-    $clientId = $_SESSION['clientData']['id'];
-    $reviewArray = isset($reviewArray) ? $reviewArray : getUserReviews($clientId);
-}
+$post = function ($name) {
+    return trim((string) filter_input(INPUT_POST, $name));
+};
+
+/** The settings a site form sends, over the ones the form does not show. */
+$siteSettings = function (array $settings) use ($post) {
+    foreach (array('anonymousComments', 'moderateComments', 'unlimitedReplies') as $key) {
+        $settings[$key] = $post($key) !== '';
+    }
+    foreach (array('theme_colorBg', 'theme_colorText', 'theme_colorAccent', 'theme_mode', 'theme_avatarShape', 'customCss') as $key) {
+        unset($settings[$key]);
+        if ($post($key) !== '') {
+            $settings[$key] = $post($key);
+        }
+    }
+    return $settings;
+};
+
 switch ($action) {
     case 'moderate':
-        include $GLOBALS['root'] . 'view/commentModeration.php';
+        include __DIR__ . '/../view/commentModeration.php';
         break;
     case 'moderateComment':
-        $configInput = array();
-        $configInput['id'] = filter_input(INPUT_POST, 'id', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $approvedStatus = null;
-        if (isset($_POST['approve'])) {
-            $approvedStatus = 1;
-        }
-        if ($approvedStatus !== null) {
-            $configInput['approved'] = $approvedStatus;
-            try {
-                $updateResult = moderateComment($configInput);
-                $_SESSION['message'] = $updateResult
-                    ? "<p class='notice'>Comment " . $configInput['id'] . " was moderated successfuly.</p>"
-                    : "<p class='notice'>Error. Moderating comment " . $configInput['id'] . ".</p>";
-            } catch (\Throwable $th) {
-                $_SESSION['message'] = isset($th->errorInfo)
-                    ? "<p class='notice'>Error. Moderating comment " . $configInput['id'] . ".<br/>" . json_encode($th->errorInfo) . "</p>"
-                    : "<p class='notice'>Error. Moderating comment " . $configInput['id'] . ".</p>";
+        $back = $post('from') === 'flagged' ? 'flagged' : 'moderate';
+        try {
+            if ($post('delete') !== '') {
+                deleteUserComment($post('id'));
+                $done = 'Comment deleted.';
+            } elseif ($post('approve') !== '' || $post('reject') !== '') {
+                $approve = $post('approve') !== '';
+                moderateComment(array('id' => $post('id'), 'approved' => $approve ? 1 : 0));
+                $done = $approve ? 'Comment approved.' : 'Comment rejected. Readers do not see it.';
+            } else {
+                admin_done('Choose what to do with the comment.', $back, true);
             }
+        } catch (\Throwable $th) {
+            error_log('CommentsPress moderation: ' . $th->getMessage());
+            admin_done('The comment was not changed. Try again.', $back, true);
         }
-        include $GLOBALS['root'] . 'view/commentModeration.php';
+        admin_done($done, $back);
         break;
     case 'deleteUpdatePage':
-        $configInput = array();
-        $configInput['id'] = filter_input(INPUT_POST, 'id', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        if (isset($_POST['update'])) {
-            $configInput['slug'] = filter_input(INPUT_POST, 'slug', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-            $configInput['lockedComments'] = filter_input(INPUT_POST, 'lockedComments', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-            try {
-                $updateResult = updatePage($configInput);
-                $_SESSION['message'] = $updateResult
-                    ? "<p class='notice'>Page " . $configInput['id'] . " was updated successfuly.</p>"
-                    : "<p class='notice'>Error. Updating page " . $configInput['id'] . ".</p>";
-            } catch (\Throwable $th) {
-                $_SESSION['message'] = isset($th->errorInfo)
-                    ? "<p class='notice'>Error. Updating page " . $configInput['id'] . ".<br/>" . json_encode($th->errorInfo) . "</p>"
-                    : "<p class='notice'>Error. Updating page " . $configInput['id'] . ".</p>";
-                include $GLOBALS['root'] . 'view/managePages.php';
-                exit;
+        try {
+            if ($post('delete') !== '') {
+                deletePage($post('id'));
+                admin_done('Page deleted. Its comments are hidden until you restore it.', 'managePages');
             }
-        } elseif (isset($_POST['delete'])) {
-            $result = deletePage($configInput['id']);
-            $_SESSION['message'] = ($result === 1 || $result === 0)
-                ? "<p class='notice'>Page " . $configInput['id'] . " was deleted successfuly.</p>"
-                : "<p class='notice'>Error. Deleting page " . $configInput['id'] . ".</p>";
+            updatePage(array('id' => $post('id'), 'slug' => $post('slug'), 'lockedComments' => $post('lockedComments') !== '' ? 1 : 0));
+        } catch (\Throwable $th) {
+            error_log('CommentsPress pages: ' . $th->getMessage());
+            admin_done('The page was not saved. Another page may have that name.', 'managePages', true);
         }
-        include $GLOBALS['root'] . 'view/managePages.php';
+        admin_done($post('slug') . ' saved.', 'managePages');
         break;
     case 'addPage':
-        $configInput = array();
-        $configInput['slug'] = filter_input(INPUT_POST, 'slug', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $configInput['lockedComments'] = filter_input(INPUT_POST, 'lockedComments', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
         try {
-            $updateResult = addPage($configInput['slug'], $configInput['lockedComments'], $adminClientId !== null ? $adminClientId : defaultClientId());
-            $_SESSION['message'] = $updateResult
-                ? "<p class='notice'>Page " . $configInput['slug'] . " was added successfuly.</p>"
-                : "<p class='notice'>Error. Adding page " . $configInput['slug'] . ".</p>";
+            addPage($post('slug'), $post('lockedComments') !== '' ? 1 : 0, $adminClientId !== null ? $adminClientId : defaultClientId());
         } catch (\Throwable $th) {
-            $_SESSION['message'] = isset($th->errorInfo)
-                ? "<p class='notice'>Error. Adding page " . $configInput['slug'] . ".<br/>" . json_encode($th->errorInfo) . "</p>"
-                : "<p class='notice'>Error. Adding page " . $configInput['slug'] . ".</p>";
+            error_log('CommentsPress pages: ' . $th->getMessage());
+            admin_done('The page was not added. It may exist already.', 'managePages', true);
         }
-        include $GLOBALS['root'] . 'view/managePages.php';
+        admin_done($post('slug') . ' added.', 'managePages');
         break;
     case 'upgradeDb':
+        $failed = '';
         try {
-            $migrationResults = migrator_run(acmeConnect(), migrator_dir());
-            $applied = array();
-            $failed = array();
-            foreach ($migrationResults as $mr) {
-                if ($mr['status'] === 'error') {
-                    $failed[] = $mr['version'] . ' (' . $mr['message'] . ')';
-                } else {
-                    $applied[] = $mr['version'] . '_' . $mr['name'] . ' [' . $mr['status'] . ']';
+            foreach (migrator_run(acmeConnect(), migrator_dir()) as $result) {
+                if ($result['status'] === 'error') {
+                    $failed = $result['version'] . ': ' . $result['message'];
                 }
             }
-            if (!empty($failed)) {
-                $_SESSION['message'] = "<p class='notice'>Database upgrade error on: " . htmlspecialchars(implode(', ', $failed)) . "</p>";
-            } elseif (empty($applied)) {
-                $_SESSION['message'] = "<p class='notice'>Database already up to date (version " . htmlspecialchars(migrator_current_version(acmeConnect()) ?: 'unknown') . ").</p>";
-            } else {
-                $_SESSION['message'] = "<p class='notice'>Database upgraded: " . htmlspecialchars(implode(', ', $applied)) . "</p>";
-            }
         } catch (\Throwable $th) {
-            $_SESSION['message'] = "<p class='notice'>Database upgrade failed: " . htmlspecialchars($th->getMessage()) . "</p>";
+            $failed = $th->getMessage();
         }
-        include $GLOBALS['root'] . 'view/admin.php';
+        if ($failed !== '') {
+            admin_done('The database was not updated. ' . $failed, '', true);
+        }
+        admin_done('The database is up to date.', '');
         break;
     case 'clients':
-        include $GLOBALS['root'] . 'view/clients.php';
+        include __DIR__ . '/../view/clients.php';
         break;
     case 'createClient':
-        $name = filter_input(INPUT_POST, 'name', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $slug = filter_input(INPUT_POST, 'slug', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $origins = filter_input(INPUT_POST, 'allowedOrigins', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?: '*';
-        $settings = array(
-            'anonymousComments' => filter_input(INPUT_POST, 'anonymousComments') ? true : false,
-            'moderateComments'  => filter_input(INPUT_POST, 'moderateComments') ? true : false,
-            'unlimitedReplies'  => filter_input(INPUT_POST, 'unlimitedReplies') ? true : false,
-        );
-        // Optional embed theme tokens (see library/embed.php).
-        foreach (array('theme_colorBg', 'theme_colorText', 'theme_colorAccent', 'theme_mode', 'theme_avatarShape') as $themeKey) {
-            $tv = filter_input(INPUT_POST, $themeKey, FILTER_SANITIZE_SPECIAL_CHARS);
-            if ($tv !== null && $tv !== '') {
-                $settings[$themeKey] = $tv;
-            }
+        $slug = $post('slug');
+        if ($post('name') === '' || !preg_match('/^[A-Za-z0-9_-]+$/', $slug)) {
+            admin_done('The site was not added. It needs a name, and a short name of letters, numbers, - and _.', 'clients', true);
         }
-        $customCss = filter_input(INPUT_POST, 'customCss', FILTER_UNSAFE_RAW);
-        if ($customCss !== null && $customCss !== '') {
-            $settings['customCss'] = $customCss;
+        try {
+            createClient($post('name'), $slug, $post('allowedOrigins') !== '' ? $post('allowedOrigins') : '*', $siteSettings(array()));
+        } catch (\Throwable $th) {
+            error_log('CommentsPress sites: ' . $th->getMessage());
+            admin_done('The site was not added. The short name may be taken.', 'clients', true);
         }
-        if (empty($name) || empty($slug)) {
-            $_SESSION['message'] = "<p class='notice'>Client name and slug are required.</p>";
-        } else {
-            try {
-                $newClient = createClient($name, $slug, $origins, $settings);
-                $_SESSION['message'] = $newClient
-                    ? "<p class='notice'>Client '" . htmlspecialchars($name) . "' created. API key: <code>" . htmlspecialchars($newClient['apiKey']) . "</code> (store it now).</p>"
-                    : "<p class='notice'>Error creating client.</p>";
-            } catch (\Throwable $th) {
-                $_SESSION['message'] = "<p class='notice'>Error creating client: " . htmlspecialchars($th->getMessage()) . "</p>";
-            }
+        admin_done($post('name') . ' added.', 'clients');
+        break;
+    case 'saveClient':
+        $site = getClientById($post('id'));
+        if (!$site || $post('name') === '') {
+            admin_done('The site was not saved. It needs a name.', 'clients', true);
         }
-        include $GLOBALS['root'] . 'view/clients.php';
+        updateClientRecord($site['id'], $post('name'), $post('allowedOrigins') !== '' ? $post('allowedOrigins') : '*', $siteSettings(clientDecodeSettings($site)));
+        admin_done($post('name') . ' saved.', 'clients');
         break;
     case 'flagged':
-        $flaggedComments = getFlaggedComments();
-        include $GLOBALS['root'] . 'view/flaggedComments.php';
+        $flaggedComments = getFlaggedComments($adminClientId);
+        include __DIR__ . '/../view/flaggedComments.php';
         break;
     case 'roles':
-        include $GLOBALS['root'] . 'view/roles.php';
+        include __DIR__ . '/../view/roles.php';
         break;
     case 'assignRole':
-        $roleEmail = filter_input(INPUT_POST, 'email', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $roleClientId = filter_input(INPUT_POST, 'clientId', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $roleName = filter_input(INPUT_POST, 'role', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        try {
-            $targetUser = $roleEmail ? getClient($roleEmail) : null;
-            if (!$targetUser || !isset($targetUser['id'])) {
-                $_SESSION['message'] = "<p class='notice'>No user found for that email.</p>";
-            } elseif (empty($roleClientId)) {
-                $_SESSION['message'] = "<p class='notice'>A client is required.</p>";
-            } else {
-                setUserClientRole($targetUser['id'], $roleClientId, $roleName);
-                $_SESSION['message'] = "<p class='notice'>Role '" . htmlspecialchars($roleName) . "' assigned to " . htmlspecialchars($roleEmail) . ".</p>";
-            }
-        } catch (\Throwable $th) {
-            $_SESSION['message'] = "<p class='notice'>Error assigning role: " . htmlspecialchars($th->getMessage()) . "</p>";
+        $target = $post('email') !== '' ? getClient($post('email')) : null;
+        if (!$target) {
+            admin_done('Nobody has an account with that email. They need to create one first.', 'roles', true);
         }
-        include $GLOBALS['root'] . 'view/roles.php';
+        if (!getClientById($post('clientId')) || roleRank($post('role')) === 0 || $post('role') === 'superadmin') {
+            admin_done('Choose a site and a role.', 'roles', true);
+        }
+        setUserClientRole($target['id'], $post('clientId'), $post('role'));
+        admin_done($post('role') === 'user' ? $post('email') . ' has no role on that site now.' : $post('email') . ' is now ' . $post('role') . ' on that site.', 'roles');
         break;
     case 'conversations':
-        $threadList = function_exists('listThreads') ? listThreads() : array();
-        $activeThreadId = filter_input(INPUT_GET, 'threadId', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $threadMessages = ($activeThreadId && function_exists('getConversation')) ? getConversation($activeThreadId) : array();
-        include $GLOBALS['root'] . 'view/conversations.php';
+        $threadList = listThreads($adminClientId);
+        $activeThreadId = (string) filter_input(INPUT_GET, 'threadId');
+        $threadMessages = $activeThreadId !== '' ? getConversation($activeThreadId) : array();
+        include __DIR__ . '/../view/conversations.php';
         break;
     case 'replyThread':
-        $activeThreadId = filter_input(INPUT_POST, 'threadId', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $reply = filter_input(INPUT_POST, 'message', FILTER_UNSAFE_RAW);
-        if ($activeThreadId && $reply !== null && trim($reply) !== '') {
-            $agentId = isset($_SESSION['clientData']['id']) ? $_SESSION['clientData']['id'] : null;
-            sendMessage($activeThreadId, trim($reply), $agentId);
-            $_SESSION['message'] = "<p class='notice'>Reply sent.</p>";
+        if ($post('threadId') === '' || $post('message') === '') {
+            admin_done('Write a reply first.', 'conversations', true);
         }
-        $threadList = function_exists('listThreads') ? listThreads() : array();
-        $threadMessages = ($activeThreadId && function_exists('getConversation')) ? getConversation($activeThreadId) : array();
-        include $GLOBALS['root'] . 'view/conversations.php';
+        sendMessage($post('threadId'), $post('message'), $_SESSION['clientData']['id']);
+        admin_done('Reply sent.', 'conversations&threadId=' . urlencode($post('threadId')));
         break;
     case 'replyContact':
-        $toEmail = filter_input(INPUT_POST, 'email', FILTER_SANITIZE_EMAIL);
-        $subject = filter_input(INPUT_POST, 'subject', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $reply = filter_input(INPUT_POST, 'message', FILTER_UNSAFE_RAW);
-        if ($toEmail && filter_var($toEmail, FILTER_VALIDATE_EMAIL) && $reply !== null && trim($reply) !== '') {
-            $agentId = isset($_SESSION['clientData']['id']) ? $_SESSION['clientData']['id'] : null;
-            $scopeClientId = isset($_SESSION['adminClientId']) ? $_SESSION['adminClientId'] : null;
-            try {
-                // Start a conversation thread with the submitter and record the reply.
-                $thread = startThread($scopeClientId, $toEmail);
-                if (isset($thread['lastId'])) {
-                    sendMessage($thread['lastId'], trim($reply), $agentId);
-                }
-                // Email the submitter (best-effort).
-                if (function_exists('sendEmail')) {
-                    try {
-                        sendEmail('Re: ' . ($subject ?: 'your message'), $toEmail, trim($reply));
-                    } catch (\Throwable $mailEx) {
-                        // ignore mail failure; the thread is still recorded
-                    }
-                }
-                $_SESSION['message'] = "<p class='notice'>Reply sent to " . htmlspecialchars($toEmail) . " and saved as a conversation.</p>";
-            } catch (\Throwable $th) {
-                $_SESSION['message'] = "<p class='notice'>Could not send reply: " . htmlspecialchars($th->getMessage()) . "</p>";
-            }
-        } else {
-            $_SESSION['message'] = "<p class='notice'>A valid recipient and message are required.</p>";
+        if (!filter_var($post('email'), FILTER_VALIDATE_EMAIL) || $post('message') === '') {
+            admin_done('Write a reply first.', 'contactForms', true);
         }
-        include $GLOBALS['root'] . 'view/contactForms.php';
+        try {
+            // The reply is kept as a chat, whether or not the email gets through.
+            $thread = startThread($adminClientId !== null ? $adminClientId : defaultClientId(), $post('email'));
+            sendMessage($thread['lastId'], $post('message'), $_SESSION['clientData']['id']);
+        } catch (\Throwable $th) {
+            error_log('CommentsPress reply: ' . $th->getMessage());
+            admin_done('The reply was not saved or sent. Try again.', 'contactForms', true);
+        }
+        $sent = false;
+        try {
+            $sent = sendEmail('Re: ' . $post('subject'), $post('email'), nl2br(htmlspecialchars($post('message'))));
+        } catch (\Throwable $th) {
+            error_log('CommentsPress reply: ' . $th->getMessage());
+        }
+        admin_done($sent ? 'Reply sent to ' . $post('email') . '.' : 'The reply is saved under Chats, but no email went out. Check the email settings.', 'contactForms', !$sent);
         break;
     case 'contactForms':
-        include $GLOBALS['root'] . 'view/contactForms.php';
+        include __DIR__ . '/../view/contactForms.php';
         break;
     case 'managePages':
-        include $GLOBALS['root'] . 'view/managePages.php';
+        include __DIR__ . '/../view/managePages.php';
         break;
     default:
-        include $GLOBALS['root'] . 'view/admin.php';
+        include __DIR__ . '/../view/admin.php';
 }

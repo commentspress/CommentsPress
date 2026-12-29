@@ -35,9 +35,6 @@ switch ($action) {
     case 'home':
         include 'view/home.php';
         break;
-    case 'bootstrap':
-        include 'view/bootstrap.php';
-        break;
     case 'docs':
         header('Location: ' . cp_url('docs/'));
         exit;

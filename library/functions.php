@@ -91,7 +91,7 @@ function getBearerToken()
 function IsLoggedInAndHasAccess($clientLevel = null)
 {
     if (!isset($_SESSION['loggedin'])) {
-        $message = "<p class='notice'>Must be loggedin.</p>";
+        $message = "<p class='error'>Sign in to see that page.</p>";
         $_SESSION['message'] = $message;
         return false;
     }
@@ -102,7 +102,7 @@ function IsLoggedInAndHasAccess($clientLevel = null)
             $clientLevel != null &&
             $_SESSION['clientData']['clientLevel'] < $clientLevel
         ) {
-            $message = "<p class='notice'>User does not have access to this page.</p>";
+            $message = "<p class='error'>Your account does not have access to that page.</p>";
             $_SESSION['message'] = $message;
             return false;
         }

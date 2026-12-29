@@ -8,7 +8,7 @@ function getPages($clientId = null)
 {
     $db = acmeConnect();
     $clientClause = $clientId !== null ? ' WHERE p.clientId = :cid' : '';
-    $sql = 'SELECT p.*, COALESCE(COUNT(c.id), 0) as "TotalComments" FROM pages p LEFT OUTER JOIN comments c ON p.id = c.pageId'
+    $sql = 'SELECT p.*, p.lockedComments AS "lockedComments", COALESCE(COUNT(c.id), 0) as "TotalComments" FROM pages p LEFT OUTER JOIN comments c ON p.id = c.pageId'
         . $clientClause . '
     GROUP BY p.id
     ORDER BY p.slug;';

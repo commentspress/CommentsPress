@@ -31,13 +31,13 @@ require_once '../library/sso.php';
 
 refreshUserSession();
 
-$directoryURI = $_SERVER['REQUEST_URI'];
-
-$adminActions = array('moderate', 'testEmail', 'updateConfig', 'moderateComment', 'deleteUpdatePage', 'updateConfigData', 'addPage', 'addConfigData', 'contactForms', 'managePages');
-if (in_array($action, $adminActions) && IsLoggedInAndHasAccess(2)) {
-    header('Location: ' . cp_url('admin/?action=') . $action);
-    exit;
+/** Where a signed-in user starts. */
+function account_home()
+{
+    return cp_url((int) $_SESSION['clientData']['clientLevel'] >= 2 ? 'admin/' : 'accounts/');
 }
+
+$directoryURI = $_SERVER['REQUEST_URI'];
 
 if ($action === 'oauth_start') {
     $provider = strtolower(filter_input(INPUT_GET, 'provider', FILTER_SANITIZE_SPECIAL_CHARS));
@@ -115,7 +115,7 @@ if ($action === 'oauth_callback') {
         exit;
     }
     startUserSession(getClient($clientData['email']), true);
-    header('Location: ' . cp_url('accounts/'));
+    header('Location: ' . account_home());
     exit;
 }
 
@@ -144,12 +144,12 @@ switch ($action) {
 
         // Check for existing email address in the table
         if ($existingEmail) {
-            $_SESSION['message'] = '<p class="notice">That email address already exists. Do you want to login instead?</p>';
+            $_SESSION['message'] = '<p class="error">There is already an account with that email. Sign in instead.</p>';
             include '../view/login.php';
             exit;
         }
         if (empty($clientDisplayName) || empty($clientEmail) || empty($checkPassword)) {
-            $_SESSION['message'] = '<p class="error">Please provide information for all empty form fields.</p>';
+            $_SESSION['message'] = '<p class="error">Fill in every field. The password needs 8 characters with an upper-case letter, a lower-case letter, a number and a symbol.</p>';
             include '../view/registration.php';
             exit;
         } else {
@@ -177,15 +177,6 @@ switch ($action) {
             }
         }
         break;
-    case 'confirmEmail':
-        include '../view/confirmEmail.php';
-        break;
-    case 'resetPassword':
-        include '../view/changePassword.php';
-        break;
-    case 'forgotPassword':
-        include '../view/forgotPassword.php';
-        break;
     case 'login':
         include '../view/login.php';
         break;
@@ -209,7 +200,7 @@ switch ($action) {
         if ($wait > 0) {
             http_response_code(429);
             header('Retry-After: ' . $wait);
-            $_SESSION['message'] = '<p class="error">Too many wrong passwords. Try again in ' . (int) ceil($wait / 60) . ' minutes.</p>';
+            $_SESSION['message'] = '<p class="error">' . login_wait_message($wait) . '</p>';
             include '../view/login.php';
             exit;
         }
@@ -222,7 +213,7 @@ switch ($action) {
         // and return to the login view
         if (!$hashCheck) {
             login_failed($attempts, $clientEmail, $ip);
-            $_SESSION['message'] = '<p class="error">Please check your password and try again.</p>';
+            $_SESSION['message'] = '<p class="error">That email and password do not match an account.</p>';
             include '../view/login.php';
             exit;
         }
@@ -230,36 +221,18 @@ switch ($action) {
         // A valid user exists, log them in
         login_succeeded($attempts, $clientEmail, $ip);
         startUserSession($clientData);
-        // Send them to the admin view
-        include '../view/admin.php';
-
-        break;
-    case 'modClient':
-        $clientId = $_SESSION['clientData']['id'];
-        include '../view/client-update.php';
-        break;
+        header('Location: ' . account_home());
+        exit;
     case 'updateClient':
         if (!IsLoggedInAndHasAccess()) {
-            include '../view/client-update.php';
-            exit();
+            header('Location: ' . cp_url('accounts/?action=login'));
+            exit;
         }
         // only allow display name update
-    $clientDisplayName = trim((string) filter_input(INPUT_POST, 'clientDisplayName'));
-        // $clientLastname = filter_input(INPUT_POST, 'clientLastname', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        // $clientEmail = filter_input(INPUT_POST, 'clientEmail', FILTER_SANITIZE_EMAIL);
-        // $clientPassword = (string) filter_input(INPUT_POST, 'clientPassword');
-
-        // validate
-        // $clientEmail = checkEmail($clientEmail);
-        // $checkPassword = checkPassword($clientPassword);
-
-        // $existingEmail = checkExistingEmail($clientEmail);
-
-    // $clientId = filter_input(INPUT_POST, 'clientId', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        $clientDisplayName = trim((string) filter_input(INPUT_POST, 'clientDisplayName'));
         $clientId = $_SESSION['clientData']['id'];
 
-        // exit();
-    if (empty($clientDisplayName)) {
+        if (empty($clientDisplayName)) {
             $_SESSION['message'] = '<p class="error">Please provide a display name.</p>';
             include '../view/client-update.php';
             exit;
@@ -270,8 +243,9 @@ switch ($action) {
             $clientId
         );
 
-        if ($updateResult) {
-            $message = '<p class="notice">' . htmlspecialchars($clientDisplayName) . ', your update was successful.</p>';
+        // MySQL counts no changed row when the name is the same as before.
+        if ($updateResult !== false) {
+            $message = '<p class="notice">Your name is now ' . htmlspecialchars($clientDisplayName) . '.</p>';
             $_SESSION['message'] = $message;
             $clientEmail = isset($_SESSION['clientData']['email']) ? $_SESSION['clientData']['email'] : '';
             $clientData = $clientEmail ? getClient($clientEmail) : $_SESSION['clientData'];
@@ -280,10 +254,10 @@ switch ($action) {
             }
             // Store the array into the session
             $_SESSION['clientData'] = $clientData;
-            header('Location: ' . cp_url('accounts/'));
+            header('Location: ' . cp_url('accounts/?action=modClient'));
             exit;
         } else {
-            $message = '<p class="notice">Error. ' . htmlspecialchars($clientDisplayName) . ' was not updated.</p>';
+            $message = '<p class="error">Your name was not changed.</p>';
             $_SESSION['message'] = $message;
             include '../view/client-update.php';
             exit;
@@ -291,8 +265,8 @@ switch ($action) {
         break;
     case 'updatePassword':
         if (!IsLoggedInAndHasAccess()) {
-            include '../view/client-update.php';
-            exit();
+            header('Location: ' . cp_url('accounts/?action=login'));
+            exit;
         }
         $clientPassword = (string) filter_input(INPUT_POST, 'clientPassword');
 
@@ -308,7 +282,7 @@ switch ($action) {
                     login_failed($attempts, $clientEmail, $ip);
                 }
                 $_SESSION['message'] = $wait > 0
-                    ? '<p class="error">Too many wrong passwords. Try again in ' . (int) ceil($wait / 60) . ' minutes.</p>'
+                    ? '<p class="error">' . login_wait_message($wait) . '</p>'
                     : '<p class="error">Your current password is not right. The password was not changed.</p>';
                 include '../view/client-update.php';
                 exit;
@@ -319,7 +293,7 @@ switch ($action) {
         $checkPassword = checkPassword($clientPassword);
         $clientId = $_SESSION['clientData']['id'];
         if (empty($checkPassword)) {
-            $_SESSION['message'] = '<p class="error">Please provide information for all empty form fields.</p>';
+            $_SESSION['message'] = '<p class="error">Fill in every field. The password needs 8 characters with an upper-case letter, a lower-case letter, a number and a symbol.</p>';
             include '../view/client-update.php';
             exit;
         }
@@ -334,17 +308,24 @@ switch ($action) {
         if ($updateResult) {
             // Other devices are signed out by the new password; this one stays.
             startUserSession(getClient($_SESSION['clientData']['email']), !empty($_SESSION['viaSso']));
-            $message = "<p class='notice'>Your password update was successful.</p>";
+            $message = "<p class='notice'>Your password is changed.</p>";
             $_SESSION['message'] = $message;
-            header('Location: ' . cp_url('accounts/'));
+            header('Location: ' . cp_url('accounts/?action=modClient'));
             exit;
         } else {
-            $message = "<p class='notice'>Error. Password was not updated.</p>";
+            $_SESSION['message'] = '<p class="error">Your password was not changed. Try again.</p>';
             include '../view/client-update.php';
             exit;
         }
         break;
     default:
-        include '../view/admin.php';
-        // include '../view/404.php';
+        if (!isset($_SESSION['loggedin'])) {
+            header('Location: ' . cp_url('accounts/?action=login'));
+            exit;
+        }
+        if ($action !== 'modClient' && account_home() !== cp_url('accounts/')) {
+            header('Location: ' . account_home());
+            exit;
+        }
+        include '../view/client-update.php';
 }

@@ -1,91 +1,88 @@
 <?php
 /**
- * Admin settings: DB/Mail/SSO configuration (updateConfig, updateConfigData, addConfigData, testEmail).
+ * Superadmin settings: email, sign-in providers and the stored configuration.
  */
 switch ($action) {
+    case 'saveMail':
+        require_once __DIR__ . '/../library/installer.php';
+        $post = function ($name) {
+            return trim((string) filter_input(INPUT_POST, $name));
+        };
+        $problem = '';
+        $recipients = array_filter(array_map('trim', explode(',', $post('contactFormEmails'))));
+        foreach ($recipients as $address) {
+            if (!filter_var($address, FILTER_VALIDATE_EMAIL)) {
+                $problem = $address . ' is not an email address.';
+            }
+        }
+        $method = $post('app_mail_method');
+        if (!array_key_exists($method, installer_mail_methods())) {
+            $problem = 'Choose how email is sent.';
+        } elseif ($method === 'smtp' && $post('mail_host') === '') {
+            $problem = 'Enter the SMTP server, or turn email off.';
+        } elseif ($method === 'sendgrid' && $post('mail_sendgrid_key') === '' && empty(getConfigData('mail_sendgrid_key')['data'])) {
+            $problem = 'Enter the SendGrid API key, or turn email off.';
+        } elseif ($post('mail_from') !== '' && !filter_var($post('mail_from'), FILTER_VALIDATE_EMAIL)) {
+            $problem = 'The From address is not an email address.';
+        }
+        if ($problem !== '') {
+            admin_done('Nothing was saved. ' . $problem, 'updateConfig', true);
+        }
+        setConfigValue('contactFormEmails', implode(',', $recipients));
+        foreach (array('app_mail_method', 'mail_host', 'mail_port', 'mail_encryption', 'mail_username', 'mail_password', 'mail_from', 'mail_reply_to', 'mail_sendgrid_key') as $key) {
+            if (!(isSecretConfig($key) && $post($key) === '')) {
+                setConfigValue($key, $post($key));
+            }
+        }
+        if (filter_input(INPUT_POST, 'test')) {
+            // The mail settings are read when a request starts, so the test needs a new one.
+            header('Location: ' . cp_url('admin/?action=testEmail'));
+            exit;
+        }
+        admin_done('Email settings saved.', 'updateConfig');
+        break;
     case 'testEmail':
         $formEmails = getContactFormEmails();
-        $_SESSION['message'] = sentTestEmail($formEmails)
-            ? "<p class='notice'>Test email sent to " . htmlspecialchars($formEmails['data']) . ".</p>"
-            : "<p class='notice'>The test email was not sent. Email is off, or the mail settings are wrong; the server log has the reason.</p>";
-        include $GLOBALS['root'] . 'view/admin.php';
-        break;
-    case 'updateConfig':
-        $rows = getConfig();
-        include $GLOBALS['root'] . 'view/updateConfig.php';
+        if (sentTestEmail($formEmails)) {
+            admin_done('Saved, and a test email was sent to ' . $formEmails['data'] . '.', 'updateConfig');
+        }
+        admin_done('The test email was not sent. Email is off, or the settings are wrong. The server log has the reason.', 'updateConfig', true);
         break;
     case 'updateConfigData':
-        $configInput = array();
-        $configInput['name'] = trim((string) filter_input(INPUT_POST, 'name'));
-        $configInput['data'] = trim((string) filter_input(INPUT_POST, 'data'));
-        $configInput['id'] = filter_input(INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT);
-        foreach (getConfig() as $stored) {
-            if ($stored['id'] == $configInput['id'] && isSecretConfig($stored['name']) && $configInput['data'] === '') {
-                $_SESSION['message'] = "<p class='notice'>" . htmlspecialchars($stored['name']) . " was left as it is. Type a new value to change it.</p>";
-                include $GLOBALS['root'] . 'view/updateConfig.php';
-                exit;
-            }
-        }
-        try {
-            $updateResult = updateConfig($configInput);
-        } catch (\Throwable $th) {
-            if (isset($th->errorInfo)) {
-                $_SESSION['message'] = "<p class='notice'>Error. Updating config " . $configInput['id'] . ".<br/>" . htmlspecialchars(json_encode($th->errorInfo)) . "</p>";
-            } else {
-                $_SESSION['message'] = "<p class='notice'>Error. Updating config " . $configInput['id'] . ".</p>";
-            }
-            include $GLOBALS['root'] . 'view/updateConfig.php';
-            exit;
-        }
-        $_SESSION['message'] = $updateResult
-            ? "<p class='notice'>Config " . $configInput['id'] . " was updated successfuly.</p>"
-            : "<p class='notice'>Error. Updating config " . $configInput['id'] . ".</p>";
-        include $GLOBALS['root'] . 'view/updateConfig.php';
-        break;
     case 'addConfigData':
-        $configInput = array();
-        $configInput['name'] = trim((string) filter_input(INPUT_POST, 'name'));
-        $configInput['data'] = trim((string) filter_input(INPUT_POST, 'data'));
-        try {
-            $updateResult = addConfig($configInput);
-        } catch (\Throwable $th) {
-            if (isset($th->errorInfo)) {
-                $_SESSION['message'] = "<p class='notice'>Error. Adding config " . htmlspecialchars($configInput['name']) . ".<br/>" . htmlspecialchars(json_encode($th->errorInfo)) . "</p>";
-            } else {
-                $_SESSION['message'] = "<p class='notice'>Error. Adding config " . htmlspecialchars($configInput['name']) . ".</p>";
+        $configInput = array(
+            'id' => filter_input(INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT),
+            'name' => trim((string) filter_input(INPUT_POST, 'name')),
+            'data' => trim((string) filter_input(INPUT_POST, 'data')),
+        );
+        foreach (getConfig() as $stored) {
+            if ($action === 'updateConfigData' && $stored['id'] == $configInput['id'] && isSecretConfig($stored['name']) && $configInput['data'] === '') {
+                admin_done($stored['name'] . ' was left as it is. Type a new value to change it.', 'updateConfig');
             }
-            include $GLOBALS['root'] . 'view/updateConfig.php';
-            exit;
         }
-        $_SESSION['message'] = $updateResult
-            ? "<p class='notice'>Config " . htmlspecialchars($configInput['name']) . " was added successfuly.</p>"
-            : "<p class='notice'>Error. Adding config " . htmlspecialchars($configInput['name']) . ".</p>";
-        include $GLOBALS['root'] . 'view/updateConfig.php';
+        try {
+            $action === 'addConfigData' ? addConfig($configInput) : updateConfig($configInput);
+        } catch (\Throwable $th) {
+            error_log('CommentsPress settings: ' . $th->getMessage());
+            admin_done($configInput['name'] . ' was not saved. A setting with that name may exist already.', 'updateConfig', true);
+        }
+        admin_done($configInput['name'] . ' saved.', 'updateConfig');
         break;
     case 'sso':
-        $rows = getConfig();
-        include $GLOBALS['root'] . 'view/ssoSettings.php';
+        include __DIR__ . '/../view/ssoSettings.php';
         break;
     case 'saveSsoSettings':
-        // Build the saved-key list from the provider registry so new providers
-        // (GitHub, Microsoft, generic OIDC) are handled automatically.
-        $keys = array();
         foreach (array_keys(sso_providers()) as $providerId) {
             foreach (ssoStoredKeys($providerId) as $storedKey) {
-                $keys[] = 'sso_' . $providerId . '_' . $storedKey;
+                $key = 'sso_' . $providerId . '_' . $storedKey;
+                $val = filter_input(INPUT_POST, $key);
+                if (is_string($val) && !(isSecretConfig($key) && $val === '')) {
+                    setConfigValue($key, trim($val));
+                }
             }
         }
-        foreach ($keys as $key) {
-            $val = filter_input(INPUT_POST, $key);
-            if (is_string($val) && !(isSecretConfig($key) && $val === '')) {
-                setConfigValue($key, trim($val));
-            }
-        }
-        $_SESSION['message'] = "<p class='notice'>SSO settings saved.</p>";
-        $rows = getConfig();
-        include $GLOBALS['root'] . 'view/ssoSettings.php';
+        admin_done('Sign-in providers saved.', 'sso');
         break;
     default:
-        $rows = getConfig();
-        include $GLOBALS['root'] . 'view/updateConfig.php';
+        include __DIR__ . '/../view/updateConfig.php';
 }

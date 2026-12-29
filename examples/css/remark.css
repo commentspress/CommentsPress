@@ -14,7 +14,7 @@
     --color14: #6a6a6a;
     --color10: #777;
     --color13: #888;
-    --color11: #969696;
+    --color11: #6b6b6b;
     --color32: #a6a6a6;
     --color1: #aaa;
     --color35: #d1d5db;
@@ -30,16 +30,16 @@
     --color16: #e2e8f0;
     --color31: #cbd5e1;
     --color21: #f1f5f9;
-    --color29: #0e7e9d;
-    --color9: #0aa;
-    --color15: #099;
+    --color29: #0b6680;
+    --color9: #007a7a;
+    --color15: #006666;
     --color33: #06c5c5;
     --color40: #9cdddb;
     --color43: #b7dddd;
     --color42: #c6efef;
     --color48: rgba(37, 156, 154, 0.6);
     --color47: rgba(37, 156, 154, 0.4);
-    --color12: #259e06;
+    --color12: #1c7a04;
     --color28: #672323;
     --color25: #9a0000;
     --color30: #cc0606;
@@ -60,8 +60,8 @@
     --chroma-07: #00aee2;
   
     /* Named variables */
-    --primary-color: 0, 170, 170;
-    --primary-brighter-color: 0, 153, 153;
+    --primary-color: 0, 122, 122;
+    --primary-brighter-color: 0, 102, 102;
     --secondary-text-color: 100, 116, 139;
     --black-color: 0, 0, 0;
     --white-color: 255, 255, 255;

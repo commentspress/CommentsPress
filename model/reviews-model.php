@@ -7,7 +7,7 @@ if (!defined('APP_INIT')) {
 function getUserReviews($clientId)
 {
     $db = acmeConnect();
-    $sql = 'SELECT c.*, p.slug FROM comments c JOIN pages p ON c.pageId = p.id WHERE c.userId = :clientId AND c.deleted_at IS NULL ORDER BY c.created_at DESC';
+    $sql = 'SELECT c.*, c.commentText AS "commentText", p.slug FROM comments c JOIN pages p ON c.pageId = p.id WHERE c.userId = :clientId AND c.deleted_at IS NULL ORDER BY c.created_at DESC';
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':clientId', $clientId, PDO::PARAM_STR);
     $stmt->execute();
@@ -87,6 +87,11 @@ function getPageComments($slug, $moderatedComments, $userId, $isAdmin, $clientId
         } else {
             $sql .= ' and c.approved = 1';
         }
+    }
+
+    // A site without moderation shows comments nobody reviewed, not rejected ones.
+    if (!$isAdmin && !$moderatedComments) {
+        $sql .= ' and (c.approved is null or c.approved <> 0)';
     }
 
     $sql .= ' order by c.created_at asc';
@@ -173,7 +178,8 @@ function getUnapprovedReviews($clientId = null)
 {
     $db = acmeConnect();
     $clientClause = $clientId !== null ? ' AND p.clientId = :cid' : '';
-    $sql = 'SELECT c.*, p.slug FROM comments as c join pages as p on c.pageId = p.id  WHERE (c.approved is null or c.approved != 1) and c.deleted_at is null' . $clientClause . ' ORDER BY c.created_at asc';
+    $sql = 'SELECT c.*, c.commentText AS "commentText", c.parentId AS "parentId", p.slug, u.displayName AS "displayName", parent.commentText AS "parentText"
+        FROM comments as c join pages as p on c.pageId = p.id LEFT JOIN users u ON u.id = c.userId LEFT JOIN comments parent ON parent.id = c.parentId WHERE (c.approved is null or c.approved != 1) and c.deleted_at is null' . $clientClause . ' ORDER BY c.created_at asc';
     $stmt = $db->prepare($sql);
     if ($clientId !== null) {
         $stmt->bindValue(':cid', $clientId, PDO::PARAM_STR);
@@ -192,8 +198,8 @@ function getFlaggedComments($clientId = null)
 {
     $db = acmeConnect();
     $clientClause = $clientId !== null ? ' AND p.clientId = :cid' : '';
-    $sql = 'SELECT f.id as flagId, f.type, f.message as flagMessage, f.created_at as flaggedAt,
-                   c.id, c.commentText, c.approved, c.userId, p.slug
+    $sql = 'SELECT f.id AS "flagId", f.type, f.message AS "flagMessage", f.created_at AS "flaggedAt",
+                   c.id, c.commentText AS "commentText", c.approved, c.userId AS "userId", p.slug
             FROM flaggedComment f
             JOIN comments c ON c.id = f.commentId
             JOIN pages p ON p.id = c.pageId

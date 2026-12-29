@@ -80,7 +80,7 @@ function listThreads($clientId = null)
 {
     $db = acmeConnect();
     $clientClause = $clientId !== null ? ' WHERE t.clientId = :cid' : '';
-    $sql = 'SELECT t.id, t.email, t.created_at, COUNT(c.id) as messageCount
+    $sql = 'SELECT t.id, t.email, t.created_at, COUNT(c.id) AS "messageCount"
             FROM threads t LEFT JOIN conversations c ON c.threadId = t.id' . $clientClause . '
             GROUP BY t.id, t.email, t.created_at ORDER BY t.created_at DESC';
     $stmt = $db->prepare($sql);

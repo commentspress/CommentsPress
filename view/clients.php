@@ -2,104 +2,78 @@
 if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
-// Superadmin only: managing tenants is a global operation.
-if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 3) {
-    header('Location: ' . cp_url('accounts/'));
-    exit;
-}
+require_once __DIR__ . '/../common/page.php';
+/** The fields a new and an existing site share. */
+function site_fields(array $settings, $origins, $prefix)
+{
+    $on = function ($key) use ($settings) {
+        return !empty($settings[$key]) && $settings[$key] !== 'false';
+    };
+    $theme = function ($key) use ($settings) {
+        return isset($settings['theme_' . $key]) ? $settings['theme_' . $key] : '';
+    };
+    cp_field('allowedOrigins', 'Websites that may use it', $origins, array('id' => $prefix . 'origins', 'hint' => 'Addresses such as https://example.com, separated by commas. * allows any website.'));
+    cp_check('anonymousComments', 'Let visitors comment without an account', $on('anonymousComments'));
+    cp_check('moderateComments', 'Hide new comments until someone approves them', $on('moderateComments'));
+    cp_check('unlimitedReplies', 'Allow replies to replies', $on('unlimitedReplies')); ?>
+    <details>
+      <summary>Look of the comments</summary>
+      <?php
+      cp_field('theme_colorAccent', 'Button colour', $theme('colorAccent'), array('id' => $prefix . 'accent', 'placeholder' => '#2563eb'));
+      cp_field('theme_colorBg', 'Background colour', $theme('colorBg'), array('id' => $prefix . 'bg', 'placeholder' => '#ffffff'));
+      cp_field('theme_colorText', 'Text colour', $theme('colorText'), array('id' => $prefix . 'text', 'placeholder' => '#1a1a1a'));
+      cp_select('theme_mode', 'Light or dark', array('' => 'Light', 'dark' => 'Dark', 'auto' => "Follow the visitor's device"), $theme('mode') === 'light' ? '' : $theme('mode'), $prefix . 'mode');
+      cp_select('theme_avatarShape', 'Profile pictures', array('' => 'Round', 'square' => 'Square'), $theme('avatarShape') === 'circle' ? '' : $theme('avatarShape'), $prefix . 'avatar');
+      ?>
+      <div class="form-block">
+        <label for="<?php echo $prefix; ?>css">Your own CSS</label>
+        <textarea id="<?php echo $prefix; ?>css" name="customCss" placeholder=".cp-comment { ... }"><?php echo cp_e(isset($settings['customCss']) ? $settings['customCss'] : ''); ?></textarea>
+      </div>
+    </details>
+<?php }
+
 $clientRows = array();
 try {
     $clientRows = listClients();
 } catch (\Throwable $th) {
-    $_SESSION['message'] = "<p class='notice'>Could not load clients. Has the database been upgraded? (Admin → Upgrade Database)</p>";
+    $_SESSION['message'] = '<p class="error">The sites could not be loaded. Open the dashboard and update the database.</p>';
 }
+$https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+$host = ($https ? 'https://' : 'http://') . (isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'YOURHOST') . cp_url();
+page_start('Sites', 'clients');
 ?>
-<!DOCTYPE html>
-<html lang="en">
-
-<?php include '../common/head.php'; ?>
-
-<body class="admin-page">
-    <header>
-        <?php include '../common/header.php'; ?>
-    </header>
-
-    <main>
-        <section class="admin-section">
-            <h1>Clients (tenants)</h1>
-            <?php if (isset($_SESSION['message'])) {
-                echo '<div class="message">' . $_SESSION['message'] . '</div>';
-                unset($_SESSION['message']);
-            } ?>
-
-            <p>Each client is an independent site (e.g. blog1, blog2). Embeds authenticate with the client's API key (<code>X-Client-Key</code> header) or a matching origin.</p>
-
-            <h3>Existing clients</h3>
-            <div class="userReviewList">
-                <?php foreach ($clientRows as $row) {
-                    $settings = clientDecodeSettings($row);
-                ?>
-                    <div>
-                        <strong><?php echo htmlspecialchars($row['name']); ?></strong>
-                        (slug: <code><?php echo htmlspecialchars($row['slug']); ?></code>)
-                        <br />API key: <code><?php echo htmlspecialchars($row['apiKey']); ?></code>
-                        <br />Allowed origins: <?php echo htmlspecialchars($row['allowedOrigins']); ?>
-                        <br />Settings:
-                        anonymous=<?php echo !empty($settings['anonymousComments']) ? 'yes' : 'no'; ?>,
-                        moderate=<?php echo !empty($settings['moderateComments']) ? 'yes' : 'no'; ?>,
-                        unlimitedReplies=<?php echo !empty($settings['unlimitedReplies']) ? 'yes' : 'no'; ?>
-                        <br /><a href="<?php echo cp_url('embed/comments.php?client='); ?><?php echo htmlspecialchars(urlencode($row['slug'])); ?>&slug=preview" target="_blank">Preview widget</a>
-                        · <a href="<?php echo cp_url('embed/theme.css.php?client='); ?><?php echo htmlspecialchars(urlencode($row['slug'])); ?>" target="_blank">theme.css</a>
-                        <hr />
-                    </div>
-                <?php } ?>
-            </div>
-
-            <h3>Add a client</h3>
-            <form action="<?php echo cp_url('admin/'); ?>" method="post">
-                <label>Name *</label><br />
-                <input name="name" class="long" type="text" required><br />
-                <label>Slug *</label><br />
-                <input name="slug" class="long" type="text" required><br />
-                <label>Allowed origins (comma-separated, or *)</label><br />
-                <input name="allowedOrigins" class="long" type="text" value="*"><br />
-                <label><input type="checkbox" name="anonymousComments" value="1"> Allow anonymous comments</label><br />
-                <label><input type="checkbox" name="moderateComments" value="1"> Moderate comments</label><br />
-                <label><input type="checkbox" name="unlimitedReplies" value="1"> Unlimited reply nesting</label><br />
-                <fieldset style="margin-top:.6rem;">
-                    <legend>Embed theme (optional)</legend>
-                    <label>Accent color</label><br />
-                    <input name="theme_colorAccent" type="text" placeholder="#2563eb"><br />
-                    <label>Background color</label><br />
-                    <input name="theme_colorBg" type="text" placeholder="#ffffff"><br />
-                    <label>Text color</label><br />
-                    <input name="theme_colorText" type="text" placeholder="#1a1a1a"><br />
-                    <label>Mode</label><br />
-                    <select name="theme_mode">
-                        <option value="">(default)</option>
-                        <option value="light">light</option>
-                        <option value="dark">dark</option>
-                        <option value="auto">auto</option>
-                    </select><br />
-                    <label>Avatar shape</label><br />
-                    <select name="theme_avatarShape">
-                        <option value="">(default)</option>
-                        <option value="circle">circle</option>
-                        <option value="square">square</option>
-                    </select><br />
-                    <label>Custom CSS</label><br />
-                    <textarea name="customCss" rows="4" class="long" placeholder=".cp-comment { ... }"></textarea>
-                </fieldset>
-                <input type="hidden" name="action" value="createClient">
-                <input type="submit" class="btn red" value="Create Client">
-            </form>
-            <hr>
-        </section>
-    </main>
-
-    <footer class="text-center">
-        <?php include '../common/footer.php'; ?>
-    </footer>
-</body>
-
-</html>
+<p>Each website you put comments on can have its own settings, pages and moderators.</p>
+<?php foreach ($clientRows as $i => $row) { ?>
+  <section class="card">
+    <h2><?php echo cp_e($row['name']); ?></h2>
+    <p>Paste this where the comments belong. Give every page its own <code>data-slug</code>, or leave it out to use the page's address.</p>
+    <pre tabindex="0"><?php echo cp_e('<div id="commentspress"></div>' . "\n" . '<script src="' . $host . 'public/embed.js" data-client="' . $row['slug'] . '" data-slug="my-article"></script>'); ?></pre>
+    <details>
+      <summary>Settings</summary>
+      <form action="<?php echo cp_url('admin/'); ?>" method="post">
+        <input type="hidden" name="action" value="saveClient">
+        <input type="hidden" name="id" value="<?php echo cp_e($row['id']); ?>">
+        <?php
+        cp_field('name', 'Name', $row['name'], array('id' => "site$i-name", 'required' => true));
+        site_fields(clientDecodeSettings($row), $row['allowedOrigins'], "site$i-");
+        ?>
+        <p class="actions">
+          <button type="submit" class="btn">Save</button>
+          <a class="btn plain" href="<?php echo cp_url('embed/comments.php?client=' . urlencode($row['slug']) . '&slug=preview'); ?>">Preview</a>
+        </p>
+        <p class="hint">Short name <code><?php echo cp_e($row['slug']); ?></code>, API key <code><?php echo cp_e($row['apiKey']); ?></code></p>
+      </form>
+    </details>
+  </section>
+<?php } ?>
+<form class="card" action="<?php echo cp_url('admin/'); ?>" method="post">
+  <input type="hidden" name="action" value="createClient">
+  <h2>Add a site</h2>
+  <?php
+  cp_field('name', 'Name', '', array('id' => 'new-name', 'required' => true));
+  cp_field('slug', 'Short name', '', array('id' => 'new-slug', 'required' => true, 'pattern' => '[A-Za-z0-9_\-]+', 'placeholder' => 'blog', 'hint' => 'Letters, numbers, - and _. It goes into the code you paste, so it cannot be changed later.'));
+  site_fields(array(), '*', 'new-');
+  ?>
+  <button type="submit" class="btn">Add site</button>
+</form>
+<?php page_end();

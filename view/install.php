@@ -61,20 +61,16 @@ $mailOpen = $mailMethod !== 'disabled' || count(array_intersect(array_keys($erro
     <meta name="robots" content="noindex">
     <title>Set up CommentsPress</title>
     <link rel="icon" type="image/svg+xml" href="../images/site/logo.svg">
-    <link rel="stylesheet" href="../css/style.css">
-    <link rel="stylesheet" href="../css/admin.css">
     <link rel="stylesheet" href="../css/app.css">
 </head>
-<body class="admin-page cp-install">
-    <header>
-        <div id="topNav">
-            <figure>
-                <?php include dirname(__DIR__) . '/common/brand.php'; ?>
-            </figure>
+<body>
+    <header class="cp-header">
+        <div class="wrap">
+            <?php include dirname(__DIR__) . '/common/brand.php'; ?>
         </div>
     </header>
-    <main>
-        <section class="admin-section">
+    <main class="narrow">
+        <div class="wrap">
             <h1>Set up CommentsPress</h1>
 
             <?php if (!$configWritable) { ?>
@@ -193,11 +189,9 @@ $mailOpen = $mailMethod !== 'disabled' || count(array_intersect(array_keys($erro
                     <button type="submit" class="btn">Install</button>
                 </div>
             </form>
-        </section>
+        </div>
     </main>
-    <footer class="text-center">
-        <?php include dirname(__DIR__) . '/common/footer.php'; ?>
-    </footer>
+    <?php include dirname(__DIR__) . '/common/footer.php'; ?>
     <script>
     (function () {
         function show(attribute, value) {

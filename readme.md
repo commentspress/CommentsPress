@@ -94,11 +94,9 @@ return array(
 
 ## Configuration & deployment
 
-- **Database and mail** are stored in the `configuration` table (key/value) after install. You can edit them in the admin: **Admin → Update Configuration** (and, for DB/mail installed by the install page, those keys are in the same list).
-- **Admin panel:** After logging in with an account that has `clientLevel` >= 2, use:
-  - **Update Configuration** — edit all config keys (contactFormEmails, manualPages, moderateComments, etc.).
-  - **SSO Settings (Facebook / Google)** — edit OAuth2 credentials for social login (see below).
-- **Mail:** the `app_mail_method` key decides how mail is sent: `disabled`, `mail` (PHP's mail function), `smtp` or `sendgrid`. The `mail_*` keys hold the server, account, From address and SendGrid key. **Admin → Test Email** sends a message to the contact form addresses. A site that needs something else can add its own `library/mailFunctions.php` defining `sendEmail($subject, $to, $msg)`; it is git-ignored and used when present.
+- **Database and mail** are stored in the `configuration` table (key/value) after install. You can edit them under **Admin → Settings**; keys without their own field are in the **All stored settings** list.
+- **Admin panel:** an account with `clientLevel` >= 2 lands on it after signing in. **Settings**, **Sites** and **Roles** need `clientLevel` 3. Sign-in provider credentials are under **Settings → Set up providers** (see below).
+- **Mail:** the `app_mail_method` key decides how mail is sent: `disabled`, `mail` (PHP's mail function), `smtp` or `sendgrid`. The `mail_*` keys hold the server, account, From address and SendGrid key. **Save and send a test** under **Admin → Settings** sends a message to the contact form addresses. A site that needs something else can add its own `library/mailFunctions.php` defining `sendEmail($subject, $to, $msg)`; it is git-ignored and used when present.
 - **Deploy:** Copy the project to your host; exclude `assets`, `rest`, `mail` if not needed. Ensure `config/db.php` and `config/connections.php` are present and not committed (they are in `.gitignore`).
 
 ## Database migrations & versioning
@@ -110,7 +108,7 @@ and the current app version lives in the `VERSION` file at the project root.
 - **Fresh install:** the install page creates the schema and records the version
   automatically — nothing extra to do.
 - **Upgrading an existing install:** after deploying new files, either run the
-  CLI or click **Admin → Upgrade Database**:
+  CLI or press **Update the database** on the admin dashboard:
 
 ```bash
 php bin/migrate.php status   # show current / applied / pending migrations
@@ -126,7 +124,7 @@ automatically, so upgrading never tries to recreate existing tables.
 One install can serve several independent sites ("clients" — e.g. blog1, blog2).
 Each client has its own pages/comments, API key, allowed origins, and settings.
 
-- **Manage clients:** **Admin → Clients (multi-site)** (superadmin only) to
+- **Manage clients:** **Admin → Sites** (superadmin only) to
   create clients and view their API keys.
 - **How a request picks a client:** the API resolves the client from the
   `X-Client-Key` request header, then from an exact `Origin` match, otherwise the
@@ -226,10 +224,9 @@ The login page shows a **Login with …** button for every configured provider. 
 
 ## Admin section
 
-- **/admin/** — entry for all admin actions (requires login and `clientLevel` >= 2).
-- **Admin → Update Configuration** — DB/mail/app and other keys (stored in `configuration` table).
-- **Admin → SSO Settings** — OAuth2/OIDC credentials for every registered provider (Google, Facebook, GitHub, Microsoft, generic OIDC).
-- **Admin → Manage Pages**, **Moderate**, **View Messages**, **Test Email** — pages, comment moderation, contact forms, and mail test.
+- **/admin/** — the dashboard (requires login and `clientLevel` >= 2).
+- **Comments**, **Flagged**, **Messages**, **Chats**, **Pages** — comments waiting for review, reported comments, contact messages, chat threads, and the pages comments belong to.
+- **Sites**, **Roles**, **Settings** (`clientLevel` 3) — the sites served and their embed code, who moderates what, and mail, sign-in providers and every other key in the `configuration` table.
 
 Account-related actions (login, register, logout, update profile, change password) remain under **/accounts/**.
 
@@ -386,16 +383,16 @@ Drop comments onto any page with a one-line loader (Disqus-style):
 **Theming** is per client. `/embed/theme.css.php?client=<slug>` serves CSS
 custom properties built from the client's theme settings (accent/background/text
 colors, light/dark/auto mode, avatar shape) plus a sanitized **custom CSS**
-field. Configure these under **Admin → Clients**; each client row has
-**Preview widget** and **theme.css** links.
+field. Configure these under **Admin → Sites**; each site has
+its embed code and a **Preview** link.
 
 **Chat widget:** add `data-widget="chat"` to the loader script to embed a chat
 box (served by `/embed/chat.php`) instead of comments. Configure the bot per
-client (**Admin → Clients** settings): `chatbotMode` = `keyword` (rules like
+client (keys in the `settings` JSON of its row in `clients`): `chatbotMode` = `keyword` (rules like
 `hours|open=We're open 9–5`, with an optional `chatbotFallback`/`chatbotGreeting`)
 or `webhook` (`chatbotWebhook` → your endpoint / LLM proxy, which returns
 `{ "reply": "…" }`). Visitor messages with no bot answer email the client's
-contact address; moderators read and join threads under **Admin → Conversations**.
+contact address; moderators read and join threads under **Admin → Chats**.
 
 **Contact form:** `POST /api/v1/contact` with `{ email, subject, message }`
 (include an empty `website` honeypot field). Submissions are stored per client
@@ -439,7 +436,7 @@ See the `rest/` folder for example HTTP requests (comments, registration, contac
 - ✅ Contact form support
 - ✅ **SSO framework** (OAuth2/OIDC): Google, Facebook, GitHub, Microsoft, and generic OIDC via a data-driven provider registry — per-client credentials, popup flow for embeds, settings in DB
 - User management: Register, Login, Change password, Update display name, View own comments
-- Admin: Update Configuration, SSO Settings, Manage Pages, Moderate, Contact Forms, Test Email
+- Admin: comment review, flagged comments, contact messages, chats, pages, sites, roles, settings
 
 ## Notes & warnings
 

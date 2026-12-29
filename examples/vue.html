@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en" class="light">
 
 <head>
     <!-- this will be broken if there are any echos before the head -->
@@ -10,15 +10,14 @@
     <link rel="icon" type="image/png" sizes="32x32" href="../images/site/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="../images/site/favicon-16x16.png">
     <link rel="manifest" href="../images/site/site.webmanifest">
-    <link rel="mask-icon" href="../images/site/safari-pinned-tab.svg" color="#5bbad5">
-    <meta name="msapplication-TileColor" content="#da532c">
+    <link rel="mask-icon" href="../images/site/safari-pinned-tab.svg" color="#de2226">
+    <meta name="msapplication-TileColor" content="#ffffff">
     <meta name="theme-color" content="#ffffff">
 
     <title>
         CommentPress Vue Example
     </title>
-    <link rel="stylesheet" href="../css/style.css">
-    <link rel="stylesheet" href="../css/mobile.css" media="screen and (max-width: 585px)">
+    <link rel="stylesheet" href="../css/app.css">
     <link rel="stylesheet" href="./css/remark.css">
     <link rel="stylesheet" href="./css/styles.css">
 
@@ -29,8 +28,8 @@
 </head>
 
 <body>
-    <div class="">
-        <h2>Comment Press Vue Example</h2>
+    <main>
+        <h1>Comment Press Vue Example</h1>
         <a href=. />home</a>
         <div id="comments">
             <div v-show="errors" style="display: none;">
@@ -404,7 +403,7 @@
                 </div>
             </div>
         </div>
-    </div>
+    </main>
     <script src="./js/vue.js"></script>
 
 </body>
