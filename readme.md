@@ -28,6 +28,7 @@
 - [Requirements](#requirements)
 - [Features](#features)
 - [Notes & warnings](#notes--warnings)
+- [License](#license)
 
 ## Quick start
 
@@ -444,3 +445,7 @@ See the `rest/` folder for example HTTP requests (comments, registration, contac
 - Do not commit `config/connections.php` or `config/db.php`; they are in `.gitignore`.
 - Running SQL files against an existing database can overwrite data.
 - Use strong secrets and HTTPS in production; restrict redirect URIs for OAuth.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Code taken from other projects is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

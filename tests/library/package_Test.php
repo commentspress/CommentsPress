@@ -55,6 +55,8 @@ class package_Test extends TestCase
             'api/.htaccess',
             'bin/migrate.php',
             'library/mail.php',
+            'LICENSE',
+            'THIRD-PARTY-NOTICES.md',
             'config/connections.sample.php',
             'config/env.sample.php',
             'public/embed.js',
