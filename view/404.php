@@ -12,7 +12,7 @@ if (!defined('APP_INIT')) {
   <header>
     <div id="topNav">
       <figure>
-      <img src="<?php echo $GLOBALS['documentRoot']; ?>images/site/logo.png" alt="Comment Logo">
+      <?php include $GLOBALS['root'] . 'common/brand.php'; ?>
       </figure>
       <div class="toplinks">
         <span><a href="/accounts/">Welcome test</a> |</span> <a href="/accounts/?action=login" id="folder"><img src="/images/site/account.gif" title="folder" alt="Image of red folder"> My account </a> </div>

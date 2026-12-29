@@ -7,7 +7,7 @@ if (!defined('APP_INIT')) {
 <html lang="en">
 
 <?php
-$titleValue = "Comment Management";
+$titleValue = "CommentsPress";
 include 'common/head.php';
 ?>
 
@@ -18,7 +18,7 @@ include 'common/head.php';
 
   <main>
     <section>
-      <h1 id="welcome">Welcome to Comment Management!</h1>
+      <h1 id="welcome">Welcome to CommentsPress</h1>
 
       <!-- Hero description text -->
       <div class="row">
