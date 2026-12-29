@@ -22,6 +22,7 @@ if (!function_exists('package_exclude_patterns')) {
             'phpunit.xml', 'psalm.xml', 'psalm-baseline.xml', '.phpunit.result.cache',
             'composer.lock',           // only needed while staging vendor/
             'results.sarif', 'test-results/', 'debug.php',
+            'scripts/', 'sonar-project.properties', '.sonar-scanner/', '.scannerwork/',
             // vendor/ is rebuilt in the staging tree without development packages
             'vendor/',
             // design sources, scratch scripts and maintainer tooling

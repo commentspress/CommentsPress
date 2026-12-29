@@ -26,5 +26,7 @@ library/sso
 results.sarif
 debug.php
 .phpunit.result.cache
+.sonar-scanner/
+.scannerwork/
 archive
 release
