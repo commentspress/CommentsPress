@@ -98,7 +98,7 @@ pre {
   text-decoration: none;
 }
 .cp-brand img { width: 36px; height: 36px; }
-.cp-links { display: flex; }
+.cp-links { display: flex; flex-wrap: wrap; }
 .cp-links a, .cp-nav a {
   display: inline-flex;
   align-items: center;
@@ -116,8 +116,8 @@ pre {
 .cp-nav a[aria-current] { border-bottom-color: var(--accent); font-weight: 600; }
 .cp-nav form { display: flex; align-items: center; gap: .5rem; }
 .cp-nav label { margin: 0; }
-.cp-nav select { width: auto; max-width: 12rem; }
-main { flex: 1; padding: 1.5rem 0 2.5rem; }
+.cp-nav select { width: auto; min-width: 0; max-width: 12rem; }
+main { flex: 1; padding: 1.5rem 0 2.5rem; overflow-wrap: anywhere; }
 main.narrow .wrap { max-width: 34rem; }
 .cp-footer { padding: 1rem 0; border-top: 1px solid var(--border); color: var(--muted); font-size: .875rem; }
 .cp-footer p { margin: 0; }
@@ -215,7 +215,7 @@ input[type="checkbox"] { flex: none; width: 1.25rem; min-height: 0; height: 1.25
 [aria-invalid="true"] { border-color: var(--bad-text); }
 fieldset { min-width: 0; margin: 0 0 1rem; padding: 0; border: 0; }
 .inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem 1rem; }
-.inline .form-block { flex: 1 1 16rem; margin: 0; }
+.inline .form-block { flex: 1 1 16rem; min-width: 0; max-width: 100%; margin: 0; }
 summary { display: flex; align-items: center; gap: .5rem; min-height: 44px; font-weight: 600; cursor: pointer; }
 summary::before { content: "\25B8"; color: var(--muted); }
 details[open] > summary::before { content: "\25BE"; }
@@ -228,6 +228,7 @@ legend.box-title { padding: 0 .4rem; }
 
 @media (max-width: 40rem) {
   main { padding-top: 1rem; }
+  .cp-brand { font-size: 1.2rem; }
   .cp-links a, .cp-nav a { padding: 0 .5rem; }
   .cp-links a:last-child { margin-right: -.5rem; }
   .cp-nav ul { margin-left: -.5rem; }
