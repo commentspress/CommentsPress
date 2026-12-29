@@ -10,6 +10,15 @@
  * PHP 7.4 compatible. No side effects on include.
  */
 
+/**
+ * Names this copy's counters. Sites on one server can share a temp dir, and a
+ * folder made by one hosting account cannot be written by another.
+ */
+function rate_limit_scope()
+{
+    return substr(sha1(__DIR__), 0, 12);
+}
+
 interface RateLimitStore
 {
     /** @return array{count:int,reset:int} current window state for $key */
@@ -38,13 +47,13 @@ class ApcuRateLimitStore implements RateLimitStore
 {
     public function get($key)
     {
-        $v = apcu_fetch('rl_' . $key);
+        $v = apcu_fetch('rl_' . rate_limit_scope() . '_' . $key);
         return is_array($v) ? $v : array('count' => 0, 'reset' => 0);
     }
     public function set($key, array $state)
     {
         $ttl = max(1, $state['reset'] - time());
-        apcu_store('rl_' . $key, $state, $ttl);
+        apcu_store('rl_' . rate_limit_scope() . '_' . $key, $state, $ttl);
     }
 }
 
@@ -55,7 +64,7 @@ class FileRateLimitStore implements RateLimitStore
     private $dir;
     public function __construct($dir = null)
     {
-        $this->dir = $dir ?: (sys_get_temp_dir() . '/cp_ratelimit');
+        $this->dir = $dir ?: (sys_get_temp_dir() . '/cp_ratelimit_' . rate_limit_scope());
         if (!is_dir($this->dir)) {
             @mkdir($this->dir, 0700, true);
         }
@@ -160,6 +169,13 @@ if (!function_exists('login_wait')) {
             }
         }
         return $wait;
+    }
+
+    /** What to tell someone who has to wait. */
+    function login_wait_message($wait)
+    {
+        $minutes = (int) ceil($wait / 60);
+        return 'Too many wrong passwords. Try again in ' . $minutes . ($minutes === 1 ? ' minute.' : ' minutes.');
     }
 
     /** Count one wrong password. */

@@ -47,6 +47,19 @@ class rate_limit_Test extends TestCase
         $this->assertTrue($b['allowed']);
     }
 
+    public function testEachCopyKeepsItsOwnCounters()
+    {
+        new FileRateLimitStore();
+        $this->assertDirectoryExists(sys_get_temp_dir() . '/cp_ratelimit_' . rate_limit_scope());
+        $this->assertSame(substr(sha1(dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'library'), 0, 12), rate_limit_scope());
+    }
+
+    public function testWaitMessageCountsMinutes()
+    {
+        $this->assertStringContainsString('1 minute.', login_wait_message(40));
+        $this->assertStringContainsString('2 minutes.', login_wait_message(61));
+    }
+
     public function testFileStoreRoundTrips()
     {
         $dir = sys_get_temp_dir() . '/cp_rl_test_' . getmypid();
