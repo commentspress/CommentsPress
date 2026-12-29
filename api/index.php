@@ -148,7 +148,7 @@ $router->post('/v1/auth/login', function ($params) {
         api_error(400, 'bad_request', 'Valid email and password are required.');
     }
     $client = getClient($email);
-    if (!$client || !isset($client['id']) || !password_verify($password, $client['password'])) {
+    if (!$client || !isset($client['id']) || !passwordMatches($password, $client['password'])) {
         api_error(400, 'invalid_credentials', 'Invalid user or password.');
     }
     unset($client['password']);
@@ -255,6 +255,11 @@ $router->post('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $c
         $email = isset($body['email']) ? trim((string) $body['email']) : '';
         if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             api_error(400, 'bad_request', 'Anonymous comments require a name and a valid email.');
+        }
+        // A guest only types an address, so it can't be enough to post under a moderator's name.
+        $owner = getClient($email);
+        if ($owner && isset($owner['id']) && userCan($owner, $cpClientId, 'author')) {
+            api_error(403, 'sign_in_required', 'Sign in to comment with this email address.');
         }
         $author = findOrCreateUserByEmail($email, $name);
         if (!$author || !isset($author['id'])) {

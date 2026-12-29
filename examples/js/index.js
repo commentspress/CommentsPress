@@ -1,4 +1,10 @@
 
+function escapeHtml(value) {
+    const div = document.createElement('div');
+    div.textContent = value === null || value === undefined ? '' : value;
+    return div.innerHTML;
+}
+
 function renderComments(commentList) {
     var ele = document.getElementById(`commentThreads`)
     console.log(commentList);
@@ -15,7 +21,7 @@ function renderComments(commentList) {
                     src="https://demo.remark42.com/api/v1/avatar/373820495cd26d40c26b6ffd0786b65c230238e2.image"
                     alt=""><span role="button" tabindex="0" class="comment__username"
                     title="anonymous_55d448b815f9829dd31c4f14dad3285350207118">`
-        commentBody += element['displayName'] + `</span><a
+        commentBody += escapeHtml(element['displayName']) + `</span><a
         href="https://remark42.com/demo/#remark42__comment-515e3434-4161-4c55-8ee9-2752673c17d7"
         class="comment__time">`
         commentBody += element['updated_at'] + `</a><span class="comment__score"><span
@@ -27,7 +33,7 @@ function renderComments(commentList) {
         down</span></span></div>
 <div class="comment__body">
 <div class="comment__text raw-content raw-content_theme_light">`
-        commentBody += element['commentText'] + ` </div>
+        commentBody += escapeHtml(element['commentText']) + ` </div>
 <div class="comment__actions"><button class="button button_kind_link comment__action"
         type="button" role="button" tabindex="0">Reply</button><span
         class="comment__controls"><button

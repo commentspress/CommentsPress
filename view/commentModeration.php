@@ -24,7 +24,7 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2)
         <?php if (isset($_SESSION['loggedin'])) { ?>
 
             <section class="admin-section">
-                <h1><?php echo $_SESSION['clientData']['displayName'] ?></h1>
+                <h1><?php echo htmlspecialchars($_SESSION['clientData']['displayName']) ?></h1>
                 <?php if (isset($_SESSION['message'])) {
                     echo '<div class="message">' . $_SESSION['message'] . '</div>';
                     // unset message after displaying it
@@ -38,23 +38,23 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2)
                             <?php foreach ($reviewArray as $review) { ?>
                                 <li>
                                     <form action="<?php echo cp_url('admin/'); ?>" method="post">
-                                        <strong><?= $review['id'] ?></strong> (Updated on <?php echo date("d F, Y", strtotime($review['updated_at'])) ?>):
-                                        <input type="hidden" name="id" value="<?= $review['id'] ?>" />
+                                        <strong><?= htmlspecialchars((string) $review['id']) ?></strong> (Updated on <?php echo date("d F, Y", strtotime($review['updated_at'])) ?>):
+                                        <input type="hidden" name="id" value="<?= htmlspecialchars((string) $review['id']) ?>" />
                                         <input type="hidden" name="action" value="moderateComment">
 
                                         <input type="submit" name="approve" class="btn red" name="submit" id="updatebtn" value="Approve">
 
                                         <br />
                                         <strong>Page:</strong>
-                                        <?= $review['slug'] ?>
+                                        <?= htmlspecialchars((string) $review['slug']) ?>
                                         <br />
                                         <strong>Parent Comment:</strong>
-                                        <?= $review['parentId'] ?>
+                                        <?= htmlspecialchars((string) $review['parentId']) ?>
                                         <br />
 
                                         <strong>Message:</strong>
                                         <p>
-                                            <?= $review['commentText'] ?>
+                                            <?= htmlspecialchars((string) $review['commentText']) ?>
                                         </p>
                                     </form>
                                 </li>

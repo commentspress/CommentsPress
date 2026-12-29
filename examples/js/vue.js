@@ -214,7 +214,7 @@ Vue.component('comment-thread', {
             </span>
         </div>
         <div class="comment__body">
-            <div v-if="!edit" class="comment__text raw-content raw-content_theme_light" v-html="comment.commentText">
+            <div v-if="!edit" class="comment__text raw-content raw-content_theme_light" v-text="comment.commentText">
             </div>
             <div v-else class="comment-form__field-wrapper">
                 <textarea id="textarea_1" class="comment-form__field" :readonly="loading" v-model="body"

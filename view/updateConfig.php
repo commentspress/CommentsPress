@@ -22,7 +22,7 @@ $rows = isset($rows) ? $rows : getConfig();
         <?php if (isset($_SESSION['loggedin'])) { ?>
 
             <section class="admin-section">
-                <h1><?php echo $_SESSION['clientData']['displayName'] ?></h1>
+                <h1><?php echo htmlspecialchars($_SESSION['clientData']['displayName']) ?></h1>
                 <?php if (isset($_SESSION['message'])) {
                     echo '<div class="message">' . $_SESSION['message'] . '</div>';
                     // unset message after displaying it
@@ -42,11 +42,11 @@ $rows = isset($rows) ? $rows : getConfig();
                                     <br />
                                     <label>Name:</label>
                                     <br />
-                                    <input name="name" class="long" type="text" value="<?php echo $row['name'] ?>" required>
+                                    <input name="name" class="long" type="text" value="<?php echo htmlspecialchars($row['name']) ?>" required>
                                     <br />
                                     <label>Data:</label>
                                     <br />
-                                    <input name="data" class="long" type="text" value="<?php echo $row['data'] ?>">
+                                    <input name="data" class="long" type="text" value="<?php echo htmlspecialchars((string) $row['data']) ?>">
                                     <input type="hidden" name="action" value="updateConfigData">
                                     <input type="submit" class="btn red" name="submit" id="updatebtn" value="Update Data">
                                 </div>

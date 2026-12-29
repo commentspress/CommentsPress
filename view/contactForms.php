@@ -24,7 +24,7 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2)
         <?php if (isset($_SESSION['loggedin'])) { ?>
 
             <section class="admin-section">
-                <h1><?php echo $_SESSION['clientData']['displayName'] ?></h1>
+                <h1><?php echo htmlspecialchars($_SESSION['clientData']['displayName']) ?></h1>
                 <?php if (isset($_SESSION['message'])) {
                     echo '<div class="message">' . $_SESSION['message'] . '</div>';
                     // unset message after displaying it
@@ -36,18 +36,18 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2)
                     <div class="userReviewList">
                         <ul>
                             <?php foreach ($contactForms as $review) { ?>
-                                <li><strong><?= $review['id'] ?></strong> (Recieved on <?php echo date("d F, Y", strtotime($review['created_at'])) ?>):
+                                <li><strong><?= htmlspecialchars((string) $review['id']) ?></strong> (Recieved on <?php echo date("d F, Y", strtotime($review['created_at'])) ?>):
                                     <br />
                                     <strong>Email:</strong>
-                                    <?= $review['email'] ?>
+                                    <?= htmlspecialchars((string) $review['email']) ?>
                                     <br />
                                     <strong>Subject:</strong>
-                                    <?= $review['subject'] ?>
+                                    <?= htmlspecialchars((string) $review['subject']) ?>
                                     <br />
 
                                     <strong>Message:</strong>
                                     <p>
-                                        <?= $review['message'] ?>
+                                        <?= htmlspecialchars((string) $review['message']) ?>
                                     </p>
                                     <form action="<?php echo cp_url('admin/'); ?>" method="post" style="margin:.4rem 0;">
                                         <input type="hidden" name="action" value="replyContact">

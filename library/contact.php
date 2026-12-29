@@ -65,7 +65,7 @@ if (!function_exists('contact_notify')) {
         $sent = 0;
         foreach (contact_recipients($client) as $to) {
             try {
-                sendEmail('[Contact] ' . $subject, $to, $body . "\n\nFrom: " . $fromEmail);
+                sendEmail('[Contact] ' . $subject, $to, nl2br(htmlspecialchars($body)) . '<br><br>From: ' . htmlspecialchars($fromEmail));
                 $sent++;
             } catch (\Throwable $e) {
                 // swallow per-recipient failures

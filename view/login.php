@@ -27,12 +27,12 @@ include '../common/head.php';
         <p>* indicates required fields</p>
         <div class="form-block">
         <label>Email Address *</label>
-        <input name="clientEmail" class="long" id="clientEmail" type="email" <?php echo htmlentities(isset($clientEmail) ? "value='$clientEmail'" : "") ?> required>
+        <input name="clientEmail" class="long" id="clientEmail" type="email" value="<?php echo htmlspecialchars(isset($clientEmail) ? (string) $clientEmail : '') ?>" required>
         </div>
         <div class="form-block">
         <label>Password *</label>
         <em class="hint">Passwords must be at least 8 characters and contain at least 1 number, 1 capital letter, and 1 special character.</em>
-        <input type="password" name="clientPassword" id="clientPassword" pattern="(?=^.{8,}$)(?=.*\d)(?=.*\W+)(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$" <?php echo htmlentities(isset($clientPassword) ? "value='$clientPassword'" : "") ?> required>
+        <input type="password" name="clientPassword" id="clientPassword" pattern="(?=^.{8,}$)(?=.*\d)(?=.*\W+)(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$" required>
         </div>
         <div class="form-actions">
         <input type="submit" class="btn red" name="submit" id="loginbtn" value="Login">

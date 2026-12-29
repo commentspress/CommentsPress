@@ -7,7 +7,7 @@
  * above it and work wherever the app is installed.
  */
 define('APP_INIT', true);
-session_start();
+session_start(array('cookie_httponly' => true, 'cookie_samesite' => 'Lax'));
 $root = dirname(__DIR__);
 $GLOBALS['root'] = $root . '/';
 require_once $root . '/library/installer.php';

@@ -44,8 +44,7 @@ switch ($action) {
         $clientEmail = htmlentities($input['email'], ENT_QUOTES);
         $clientPassword = $input['password'];
         $clientEmail = checkEmail($clientEmail);
-        $checkPassword = checkPassword($clientPassword);
-        if (empty($clientEmail) || empty($checkPassword)) {
+        if (empty($clientEmail) || empty($clientPassword)) {
             $errorStatus->response(400, "Valid email, and password fields are required.");
         }
         $clientData = getClient($clientEmail);
@@ -54,7 +53,7 @@ switch ($action) {
             $errorStatus->response(400, "Invalid user or password");
         }
 
-        $hashCheck = password_verify($clientPassword, $clientData['password']);
+        $hashCheck = passwordMatches($clientPassword, $clientData['password']);
 
         if (!$hashCheck) {
             $errorStatus->response(400, "Invalid user or password.");

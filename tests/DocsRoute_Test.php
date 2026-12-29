@@ -47,10 +47,11 @@ class DocsRoute_Test extends TestCase
         $this->assertFileExists($this->basePath . '/docs/index.php');
     }
 
-    public function testDocsIndexContainsSwaggerUi()
+    public function testDocsIndexLeadsToSwaggerUi()
     {
-        $content = file_get_contents($this->basePath . '/docs/index.php');
+        $this->assertStringContainsString('Location: swagger.php', file_get_contents($this->basePath . '/docs/index.php'));
+        $content = file_get_contents($this->basePath . '/docs/swagger.php');
         $this->assertStringContainsString('swagger-ui', $content);
-        $this->assertStringContainsString('openapi.yaml', $content);
+        $this->assertStringContainsString("url: 'openapi.php'", $content);
     }
 }

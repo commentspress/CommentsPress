@@ -5,7 +5,7 @@
  */
 // Create or access a Session 
 define('APP_INIT', true);
-session_start();
+session_start(array('cookie_httponly' => true, 'cookie_samesite' => 'Lax'));
 $GLOBALS['root'] = "../";
 require_once __DIR__ . '/../library/paths.php';
 if (!file_exists(__DIR__ . '/../config/db.php')) {
@@ -111,6 +111,7 @@ if ($action === 'oauth_callback') {
         echo ssoPopupResponseHtml(array('type' => 'cp-sso', 'ok' => true, 'token' => $token, 'user' => $clientData));
         exit;
     }
+    session_regenerate_id(true);
     $_SESSION['loggedin'] = true;
     $_SESSION['clientData'] = $clientData;
     header('Location: ' . cp_url('accounts/'));
@@ -125,14 +126,14 @@ switch ($action) {
     case 'logout':
         // destroy session
         session_destroy();
-        session_start();
+        session_start(array('cookie_httponly' => true, 'cookie_samesite' => 'Lax'));
         header('Location: ' . cp_url());
         break;
     case 'register_user':
         // echo 'You are in the register case statement.';
-    $clientDisplayName = filter_input(INPUT_POST, 'clientDisplayName', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+    $clientDisplayName = trim((string) filter_input(INPUT_POST, 'clientDisplayName'));
         $clientEmail = filter_input(INPUT_POST, 'clientEmail', FILTER_SANITIZE_EMAIL);
-    $clientPassword = filter_input(INPUT_POST, 'clientPassword', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+    $clientPassword = (string) filter_input(INPUT_POST, 'clientPassword');
 
         // validate
         $clientEmail = checkEmail($clientEmail);
@@ -159,17 +160,17 @@ switch ($action) {
                 $regOutcome = regClient($clientEmail, $clientDisplayName, $hashedPassword);
                 if ($regOutcome === 1) {
                     setcookie('displayName', $clientDisplayName, strtotime('+1 year'), '/');
-                    $_SESSION['message'] = "<p>Thanks for registering $clientDisplayName. Please use your  email and password to login.</p>";
-                    // header('location: /acme/accounts/?action=login');
-                    // include '../view/login.php';
+                    $_SESSION['message'] = '<p>Thanks for registering, ' . htmlspecialchars($clientDisplayName) . '. Please sign in with your email and password.</p>';
+                    header('Location: ' . cp_url('accounts/?action=login'));
                     exit;
                 } else {
-                    $_SESSION['message'] = "<p class='error'>Sorry $clientDisplayName, but the registration failed. Please try again.</p>";
+                    $_SESSION['message'] = '<p class="error">Sorry, ' . htmlspecialchars($clientDisplayName) . ', but the registration failed. Please try again.</p>';
                     include '../view/registration.php';
                     exit;
                 }
             } catch (\Throwable $th) {
-                $_SESSION['message'] = '<p class="error">' . $th . '.</p>';
+                error_log('CommentsPress registration: ' . $th->getMessage());
+                $_SESSION['message'] = '<p class="error">Sorry, the registration failed. Please try again.</p>';
                 include '../view/registration.php';
                 exit;
             }
@@ -190,13 +191,12 @@ switch ($action) {
 
     case 'login_user':
         $clientEmail = filter_input(INPUT_POST, 'clientEmail', FILTER_SANITIZE_EMAIL);
-        $clientPassword = filter_input(INPUT_POST, 'clientPassword', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        $clientPassword = (string) filter_input(INPUT_POST, 'clientPassword');
 
         // validate
         $clientEmail = checkEmail($clientEmail);
-        $checkPassword = checkPassword($clientPassword);
         // Run basic checks, return if errors
-        if (empty($clientEmail) || empty($checkPassword)) {
+        if (empty($clientEmail) || $clientPassword === '') {
             $_SESSION['message'] = '<p class="error">Please provide a valid email address and password.</p>';
             include '../view/login.php';
             exit;
@@ -206,7 +206,7 @@ switch ($action) {
         $clientData = getClient($clientEmail);
         // Compare the password just submitted against
         // the hashed password for the matching client
-        $hashCheck = password_verify($clientPassword, $clientData['password']);
+        $hashCheck = $clientData && passwordMatches($clientPassword, $clientData['password']);
         // If the hashes don't match create an error
         // and return to the login view
         if (!$hashCheck) {
@@ -216,6 +216,7 @@ switch ($action) {
         }
 
         // A valid user exists, log them in
+        session_regenerate_id(true);
         $_SESSION['loggedin'] = TRUE;
         // Remove the password from the array
         // the array_pop function removes the last
@@ -237,10 +238,10 @@ switch ($action) {
             exit();
         }
         // only allow display name update
-    $clientDisplayName = filter_input(INPUT_POST, 'clientDisplayName', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+    $clientDisplayName = trim((string) filter_input(INPUT_POST, 'clientDisplayName'));
         // $clientLastname = filter_input(INPUT_POST, 'clientLastname', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
         // $clientEmail = filter_input(INPUT_POST, 'clientEmail', FILTER_SANITIZE_EMAIL);
-        // $clientPassword = filter_input(INPUT_POST, 'clientPassword', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        // $clientPassword = (string) filter_input(INPUT_POST, 'clientPassword');
 
         // validate
         // $clientEmail = checkEmail($clientEmail);
@@ -264,7 +265,7 @@ switch ($action) {
         );
 
         if ($updateResult) {
-            $message = "<p class='notice'>$clientDisplayName, your update was successful.</p>";
+            $message = '<p class="notice">' . htmlspecialchars($clientDisplayName) . ', your update was successful.</p>';
             $_SESSION['message'] = $message;
             $clientEmail = isset($_SESSION['clientData']['email']) ? $_SESSION['clientData']['email'] : '';
             $clientData = $clientEmail ? getClient($clientEmail) : $_SESSION['clientData'];
@@ -276,7 +277,7 @@ switch ($action) {
             header('Location: ' . cp_url('accounts/'));
             exit;
         } else {
-            $message = "<p class='notice'>Error. $clientDisplayName was not updated.</p>";
+            $message = '<p class="notice">Error. ' . htmlspecialchars($clientDisplayName) . ' was not updated.</p>';
             $_SESSION['message'] = $message;
             include '../view/client-update.php';
             exit;
@@ -287,7 +288,7 @@ switch ($action) {
             include '../view/client-update.php';
             exit();
         }
-        $clientPassword = filter_input(INPUT_POST, 'clientPassword', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        $clientPassword = (string) filter_input(INPUT_POST, 'clientPassword');
 
         // validate
         $checkPassword = checkPassword($clientPassword);
