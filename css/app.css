@@ -180,3 +180,112 @@ body.admin-page h2 { font-size: 1.2rem; }
   body.admin-page main { padding: .5rem; }
   body.admin-page .admin-section { padding: 1rem; }
 }
+
+/* ---- First-time setup (install/) ---- */
+.cp-install {
+  --cp-error-text: #b91c1c;
+}
+@media (prefers-color-scheme: dark) {
+  .cp-install { --cp-error-text: #fca5a5; }
+}
+/* style.css gives the header, main, its sections and the footer fixed widths meant for a desktop. */
+body.cp-install #topNav figure,
+body.cp-install header > div:first-child {
+  width: auto;
+  max-width: 640px;
+  padding: 0 1rem;
+}
+body.cp-install main {
+  min-width: 0;
+  max-width: 640px;
+}
+body.cp-install main section,
+body.cp-install footer {
+  width: auto;
+  max-width: 640px;
+  margin-left: auto;
+  margin-right: auto;
+}
+body.cp-install footer {
+  padding: .75rem 1rem;
+  color: var(--app-muted);
+  font-size: .875rem;
+}
+.cp-install [hidden] { display: none; }
+/* The legacy sheets paint the header, footer and headings for a white page only. */
+body.cp-install header > div:first-child,
+body.cp-install footer { background: transparent; }
+body.cp-install h1,
+body.cp-install header .cp-brand,
+body.cp-install header .cp-brand span { color: var(--app-text); }
+.cp-install fieldset.box,
+.cp-install details.box {
+  min-width: 0;
+  margin: 0 0 1rem;
+  padding: 1rem 1.25rem;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+}
+.cp-install .box-title {
+  margin: 0;
+  color: var(--app-text);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.cp-install legend.box-title { padding: 0 .4rem; }
+.cp-install summary.box-title {
+  padding: .6rem 0;
+  cursor: pointer;
+}
+.cp-install details[open] summary.box-title { margin-bottom: .5rem; }
+.cp-optional {
+  margin-left: .35rem;
+  color: var(--app-muted);
+  font-size: .875rem;
+  font-weight: 400;
+}
+.cp-install .form-block:last-child { margin-bottom: 0; }
+.cp-install .form-block input[type="text"],
+.cp-install .form-block input[type="email"],
+.cp-install .form-block input[type="password"],
+.cp-install .form-block select {
+  max-width: 100%;
+  min-height: 44px;
+  margin-bottom: 0;
+}
+.cp-install .form-block .hint,
+.cp-field-error {
+  margin: .3rem 0 0;
+  font-size: .875rem;
+}
+.cp-install .form-block .hint { color: var(--app-muted); }
+.cp-field-error { color: var(--cp-error-text); }
+.cp-install [aria-invalid="true"] { border-color: var(--cp-error-text); }
+.cp-install .cp-check {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+  margin: 0;
+}
+.cp-install .cp-check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+}
+.cp-install .message {
+  border: 1px solid currentColor;
+  border-radius: var(--app-radius);
+}
+.cp-install .message ul { margin: .4rem 0 0 1.2rem; padding: 0; }
+.cp-install .form-actions { border-top: 0; padding-top: 0; }
+.cp-install .form-actions .btn {
+  min-height: 44px;
+  padding: .6rem 1.6rem;
+  font-weight: 600;
+}
+.cp-install :focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 2px;
+}

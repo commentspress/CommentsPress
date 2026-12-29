@@ -16,12 +16,15 @@ install method fits your environment.
 
 1. Upload/extract the release to your web root.
 2. Visit **`/install/`**.
-3. Choose your database type, enter connection details, and **Test Connection**.
-4. Enable **Initialize schema**, optionally **Load sample data**, then **Save**.
+3. Choose your database type and enter its connection details.
+4. Enter the email and password for the admin account.
+5. Email is optional. Leave it off, or pick the server's own mail, SMTP or SendGrid.
+6. Press **Install**, then sign in with the admin account.
 
-The installer writes `config/db.php` and `config/connections.php`, applies the
-schema via the migrator, and redirects into the app. Once configured, `/install/`
-refuses to run again.
+The installer applies the schema via the migrator, creates the admin, generates
+the secret that signs tokens, and writes `config/db.php` and
+`config/connections.php`. The `config` folder has to be writable by the web
+server. Once configured, `/install/` refuses to run again.
 
 ## Option B — Silent / CLI installer
 

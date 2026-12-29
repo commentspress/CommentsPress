@@ -79,6 +79,7 @@ function getMailConfig()
         'Msg'         => '',
         'Host'        => cpress_config('MAIL_HOST', ''),
         'Port'        => cpress_config('MAIL_PORT', '587'),
+        'Encryption'  => cpress_config('MAIL_ENCRYPTION', 'tls'),
         'SendGridKey' => cpress_config('MAIL_SENDGRID_KEY', ''),
         'Password'    => cpress_config('MAIL_PASSWORD', ''),
         'Username'    => cpress_config('MAIL_USERNAME', ''),

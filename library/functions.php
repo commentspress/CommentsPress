@@ -7,7 +7,7 @@ require_once __DIR__ . '/db.php';
 require_once 'jwt/ValidatesJWT.php';
 require_once 'jwt/JWTException.php';
 require_once 'jwt/JWT.php';
-require_once 'mailFunctions.php';
+require_once __DIR__ . '/mail.php';
 
 use Ahc\Jwt\JWT;
 
