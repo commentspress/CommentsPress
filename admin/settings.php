@@ -24,11 +24,14 @@ switch ($action) {
             $problem = 'Enter the SendGrid API key, or turn email off.';
         } elseif ($post('mail_from') !== '' && !filter_var($post('mail_from'), FILTER_VALIDATE_EMAIL)) {
             $problem = 'The From address is not an email address.';
+        } elseif ($post('site_url') !== '' && !preg_match('#^https?://[^\s?\#]+$#i', $post('site_url'))) {
+            $problem = 'The address of this site must start with https:// or http://.';
         }
         if ($problem !== '') {
             admin_done('Nothing was saved. ' . $problem, 'updateConfig', true);
         }
         setConfigValue('contactFormEmails', implode(',', $recipients));
+        setConfigValue('site_url', rtrim($post('site_url'), '/'));
         foreach (array('app_mail_method', 'mail_host', 'mail_port', 'mail_encryption', 'mail_username', 'mail_password', 'mail_from', 'mail_reply_to', 'mail_sendgrid_key') as $key) {
             if (!(isSecretConfig($key) && $post($key) === '')) {
                 setConfigValue($key, $post($key));

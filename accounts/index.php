@@ -20,6 +20,7 @@ if ($action == NULL) {
 require_once '../config/connections.php';
 require_once '../library/functions.php';
 require_once '../library/rate_limit.php';
+require_once '../library/password_reset.php';
 // Get the acme model for use as needed
 require_once '../model/form-model.php';
 require_once '../model/accounts-model.php';
@@ -222,6 +223,59 @@ switch ($action) {
         login_succeeded($attempts, $clientEmail, $ip);
         startUserSession($clientData);
         header('Location: ' . account_home());
+        exit;
+    case 'forgotPassword':
+    case 'sendReset':
+        if (!password_reset_available()) {
+            $_SESSION['message'] = '<p class="error">This site cannot send password emails. Ask its owner for help.</p>';
+            header('Location: ' . cp_url('accounts/?action=login'));
+            exit;
+        }
+        if ($action === 'forgotPassword') {
+            include '../view/password-reset.php';
+            exit;
+        }
+        $clientEmail = checkEmail(filter_input(INPUT_POST, 'clientEmail', FILTER_SANITIZE_EMAIL));
+        if (empty($clientEmail)) {
+            $_SESSION['message'] = '<p class="error">Please provide a valid email address.</p>';
+            include '../view/password-reset.php';
+            exit;
+        }
+        if (!password_reset_allowed(rate_limit_default_store(), $clientEmail, isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '')) {
+            http_response_code(429);
+            $_SESSION['message'] = '<p class="error">Too many requests. Try again in an hour.</p>';
+            include '../view/password-reset.php';
+            exit;
+        }
+        $clientData = getClient($clientEmail);
+        if ($clientData && !sendEmail('Reset your password', $clientData['email'], password_reset_message($clientData, password_reset_site()))) {
+            error_log('CommentsPress: a password reset email was not sent.');
+        }
+        // The same answer either way, so this page does not tell who has an account.
+        $_SESSION['message'] = '<p class="notice">If ' . htmlspecialchars($clientEmail) . ' has an account, an email with a link is on its way. The link works for an hour.</p>';
+        header('Location: ' . cp_url('accounts/?action=login'));
+        exit;
+    case 'resetPassword':
+    case 'setPassword':
+        $resetToken = (string) filter_input($action === 'setPassword' ? INPUT_POST : INPUT_GET, 'token');
+        $clientData = password_reset_client($resetToken);
+        if (!$clientData) {
+            $_SESSION['message'] = '<p class="error">This link has expired or was already used. Ask for a new one.</p>';
+            header('Location: ' . cp_url('accounts/?action=forgotPassword'));
+            exit;
+        }
+        if ($action === 'setPassword') {
+            $clientPassword = (string) filter_input(INPUT_POST, 'clientPassword');
+            if (checkPassword($clientPassword)) {
+                updatePassword(password_hash($clientPassword, PASSWORD_DEFAULT), $clientData['id']);
+                login_succeeded(rate_limit_default_store(), $clientData['email'], isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '');
+                $_SESSION['message'] = '<p class="notice">Your password is changed. Sign in with the new one.</p>';
+                header('Location: ' . cp_url('accounts/?action=login'));
+                exit;
+            }
+            $_SESSION['message'] = '<p class="error">The password needs 8 characters with an upper-case letter, a lower-case letter, a number and a symbol.</p>';
+        }
+        include '../view/password-reset.php';
         exit;
     case 'updateClient':
         if (!IsLoggedInAndHasAccess()) {

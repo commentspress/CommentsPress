@@ -11,6 +11,7 @@ session_start(array('cookie_httponly' => true, 'cookie_samesite' => 'Lax'));
 $root = dirname(__DIR__);
 $GLOBALS['root'] = $root . '/';
 require_once $root . '/library/installer.php';
+require_once $root . '/library/paths.php';
 
 if (is_file($root . '/config/db.php') && is_file($root . '/config/connections.php')) {
     $existing = include $root . '/config/db.php';
@@ -36,6 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach ($fields as $name) {
         $in[$name] = isset($_POST[$name]) && is_string($_POST[$name]) ? $_POST[$name] : '';
     }
+    $in['site_url'] = cp_request_site();
     $result = installer_install($in, $root . '/config');
     if ($result['ok']) {
         $done = 'CommentsPress is installed. Sign in with the admin account you just created.';

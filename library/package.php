@@ -192,6 +192,7 @@ if (!function_exists('package_softaculous_sql')) {
         // Web hosts have PHP's own mail set up, and the admin's address is on this domain by default.
         $config['app_mail_method'] = 'mail';
         $config['mail_from'] = '[[cp_email]]';
+        $config['site_url'] = '[[softurl]]';
         $sql .= "\n";
         foreach ($config as $name => $data) {
             $sql .= $insert('configuration', array('name' => $name, 'data' => $data));
