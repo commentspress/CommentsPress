@@ -13,6 +13,7 @@ if (!file_exists(__DIR__ . '/../config/db.php')) {
 // Get the database connection file
 require_once '../config/connections.php';
 require_once '../library/functions.php';
+require_once '../library/rate_limit.php';
 
 // require_once '../library/jwt/ValidatesJWT.php';
 // require_once '../library/jwt/JWTException.php';
@@ -47,17 +48,20 @@ switch ($action) {
         if (empty($clientEmail) || empty($clientPassword)) {
             $errorStatus->response(400, "Valid email, and password fields are required.");
         }
+        $attempts = rate_limit_default_store();
+        $ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '';
+        $wait = login_wait($attempts, $clientEmail, $ip);
+        if ($wait > 0) {
+            header('Retry-After: ' . $wait);
+            $errorStatus->response(429, "Too many wrong passwords. Try again later.");
+        }
         $clientData = getClient($clientEmail);
 
-        if (!isset($clientData) || !isset($clientData['id'])) {
-            $errorStatus->response(400, "Invalid user or password");
-        }
-
-        $hashCheck = passwordMatches($clientPassword, $clientData['password']);
-
-        if (!$hashCheck) {
+        if (!$clientData || !passwordMatches($clientPassword, $clientData['password'])) {
+            login_failed($attempts, $clientEmail, $ip);
             $errorStatus->response(400, "Invalid user or password.");
         }
+        login_succeeded($attempts, $clientEmail, $ip);
 
         $statuscode = 200;
 

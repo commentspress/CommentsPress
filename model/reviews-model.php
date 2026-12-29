@@ -121,6 +121,23 @@ function getComment($reviewId)
 }
 
 /**
+ * The client whose page a comment is on, or null when there is none.
+ */
+function getCommentClientId($id)
+{
+    try {
+        $stmt = acmeConnect()->prepare('SELECT p.clientId AS "clientId" FROM comments c JOIN pages p ON p.id = c.pageId WHERE c.id = :id');
+        $stmt->bindValue(':id', $id, PDO::PARAM_STR);
+        $stmt->execute();
+        $clientId = $stmt->fetchColumn();
+        $stmt->closeCursor();
+        return $clientId ? $clientId : null;
+    } catch (Exception $e) {
+        return null; // a database from before clients existed
+    }
+}
+
+/**
  * create a comment and return new uuid
  */
 function createComment($userId, $pageId, $parentId, $body)

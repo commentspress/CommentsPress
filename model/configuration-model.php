@@ -18,6 +18,12 @@ function getContactFormEmails()
     // return 'play'
 }
 
+/** Whether a setting is a credential, which pages must not print back. */
+function isSecretConfig($name)
+{
+    return preg_match('/(secret|password|token|key)$/i', (string) $name) === 1;
+}
+
 function updateConfig($input)
 {
     $db = acmeConnect();

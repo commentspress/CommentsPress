@@ -59,13 +59,20 @@ if (!defined('APP_INIT')) {
         <p>Use this form to change your password</p>
         <div class="red-border">
 
-          <label>New Password:</label>
+          <?php if (empty($_SESSION['viaSso'])) { ?>
+          <label for="currentPassword">Current Password:</label>
+          <br>
+          <input type="password" name="currentPassword" id="currentPassword" autocomplete="current-password" required>
+          <br>
+          <?php } ?>
+
+          <label for="clientPassword">New Password:</label>
           <br>
 
           <em>Passwords must be at least 8 characters and contain at least 1 number, 1 capital letter, and 1 special character</em>
           <br>
 
-          <input type="password" name="clientPassword" id="clientPassword" pattern="(?=^.{8,}$)(?=.*\d)(?=.*\W+)(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$" required>
+          <input type="password" name="clientPassword" id="clientPassword" autocomplete="new-password" pattern="(?=^.{8,}$)(?=.*\d)(?=.*\W+)(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$" required>
           <br>
 
           <!-- <button class="btn red" type="submit">Login</button> -->

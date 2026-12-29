@@ -131,3 +131,49 @@ if (!function_exists('rate_limit_check')) {
         );
     }
 }
+
+if (!function_exists('login_wait')) {
+    /**
+     * Sign-in limits per 15 minutes: 10 wrong passwords for one account from
+     * one address, 50 from one address over all accounts. There is no limit
+     * per account alone, since that would let anyone lock its owner out.
+     *
+     * @return array<string,int> key => limit
+     */
+    function login_limits($email, $ip)
+    {
+        return array(
+            'login:' . $ip . ':' . strtolower((string) $email) => 10,
+            'login:' . $ip => 50,
+        );
+    }
+
+    /** Seconds until this address may try again, 0 when it may try now. */
+    function login_wait(RateLimitStore $store, $email, $ip, $now = null)
+    {
+        $now = $now === null ? time() : (int) $now;
+        $wait = 0;
+        foreach (login_limits($email, $ip) as $key => $limit) {
+            $state = $store->get($key);
+            if ($state['count'] >= $limit && $state['reset'] > $now) {
+                $wait = max($wait, $state['reset'] - $now);
+            }
+        }
+        return $wait;
+    }
+
+    /** Count one wrong password. */
+    function login_failed(RateLimitStore $store, $email, $ip, $now = null)
+    {
+        foreach (login_limits($email, $ip) as $key => $limit) {
+            rate_limit_check($store, $key, $limit, 900, $now);
+        }
+    }
+
+    /** Forget the wrong passwords for this account after a right one. */
+    function login_succeeded(RateLimitStore $store, $email, $ip)
+    {
+        $keys = array_keys(login_limits($email, $ip));
+        $store->set($keys[0], array('count' => 0, 'reset' => 0));
+    }
+}

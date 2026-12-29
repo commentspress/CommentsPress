@@ -17,6 +17,7 @@ require_once '../model/reviews-model.php';
 require_once '../model/accounts-model.php';
 require_once '../model/configuration-model.php';
 require_once '../model/pages-model.php';
+require_once '../model/clients-model.php';
 require_once '../library/error_responses.php';
 header("Access-Control-Allow-Origin: " . Allowed_Origins);
 header("Access-Control-Allow-Methods: " . Allowed_Methods);
@@ -144,14 +145,14 @@ switch ($action) {
                 break;
 
             case 'reject':
-                $approveValue = 1;
+                $approveValue = 0;
                 break;
 
                 // default:
                 //     # code...
                 //     break;
         }
-        if ($approveValue == null) {
+        if ($approveValue === null) {
             $errorStatus->response(400, "type must be reject or approve.");
         }
 
@@ -161,12 +162,14 @@ switch ($action) {
         $updateResult = moderateComment(
             $configInput
         );
-        if ($updateResult) {
+        if ($updateResult === 1 || $updateResult === 0) {
             $statuscode = 200;
 
             header("HTTP/1.1 " . $statuscode);
 
             $response = array('Status' => 'success');
+
+            echo json_encode($response);
         } else {
             $errorStatus->response(500, "Failed to change comment approve status.");
         }
@@ -194,7 +197,7 @@ switch ($action) {
             $errorStatus->response(400, "page slug field is required");
         }
 
-        $pageData = getPageStatus($slug);
+        $pageData = getPageStatus($slug, defaultClientId());
         // only check config if moderated is true
         // check if moderate
         $moderatedComments =  $pageData['moderateComments'] == 'true';
@@ -204,7 +207,7 @@ switch ($action) {
         unset($pageData['id']);
 
         // recursively updated comments w/ child comments
-        $comments = getPageComments($slug, $moderatedComments, $userId, $isAdmin);
+        $comments = getPageComments($slug, $moderatedComments, $userId, $isAdmin, defaultClientId());
 
         $result = array(
             'comments' => $comments,
@@ -238,7 +241,7 @@ switch ($action) {
 
 
         // check if page locked
-        $pageData = getPageStatus($slug);
+        $pageData = getPageStatus($slug, defaultClientId());
         // if manual pages enabled then don't auto create page if it doesn't exist
         if (
             isset($pageData['manualPages']) &&
@@ -250,15 +253,15 @@ switch ($action) {
 
         if (!isset($pageData['id'])) {
             // create page
-            $newRecord = createPage($slug);
+            $newRecord = createPage($slug, defaultClientId());
             if ($newRecord == 1) {
-                $pageData = getPageStatus($slug);
+                $pageData = getPageStatus($slug, defaultClientId());
             } else {
                 $errorStatus->response(500, "Failed to auto create missing page.");
             }
         }
 
-        if (isset($pageData['lockedComments']) && $pageData['lockedComments'] = 1) {
+        if (isset($pageData['lockedComments']) && $pageData['lockedComments'] == 1) {
             $errorStatus->response(403, "Comments are locked on this page.");
         }
         // if not unlimited and parentid passed check existing comment if it has a parent id

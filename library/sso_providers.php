@@ -77,7 +77,11 @@ if (!function_exists('sso_providers')) {
                 'defaultScopes' => 'openid email profile',
                 'authExtra'     => array(),
                 'configKeys'    => array('client_id' => 'client_id', 'client_secret' => 'client_secret'),
-                'fields'        => array('email' => array('email', 'preferred_username'), 'name' => 'name', 'picture' => 'picture'),
+                'fields'        => array('email' => 'email', 'name' => 'name', 'picture' => 'picture'),
+                // Any Azure tenant can put any address on an account, so the
+                // email counts only with the ID token's claim that its domain was
+                // verified (an optional claim, added in the app registration).
+                'emailProof'    => 'xms_edov',
             ),
             'generic' => array(
                 'label'         => 'Generic OIDC',
@@ -90,7 +94,7 @@ if (!function_exists('sso_providers')) {
                 'defaultScopes' => 'openid email profile',
                 'authExtra'     => array(),
                 'configKeys'    => array('client_id' => 'client_id', 'client_secret' => 'client_secret'),
-                'fields'        => array('email' => array('email', 'preferred_username'), 'name' => array('name', 'preferred_username'), 'picture' => 'picture'),
+                'fields'        => array('email' => 'email', 'name' => array('name', 'preferred_username'), 'picture' => 'picture'),
             ),
         );
     }
@@ -110,6 +114,29 @@ if (!function_exists('sso_provider_exists')) {
     function sso_provider_exists($provider)
     {
         return sso_provider_def($provider) !== null;
+    }
+}
+
+if (!function_exists('sso_email_trusted')) {
+    /**
+     * Whether the provider vouches for the address in its userinfo. Accounts
+     * are matched by email, so an address the provider says is unverified, or
+     * one from a provider that needs a proof claim and did not send it, would
+     * let its sender into someone else's account.
+     */
+    function sso_email_trusted(array $def, array $data)
+    {
+        $claims = array('email_verified', 'verified_email');
+        foreach ($claims as $claim) {
+            if (array_key_exists($claim, $data) && !filter_var($data[$claim], FILTER_VALIDATE_BOOLEAN)) {
+                return false;
+            }
+        }
+        if (isset($def['emailProof'])) {
+            $proof = isset($data[$def['emailProof']]) ? $data[$def['emailProof']] : false;
+            return filter_var($proof, FILTER_VALIDATE_BOOLEAN);
+        }
+        return true;
     }
 }
 

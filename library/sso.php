@@ -235,17 +235,42 @@ if (!function_exists('ssoExchangeCodeForToken')) {
         if ($accessToken === '') {
             return array('error' => 'No access token');
         }
-        return array('access_token' => $accessToken);
+        return array(
+            'access_token' => $accessToken,
+            'id_token'     => isset($data['id_token']) ? (string) $data['id_token'] : '',
+        );
+    }
+}
+
+if (!function_exists('ssoIdTokenClaims')) {
+    /**
+     * Claims of an ID token. The signature is not checked: the token comes
+     * straight from the provider's token endpoint over TLS, which OpenID
+     * Connect accepts as proof of who issued it. Never pass one that came from
+     * the browser.
+     *
+     * @return array empty when the token cannot be read
+     */
+    function ssoIdTokenClaims($idToken)
+    {
+        $parts = explode('.', (string) $idToken);
+        if (count($parts) !== 3) {
+            return array();
+        }
+        $claims = json_decode((string) base64_decode(strtr($parts[1], '-_', '+/')), true);
+        return is_array($claims) ? $claims : array();
     }
 }
 
 if (!function_exists('ssoGetUserInfo')) {
     /**
-     * Fetch normalized user info (email, name, picture) for any provider.
+     * Fetch normalized user info (email, name, picture) for any provider. The
+     * email is empty when the provider does not vouch for it.
      *
+     * @param string $idToken from ssoExchangeCodeForToken()
      * @return array|false
      */
-    function ssoGetUserInfo($provider, $accessToken, $config = null, $client = null)
+    function ssoGetUserInfo($provider, $accessToken, $config = null, $client = null, $idToken = '')
     {
         $def = sso_provider_def($provider);
         if ($def === null) {
@@ -274,8 +299,13 @@ if (!function_exists('ssoGetUserInfo')) {
         if (!is_array($data) || (isset($data['error']) && $data['error'])) {
             return false;
         }
+        if (isset($def['emailProof'])) {
+            $claims = ssoIdTokenClaims($idToken);
+            $data['email'] = isset($claims['email']) ? $claims['email'] : '';
+            $data[$def['emailProof']] = isset($claims[$def['emailProof']]) ? $claims[$def['emailProof']] : false;
+        }
         return array(
-            'email'   => sso_extract_field($data, $def['fields']['email']),
+            'email'   => sso_email_trusted($def, $data) ? sso_extract_field($data, $def['fields']['email']) : '',
             'name'    => sso_extract_field($data, $def['fields']['name']) ?: 'User',
             'picture' => sso_extract_field($data, $def['fields']['picture']),
         );

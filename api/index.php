@@ -112,6 +112,12 @@ function api_current_user($optional = false)
         }
         api_error(401, 'unauthorized', 'User not found.');
     }
+    if (!passwordStampMatches(isset($payload['pv']) ? $payload['pv'] : null, $client['password'])) {
+        if ($optional) {
+            return null;
+        }
+        api_error(401, 'invalid_token', 'The password was changed. Sign in again.');
+    }
     unset($client['password']);
     return $client;
 }
@@ -135,6 +141,15 @@ function api_is_moderator($user, $clientId = null)
     return isset($user['clientLevel']) && (int) $user['clientLevel'] >= 2;
 }
 
+/**
+ * Whether the user may moderate this comment: the role counts on the site the
+ * comment belongs to, not on the site the request names.
+ */
+function api_can_moderate($user, $commentId)
+{
+    return api_is_moderator($user, getCommentClientId($commentId));
+}
+
 $router = new Router();
 
 // ---------------------------------------------------------------------------
@@ -147,12 +162,22 @@ $router->post('/v1/auth/login', function ($params) {
     if (empty($email) || $password === '') {
         api_error(400, 'bad_request', 'Valid email and password are required.');
     }
+    $attempts = rate_limit_default_store();
+    $ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : 'cli';
+    $wait = login_wait($attempts, $email, $ip);
+    if ($wait > 0) {
+        header('Retry-After: ' . $wait);
+        api_error(429, 'rate_limited', 'Too many wrong passwords. Try again later.');
+    }
     $client = getClient($email);
     if (!$client || !isset($client['id']) || !passwordMatches($password, $client['password'])) {
+        login_failed($attempts, $email, $ip);
         api_error(400, 'invalid_credentials', 'Invalid user or password.');
     }
+    login_succeeded($attempts, $email, $ip);
+    $stamp = passwordStamp($client['password']);
     unset($client['password']);
-    $tokens = cp_issue_tokens($client, SECRET);
+    $tokens = cp_issue_tokens($client + array('pv' => $stamp), SECRET);
     api_send(array('user' => $client) + $tokens, 200);
 });
 
@@ -186,8 +211,12 @@ $router->post('/v1/auth/refresh', function ($params) {
     if (!$client || !isset($client['id'])) {
         api_error(401, 'unauthorized', 'User not found.');
     }
+    $stamp = passwordStamp($client['password']);
+    if (!passwordStampMatches(isset($payload['pv']) ? $payload['pv'] : null, $client['password'])) {
+        api_error(401, 'invalid_token', 'The password was changed. Sign in again.');
+    }
     unset($client['password']);
-    $tokens = cp_issue_tokens($client, SECRET);
+    $tokens = cp_issue_tokens($client + array('pv' => $stamp), SECRET);
     api_send($tokens, 200);
 });
 
@@ -360,14 +389,14 @@ $router->patch('/v1/comments/{id}', function ($params) {
     api_error(500, 'server_error', 'Error updating comment.');
 });
 
-$router->delete('/v1/comments/{id}', function ($params) use ($cpClientId) {
+$router->delete('/v1/comments/{id}', function ($params) {
     $user = api_current_user();
     $id = $params['id'];
     $comment = getComment($id);
     if (!isset($comment['id'])) {
         api_error(404, 'not_found', "Comment doesn't exist.");
     }
-    if ($comment['userId'] != $user['id'] && !api_is_moderator($user, $cpClientId)) {
+    if ($comment['userId'] != $user['id'] && !api_can_moderate($user, $id)) {
         api_error(403, 'forbidden', 'You are not the author of this comment.');
     }
     $result = deleteUserComment($id);
@@ -445,6 +474,9 @@ $router->post('/v1/moderation/bulk', function ($params) use ($cpClientId) {
     $approved = $action === 'approve' ? 1 : 0;
     $done = 0;
     foreach ($ids as $id) {
+        if (!is_string($id) || !api_can_moderate($user, $id)) {
+            continue;
+        }
         try {
             moderateComment(array('id' => $id, 'approved' => $approved));
             $done++;
@@ -455,9 +487,9 @@ $router->post('/v1/moderation/bulk', function ($params) use ($cpClientId) {
     api_send(array('status' => 'ok', 'action' => $action, 'processed' => $done), 200);
 });
 
-$router->post('/v1/comments/{id}/approve', function ($params) use ($cpClientId) {
+$router->post('/v1/comments/{id}/approve', function ($params) {
     $user = api_current_user();
-    if (!api_is_moderator($user, $cpClientId)) {
+    if (!api_can_moderate($user, $params['id'])) {
         api_error(403, 'forbidden', 'Moderator access required.');
     }
     $result = moderateComment(array('id' => $params['id'], 'approved' => 1));
@@ -467,9 +499,9 @@ $router->post('/v1/comments/{id}/approve', function ($params) use ($cpClientId) 
     api_error(500, 'server_error', 'Failed to approve comment.');
 });
 
-$router->post('/v1/comments/{id}/reject', function ($params) use ($cpClientId) {
+$router->post('/v1/comments/{id}/reject', function ($params) {
     $user = api_current_user();
-    if (!api_is_moderator($user, $cpClientId)) {
+    if (!api_can_moderate($user, $params['id'])) {
         api_error(403, 'forbidden', 'Moderator access required.');
     }
     $result = moderateComment(array('id' => $params['id'], 'approved' => 0));

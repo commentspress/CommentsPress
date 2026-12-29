@@ -63,7 +63,7 @@ switch ($action) {
         $configInput['slug'] = filter_input(INPUT_POST, 'slug', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
         $configInput['lockedComments'] = filter_input(INPUT_POST, 'lockedComments', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
         try {
-            $updateResult = addPage($configInput['slug'], $configInput['lockedComments']);
+            $updateResult = addPage($configInput['slug'], $configInput['lockedComments'], $adminClientId !== null ? $adminClientId : defaultClientId());
             $_SESSION['message'] = $updateResult
                 ? "<p class='notice'>Page " . $configInput['slug'] . " was added successfuly.</p>"
                 : "<p class='notice'>Error. Adding page " . $configInput['slug'] . ".</p>";
@@ -143,12 +143,6 @@ switch ($action) {
         include $GLOBALS['root'] . 'view/roles.php';
         break;
     case 'assignRole':
-        // Superadmin only (global clientLevel 3).
-        if ((int) $_SESSION['clientData']['clientLevel'] < 3) {
-            $_SESSION['message'] = "<p class='notice'>Only a superadmin can assign roles.</p>";
-            include $GLOBALS['root'] . 'view/roles.php';
-            break;
-        }
         $roleEmail = filter_input(INPUT_POST, 'email', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
         $roleClientId = filter_input(INPUT_POST, 'clientId', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
         $roleName = filter_input(INPUT_POST, 'role', FILTER_SANITIZE_FULL_SPECIAL_CHARS);

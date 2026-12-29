@@ -2,7 +2,7 @@
 if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
-if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2) {
+if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 3) {
     header('Location: ' . cp_url('admin/'));
     exit;
 }
@@ -36,7 +36,7 @@ $val = function ($name) use ($row) {
                 unset($_SESSION['message']);
             }
             ?>
-            <p>Configure OAuth2 credentials. Leave empty to disable a provider. Redirect URI must match the URL configured in the provider dashboard (e.g. <code><?php echo isset($_SERVER['HTTP_HOST']) ? 'https://' . htmlspecialchars($_SERVER['HTTP_HOST']) : ''; ?><?php echo cp_url('accounts/?action=oauth_callback'); ?></code>).</p>
+            <p>Configure OAuth2 credentials. Leave the ID empty to disable a provider. Redirect URI must match the URL configured in the provider dashboard (e.g. <code><?php echo isset($_SERVER['HTTP_HOST']) ? 'https://' . htmlspecialchars($_SERVER['HTTP_HOST']) : ''; ?><?php echo cp_url('accounts/?action=oauth_callback'); ?></code>).</p>
             <form action="<?php echo cp_url('admin/'); ?>" method="post">
                 <input type="hidden" name="action" value="saveSsoSettings">
                 <?php
@@ -56,7 +56,12 @@ $val = function ($name) use ($row) {
                     foreach (ssoStoredKeys($providerId) as $storedKey) {
                         $name = 'sso_' . $providerId . '_' . $storedKey;
                         echo '<div class="form-block"><label>' . htmlspecialchars($labelFor($storedKey)) . '</label>';
-                        echo '<input type="text" name="' . $name . '" value="' . $val($name) . '"></div>';
+                        if (isSecretConfig($name)) {
+                            $hint = $val($name) !== '' ? 'Saved. Leave empty to keep it.' : 'Not set';
+                            echo '<input type="password" autocomplete="new-password" name="' . $name . '" value="" placeholder="' . $hint . '"></div>';
+                        } else {
+                            echo '<input type="text" name="' . $name . '" value="' . $val($name) . '"></div>';
+                        }
                     }
                 }
                 ?>
