@@ -11,7 +11,7 @@
     <header>
         <div id="topNav">
             <figure>
-                <a href="/"><img src="<?php echo isset($GLOBALS['documentRoot']) ? $GLOBALS['documentRoot'] : '/'; ?>images/site/logo.png" alt="CommentsPress"></a>
+                <?php include dirname(__DIR__) . '/common/brand.php'; ?>
             </figure>
         </div>
     </header>

@@ -13,7 +13,7 @@ if (isset($_COOKIE['firstname'])) {
 ?>
 <div id="topNav">
   <figure>
-    <a href="/"><img src="<?php echo $GLOBALS['documentRoot']; ?>images/site/logo.png" alt="Comment Logo"></a>
+    <?php include __DIR__ . '/brand.php'; ?>
   </figure>
   <div class="toplinks">
     <?php if (isset($cookieFirstname)) {

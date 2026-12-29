@@ -32,6 +32,35 @@
   }
 }
 
+/* ---- Brand lockup: the mark and the name as text, in every page header ---- */
+.cp-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+  color: #1f2430;
+  font: 700 1.5rem/1 var(--app-font);
+  letter-spacing: -.01em;
+  text-decoration: none;
+}
+.cp-brand:hover { color: #1f2430; }
+#topNav .cp-brand {
+  height: 73px;
+  margin-top: 10px;
+}
+/* style.css gives every span and link in the header its own font, size and shadow. */
+header .cp-brand,
+header .cp-brand span {
+  color: #1f2430;
+  font: 700 1.5rem/1 var(--app-font);
+  letter-spacing: -.01em;
+  text-shadow: none;
+}
+#topNav .cp-brand img {
+  width: 40px;
+  height: 40px;
+  margin: 0;
+}
+
 /* ---- Admin shell ---- */
 body.admin-page {
   background: var(--app-bg);
