@@ -75,6 +75,37 @@ sqlite:
       junit: test-results/junit.xml
   coverage: '/Lines:\s*([0-9]+\.[0-9]+)%/'
 
+# The same suite on a current PHP. 7.4 above is the supported floor, and this
+# is what hosts install today.
+sqlite-php8:
+  <<: *mr_rules
+  stage: test
+  image: php:8.3
+  interruptible: true
+  resource_group: ci-sqlite-php8
+  variables:
+    APP_ENV: "testing"
+    DB_DRIVER: "sqlite"
+    DB_SQLITE_PATH: "$CI_PROJECT_DIR/ci.sqlite"
+  before_script:
+    - apt-get update -y && apt-get install -y git unzip
+    - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+    - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+    - composer install --prefer-dist --no-interaction --no-progress
+    - cp ./config/connections-ci.php ./config/connections.php
+    - cp library/mailFunctions-sendGrid.php library/mailFunctions.php || true
+  script:
+    - php ./tests/initialize.php
+    - mkdir -p test-results
+    - vendor/bin/phpunit --configuration phpunit.xml --log-junit test-results/junit.xml
+  artifacts:
+    when: always
+    paths:
+      - test-results/
+    expire_in: 1 day
+    reports:
+      junit: test-results/junit.xml
+
 # MySQL integration.
 mysql:
   <<: *mr_rules

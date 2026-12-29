@@ -2,12 +2,14 @@
 /**
  * Build a distributable CommentsPress release archive.
  *
- *   php bin/package.php [--out=release] [--format=zip|tar]
+ *   php bin/package.php [--out=release] [--format=zip|tar] [--composer=composer]
  *
- * Collects the release files (excluding dev/local files — see library/package.php),
- * stages them under release/commentspress-vX.Y.Z/, archives that, and writes a
- * SHA-256 checksum. `vendor/` IS included so the release runs on shared hosting
- * without Composer.
+ * Collects the release files (tracked files minus dev/local ones — see
+ * library/package.php), stages them under release/commentspress-vX.Y.Z/,
+ * installs the production Composer packages into the staged tree, archives it,
+ * and writes a SHA-256 checksum. `vendor/` is included so the release runs on
+ * shared hosting without Composer, but it never carries the development
+ * packages of the working tree: test tooling does not belong on a web server.
  */
 if (PHP_SAPI !== 'cli') {
     echo "Run from the command line.\n";
@@ -60,6 +62,22 @@ foreach ($files as $rel) {
     }
     copy($root . '/' . $rel, $dest);
 }
+foreach (package_release_copies() as $rel => $source) {
+    copy($root . '/' . $source, $staging . '/' . $rel);
+}
+
+echo "==> Installing production dependencies...\n";
+$composer = isset($args['composer']) ? $args['composer'] : 'composer';
+copy($root . '/composer.lock', $staging . '/composer.lock');
+$out = array();
+$rc = 0;
+exec($composer . ' install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader'
+    . ' --working-dir=' . escapeshellarg($staging) . ' 2>&1', $out, $rc);
+@unlink($staging . '/composer.lock');
+if ($rc !== 0 || !is_file($staging . '/vendor/autoload.php')) {
+    fwrite(STDERR, implode("\n", $out) . "\nComposer failed (exit $rc). Pass --composer=/path/to/composer if it is not on PATH.\n");
+    exit(1);
+}
 
 // Is the system `zip` command available (for hosts without ext-zip)?
 $whichZip = @shell_exec((stripos(PHP_OS, 'WIN') === 0 ? 'where zip' : 'command -v zip') . ' 2>&1');
@@ -102,6 +120,9 @@ if ($format === 'zip' && class_exists('ZipArchive')) {
     }
 } elseif (class_exists('PharData')) {
     // Fallback: tar.gz (requires phar.readonly=0: run `php -d phar.readonly=0`).
+    if ($format === 'zip') {
+        echo "    No zip support found (ext-zip or a zip command); writing a .tar.gz instead.\n";
+    }
     $tar = $outDir . '/' . $name . '.tar';
     @unlink($tar);
     @unlink($tar . '.gz');

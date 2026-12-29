@@ -62,13 +62,20 @@ baseline automatically.
 
 ## Building a release archive
 
-Maintainers can build a distributable archive (dev/local files excluded,
-`vendor/` included):
+Maintainers can build a distributable archive from a git checkout. It needs
+`git` and `composer` on the PATH: only tracked files go in, and `vendor/` is
+installed fresh without the development packages, so nothing local or
+test-only ends up on a web server.
 
 ```bash
 php bin/package.php               # writes release/commentspress-vX.Y.Z.zip + .sha256
 # tar.gz fallback if php-zip is unavailable:
 php -d phar.readonly=0 bin/package.php --format=tar
+```
+
+```powershell
+php bin\package.php
+php -d phar.readonly=0 bin\package.php --format=tar
 ```
 
 ## Notes
@@ -77,3 +84,8 @@ php -d phar.readonly=0 bin/package.php --format=tar
   git-ignored). The release archive excludes them.
 - For production, use HTTPS and a strong `SECRET`, and restrict OAuth redirect
   URIs and each client's `allowedOrigins`.
+- The bundled `.htaccess` stops Apache and LiteSpeed from serving the code,
+  configuration and data folders (`config/`, `library/`, `sql/`, `vendor/` and
+  the rest) and any SQLite file. Other web servers ignore it: on nginx, deny
+  those folders in the server block, and keep a SQLite database outside the
+  web root.
