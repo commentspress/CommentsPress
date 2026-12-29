@@ -28,6 +28,16 @@ class package_Test extends TestCase
             'commentspress-v1.0.0.zip',
             '.claude/settings.local.json',
             '.vscode/settings.json',
+            'vendor/autoload.php',
+            'vendor/phpunit/phpunit/phpunit',
+            'library/mailFunctions.php',
+            'library/package.php',
+            'bin/package.php',
+            'config/connections-ci.php',
+            'assets/logoRaw.afdesign',
+            'mail/testSmtp.php',
+            'rest/users.rest',
+            'softaculous.json',
         ) as $rel) {
             $this->assertTrue(package_should_exclude($rel), "should exclude $rel");
         }
@@ -41,7 +51,10 @@ class package_Test extends TestCase
             'library/migrator.php',
             'migrations/0001_init.php',
             'sql/schema/sqlite.sql',
-            'vendor/autoload.php',
+            '.htaccess',
+            'api/.htaccess',
+            'bin/migrate.php',
+            'library/mailFunctions-sendGrid.php',
             'config/connections.sample.php',
             'config/env.sample.php',
             'public/embed.js',
@@ -69,5 +82,43 @@ class package_Test extends TestCase
         }
         $this->assertContains('library/db.php', $files);
         $this->assertContains('migrations/0001_init.php', $files);
+    }
+
+    public function testCollectFilesLeavesVendorToTheStagingStep()
+    {
+        $files = package_collect_files(dirname(__DIR__, 2));
+        foreach ($files as $f) {
+            $this->assertStringStartsNotWith('vendor/', $f);
+        }
+        $this->assertContains('composer.json', $files);
+        $this->assertContains('.htaccess', $files);
+    }
+
+    public function testCollectFilesSkipsUntrackedFilesInAGitCheckout()
+    {
+        $root = dirname(__DIR__, 2);
+        if (package_tracked_files($root) === null) {
+            $this->markTestSkipped('not a git checkout');
+        }
+        $stray = 'library/zz_untracked_' . bin2hex(random_bytes(4)) . '.php';
+        file_put_contents($root . '/' . $stray, "<?php\n");
+        try {
+            $files = package_collect_files($root);
+        } finally {
+            unlink($root . '/' . $stray);
+        }
+        $this->assertNotContains($stray, $files);
+    }
+
+    public function testReleaseCopiesComeFromTrackedTemplates()
+    {
+        $root = dirname(__DIR__, 2);
+        $copies = package_release_copies();
+        $this->assertArrayHasKey('library/mailFunctions.php', $copies);
+        foreach ($copies as $rel => $source) {
+            $this->assertTrue(package_should_exclude($rel), "$rel is replaced, so the local copy must not ship");
+            $this->assertFalse(package_should_exclude($source), "$source must ship");
+            $this->assertFileExists($root . '/' . $source);
+        }
     }
 }

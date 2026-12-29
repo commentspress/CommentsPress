@@ -20,13 +20,22 @@ if (!function_exists('package_exclude_patterns')) {
             '.git/', '.github/', '.gitlab-ci.yml', '.gitignore', '.gitattributes',
             '.vscode/', '.claude/', '.idea/', 'archive/', 'tests/', 'build/', 'node_modules/',
             'phpunit.xml', 'psalm.xml', 'psalm-baseline.xml', '.phpunit.result.cache',
-            'composer.lock',           // vendor is shipped; lock is dev metadata
-            'results.sarif',
+            'composer.lock',           // only needed while staging vendor/
+            'results.sarif', 'test-results/', 'debug.php',
+            // vendor/ is rebuilt in the staging tree without development packages
+            'vendor/',
+            // design sources, scratch scripts and maintainer tooling
+            'assets/', 'mail/', 'rest/', 'softaculous.json',
+            'bin/package.php', 'library/package.php',
             // local/secret config — never ship
             'config/db.php', 'config/connections.php', 'config/env.php',
             'config/connections-a2.php', 'config/connections-awards.php',
             'config/connections-local.php', 'config/connections-webhost..php',
             'config/connections copy.php',
+            'config/connections-ci.php', 'config/connections-github.php',
+            'config/connections-gitlab.php',
+            // git-ignored local files; the release gets the tracked template instead
+            'library/mailFunctions.php', 'library/sso/',
             // release outputs
             'commentspress-', 'release/',
         );
@@ -66,10 +75,58 @@ if (!function_exists('package_should_exclude')) {
     }
 }
 
+if (!function_exists('package_release_copies')) {
+    /**
+     * Files the app needs that are git-ignored in a checkout, mapped to the
+     * tracked template each one is copied from when a release is staged.
+     *
+     * @return array<string,string> release path => source path
+     */
+    function package_release_copies()
+    {
+        return array(
+            'library/mailFunctions.php' => 'library/mailFunctions-sendGrid.php',
+        );
+    }
+}
+
+if (!function_exists('package_tracked_files')) {
+    /**
+     * Project-relative paths git tracks under $root, or null when $root is not
+     * a usable git checkout (no git, no repository, a source tarball).
+     *
+     * @param string $root absolute project root
+     * @return string[]|null
+     */
+    function package_tracked_files($root)
+    {
+        if (!function_exists('exec') || !file_exists($root . '/.git')) {
+            return null;
+        }
+        $lines = array();
+        $rc = 1;
+        $devNull = DIRECTORY_SEPARATOR === '\\' ? 'NUL' : '/dev/null';
+        @exec('git -C ' . escapeshellarg($root) . ' -c core.quotepath=off ls-files 2>' . $devNull, $lines, $rc);
+        if ($rc !== 0 || empty($lines)) {
+            return null;
+        }
+        $out = array();
+        foreach ($lines as $line) {
+            $rel = trim($line, "\" \t\r\n");
+            if ($rel !== '' && is_file($root . '/' . $rel)) {
+                $out[] = $rel;
+            }
+        }
+        return $out;
+    }
+}
+
 if (!function_exists('package_collect_files')) {
     /**
-     * Recursively collect project-relative file paths under $root that belong in
-     * a release (i.e. not excluded).
+     * Collect project-relative file paths under $root that belong in a release
+     * (i.e. not excluded). In a git checkout only tracked files are considered,
+     * so a developer's ignored local files cannot end up in an archive; without
+     * git the whole tree is walked and the exclusion list is the only filter.
      *
      * @param string $root absolute project root
      * @return string[] sorted relative paths
@@ -78,6 +135,16 @@ if (!function_exists('package_collect_files')) {
     {
         $root = rtrim(str_replace('\\', '/', $root), '/');
         $out = array();
+        $tracked = package_tracked_files($root);
+        if ($tracked !== null) {
+            foreach ($tracked as $rel) {
+                if (!package_should_exclude($rel)) {
+                    $out[] = $rel;
+                }
+            }
+            sort($out);
+            return $out;
+        }
         $it = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
             RecursiveIteratorIterator::SELF_FIRST
