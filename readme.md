@@ -46,17 +46,14 @@ php -S 127.0.0.1:8000
 
    Prefer the command line or automating a shared-hosting install? See **[INSTALL.md](INSTALL.md)** for the silent CLI installer (`php install/cli.php …`) and upgrade instructions.
 
-3. **Alternative (manual):** Ensure MySQL is running, create a database, then copy the config template and run the schema yourself:
+3. **Alternative (command line):** with a database server running:
 
 ```bash
-# MySQL 5.7 (example)
-docker run --name some-mysql -e MYSQL_ROOT_PASSWORD=my-secret-pw -p 3306:3306 -d mysql:5.7.29
+# MySQL 8.4 (example)
+docker run --name some-mysql -e MYSQL_ROOT_PASSWORD=my-secret-pw -p 3306:3306 -d mysql:8.4
 
-cp ./config/connections-backup.php ./config/connections.php
-# Create config/db.php with your DB credentials so the app does not redirect to install (see below)
-mysql -u root -p your_dbname < sql/acme-db.sql
-# Optional: import dummy data
-mysql -u root -p your_dbname < sql/acme-data.sql
+php install/cli.php --driver=mysql --host=127.0.0.1 --dbname=comments --user=root --pass=my-secret-pw \
+    --admin-email=you@example.com --admin-pass='Choose&One1'
 ```
 
 ## First-time install (install page)
@@ -72,25 +69,11 @@ When `config/db.php` does not exist, the app redirects to **/install/**.
 - **Add sample data** (MySQL only, unchecked by default) runs `sql/acme-data.sql`. It adds test accounts whose password is public, so keep it to trial installs.
 - **Install** connects, creates the tables with the migrations, creates the admin, stores the settings and a random secret in the `configuration` table, and writes `config/db.php` and `config/connections.php` last. If any step fails, nothing is written and the form comes back with the reason.
 
-### Manual setup without install page
+### Setup without the install page
 
-If you prefer not to use the install page:
+`php install/cli.php` does the same from the command line, see [INSTALL.md](INSTALL.md).
 
-1. Copy `config/connections-backup.php` to `config/connections.php` and fill in DB and mail settings.
-2. Create **config/db.php** so the app does not redirect to install. Example:
-
-```php
-<?php
-return array(
-    'server'   => 'localhost',
-    'port'     => '3306',
-    'dbname'   => 'your_database',
-    'username' => 'your_user',
-    'password' => 'your_password',
-);
-```
-
-3. Run the schema (and optionally seed data) as in the manual step above.
+To keep the credentials in environment variables or `config/env.php`, copy `config/connections.sample.php` to `config/connections.php` after the install. It needs `SECRET`, a random string of at least 32 characters.
 
 ## Configuration & deployment
 

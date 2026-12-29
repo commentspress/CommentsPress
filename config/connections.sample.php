@@ -22,7 +22,11 @@ require_once $GLOBALS['root'] . 'library/Core.php';
 
 define('Allowed_Origins', cpress_config('ALLOWED_ORIGINS', '*'));
 define('Allowed_Methods', cpress_config('ALLOWED_METHODS', 'GET,POST'));
-define('SECRET', cpress_config('SECRET', 'CHANGEME!'));
+// Whoever knows this value can sign tokens, so there is no default.
+if (strlen((string) cpress_config('SECRET', '')) < 32) {
+    throw new RuntimeException('Set SECRET in config/env.php or the environment to a random string of at least 32 characters.');
+}
+define('SECRET', cpress_config('SECRET', ''));
 define('DEBUG', filter_var(cpress_config('DEBUG', false), FILTER_VALIDATE_BOOLEAN));
 define('MAILMETHOD', cpress_config('MAILMETHOD', 'disabled'));
 define('DEMO', filter_var(cpress_config('DEMO', false), FILTER_VALIDATE_BOOLEAN));

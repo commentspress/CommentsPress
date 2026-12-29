@@ -11,7 +11,7 @@
 
 return array(
     // ---- Application ----
-    'SECRET'          => 'CHANGEME-use-a-long-random-string', // JWT signing secret
+    'SECRET'          => '',                                  // signs tokens; required, 32 random characters or more
     'ALLOWED_ORIGINS' => '*',                                 // CORS: '*' or comma-separated origins
     'ALLOWED_METHODS' => 'GET,POST',
     'DEBUG'           => false,
