@@ -6,6 +6,7 @@
 			</input>
 		</group>
 	</settings>
+	<auto_upgrade>1</auto_upgrade>
 	<files>
 		<exclude>config/db.php</exclude>
 	</files>

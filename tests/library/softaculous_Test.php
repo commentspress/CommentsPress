@@ -3,8 +3,12 @@ if (!defined('APP_INIT')) { define('APP_INIT', true); }
 require_once 'config/connections.php';
 require_once 'library/functions.php';
 require_once 'library/migrator.php';
+require_once 'library/installer.php';
 require_once __DIR__ . '/../softaculous-engine.php';
 require_once 'softaculous/install.php';
+require_once 'softaculous/edit.php';
+require_once 'softaculous/clone.php';
+require_once 'softaculous/import.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -27,8 +31,8 @@ class softaculousTest extends TestCase
             $texts[] = substr($name, strlen('english-'));
         }
         $used = '';
-        foreach (array('info.xml', 'install.xml', 'upgrade.xml', 'install.js', 'install.php', 'upgrade.php') as $file) {
-            $used .= file_get_contents($this->source . '/' . $file);
+        foreach (array_merge(glob($this->source . '/*.xml'), glob($this->source . '/*.js'), glob($this->source . '/*.php')) as $file) {
+            $used .= file_get_contents($file);
         }
         preg_match_all('/\{\{(\w+)\}\}/', $used, $m);
         $this->assertSame(array(), array_values(array_diff(array_unique($m[1]), $texts)));
@@ -42,6 +46,35 @@ class softaculousTest extends TestCase
             }
         }
         $this->assertNotFalse(simplexml_load_string(file_get_contents($this->source . '/upgrade.xml')));
+        $this->assertNotFalse(simplexml_load_string(file_get_contents($this->source . '/edit.xml')));
+        $version = trim(file_get_contents(dirname($this->source) . '/VERSION'));
+        $this->assertStringStartsWith('Version ' . $version, file_get_contents($this->source . '/changelog.txt'), 'say in softaculous/changelog.txt what this version changes');
+    }
+
+    public function testImportReadsTheConfigAsText()
+    {
+        global $error;
+        $path = sys_get_temp_dir() . '/cpsoft' . bin2hex(random_bytes(4));
+        mkdir($path . '/config', 0755, true);
+        try {
+            $this->assertFalse(__import_commentspress($path));
+            $this->assertCount(1, $error);
+
+            $config = array('driver' => 'mysql', 'server' => 'db.example', 'port' => '3307', 'dbname' => 'comments', 'username' => 'sam', 'password' => "a'b\\c'=> d");
+            file_put_contents($path . '/config/db.php', installer_db_config_php($config) . "\nthrow new Exception('was run');\n");
+            file_put_contents($path . '/VERSION', "1.0.2\n");
+            $this->assertSame(array('softdb' => 'comments', 'softdbuser' => 'sam', 'softdbpass' => $config['password'], 'softdbhost' => 'db.example:3307'), __import_commentspress($path));
+            $this->assertSame('1.0.2', __version_commentspress($path));
+
+            $error = array();
+            file_put_contents($path . '/config/db.php', installer_db_config_php(array('driver' => 'pgsql') + $config));
+            $this->assertFalse(__import_commentspress($path));
+        } finally {
+            @unlink($path . '/config/db.php');
+            @unlink($path . '/VERSION');
+            @rmdir($path . '/config');
+            @rmdir($path);
+        }
     }
 
     public function testFieldsAreChecked()
@@ -109,7 +142,34 @@ class softaculousTest extends TestCase
             $this->assertTrue(passwordMatches('Trial&Run!2026', $admin['password']));
             $left = $db->query("SELECT COUNT(*) FROM `$name`.configuration WHERE data LIKE '%[[%'")->fetchColumn();
             $this->assertSame(0, (int) $left);
+
+            // Installation details: the account fields.
+            $before = $__settings;
+            $_POST = array('admin_username' => 'Renamed', 'admin_email' => '', 'admin_pass' => 'Other&Run!2027');
+            $__settings = array('admin_username' => 'Renamed', 'admin_pass' => 'Other&Run!2027') + $before;
+            __edit($before);
+            $this->assertSame(array(), $error);
+            $this->assertArrayNotHasKey('admin_pass', $__settings);
+            $edited = $db->query("SELECT * FROM `$name`.users")->fetch(PDO::FETCH_ASSOC);
+            $this->assertSame('Renamed', $edited['displayName']);
+            $this->assertTrue(passwordMatches('Other&Run!2027', $edited['password']));
+            $_POST = array('admin_email' => 'nobody@example.com', 'admin_pass' => 'Trial&Run!2026');
+            $__settings = $_POST + $before;
+            $this->assertFalse(__edit($before));
+            $this->assertSame(array('{{err_no_admin}}'), $error);
+            $this->assertSame($edited['password'], $db->query("SELECT password FROM `$name`.users")->fetchColumn());
+
+            // A copy gets a secret of its own.
+            $error = array();
+            $__settings = $before;
+            $secret = "SELECT data FROM `$name`.configuration WHERE name = 'app_secret'";
+            $old = $db->query($secret)->fetchColumn();
+            __clone();
+            $this->assertSame(array(), $error);
+            $this->assertNotSame($old, $db->query($secret)->fetchColumn());
+            $this->assertSame(64, strlen($db->query($secret)->fetchColumn()));
         } finally {
+            $_POST = array();
             $db->exec("DROP DATABASE IF EXISTS `$name`");
             @unlink($path . '/config/db.php');
             @rmdir($path . '/config');

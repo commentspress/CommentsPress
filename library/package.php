@@ -244,19 +244,18 @@ if (!function_exists('package_softaculous')) {
         $zip->addFromString('config/connections.php', $connections);
         $zip->close();
 
-        foreach (array('install.xml', 'install.php', 'install.js', 'upgrade.xml', 'upgrade.php', 'db.php', 'commentspress.sql') as $name) {
-            copy($root . '/softaculous/' . $name, $out . '/' . $name);
-        }
-        foreach (glob($root . '/softaculous/images/*') as $image) {
-            copy($image, $out . '/images/' . basename($image));
+        foreach (array('softaculous', 'softaculous/images') as $folder) {
+            foreach (array_filter(glob($root . '/' . $folder . '/*'), 'is_file') as $file) {
+                copy($file, $out . substr($folder, strlen('softaculous')) . '/' . basename($file));
+            }
         }
         file_put_contents($out . '/info.xml', str_replace(
-            array('@VERSION@', '@SPACE@'),
-            array($version, (string) ($space + strlen($connections))),
+            array('@VERSION@', '@SPACE@', '@DATE@'),
+            array($version, (string) ($space + strlen($connections)), date('d-m-Y')),
             file_get_contents($root . '/softaculous/info.xml')
         ));
         // What Softaculous deletes when the install is removed.
         $top = array_values(array_diff(scandir($staging), array('.', '..')));
-        file_put_contents($out . '/fileindex.php', implode("\n", $top) . "\n");
+        file_put_contents($out . '/fileindex.php', implode("\n", $top));
     }
 }

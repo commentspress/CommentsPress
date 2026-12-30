@@ -72,6 +72,18 @@ it by copying that folder to `/var/softaculous/commentspress/` and registering
 into its theme are in the package's `images/` folder. It installs on MySQL and
 MariaDB.
 
+Besides install, upgrade, backup and removal the package has:
+
+- **Login as admin** opens the admin page without a password. The link works once,
+  for two minutes. With more than one admin, choose the account under Edit Details.
+- **Edit Details** changes an admin's name or password.
+- **Clone**, **Staging** and **Push to Live** copy the site to another address or
+  back. A clone gets its own signing secret, so everyone signs in again there.
+- **Import** takes over an install made by hand in the same hosting account.
+- **Demo** needs a public demo's address in `<demo>` in `softaculous/info.xml`.
+
+Each release needs an entry at the top of `softaculous/changelog.txt`.
+
 The form and scripts are in `softaculous/`. After adding a migration, rewrite the
 SQL file it imports from an empty scratch database:
 
