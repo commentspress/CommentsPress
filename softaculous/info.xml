@@ -10,8 +10,14 @@
 	<space>@SPACE@</space>
 	<support>https://github.com/funktechno/CommentsPress/issues</support>
 	<version>@VERSION@</version>
+	<mod>1</mod>
+	<release_date>@DATE@</release_date>
 	<admin>admin</admin>
 	<softversion>4.5.4</softversion>
+	<requirement check="php" type="version" operator="ge" value="7.4.0" />
+	<requirement check="php" type="extension" name="pdo_mysql" />
+	<requirement check="php" type="extension" name="json" />
+	<requirement check="php" type="extension" name="mbstring" />
 	<languages>
 		<english-overview>CommentsPress adds comments to any website. It keeps the comments in your own database, and you put them on a page with one script tag or read them through a REST API. Needs PHP 7.4 or later.</english-overview>
 		<english-features>&lt;ul&gt;&lt;li&gt;Nested comments with votes and replies&lt;/li&gt;&lt;li&gt;One script tag to embed comments or a chat box on any page&lt;/li&gt;&lt;li&gt;Moderation queue, word list and spam checks&lt;/li&gt;&lt;li&gt;Several websites from one install, with a role for each person on each site&lt;/li&gt;&lt;li&gt;Sign in with Google, Facebook, GitHub, Microsoft or your own OpenID Connect server&lt;/li&gt;&lt;li&gt;Contact form and conversations&lt;/li&gt;&lt;li&gt;REST API with documentation&lt;/li&gt;&lt;/ul&gt;</english-features>
@@ -22,6 +28,13 @@
 		<english-ad_email_exp>You sign in with this address. Contact form messages go here too.</english-ad_email_exp>
 		<english-ad_pass>Admin Password</english-ad_pass>
 		<english-ad_pass_exp>At least 8 characters with an upper-case letter, a lower-case letter, a number and a symbol</english-ad_pass_exp>
+		<english-edit_email_exp>The admin account to change. Leave blank for the one made at install.</english-edit_email_exp>
+		<english-edit_name_exp>Leave blank to keep the current name</english-edit_name_exp>
+		<english-edit_pass_exp>Leave blank to keep the current password. A new one needs at least 8 characters with an upper-case letter, a lower-case letter, a number and a symbol.</english-edit_pass_exp>
+		<english-signon>Account for Login as admin</english-signon>
+		<english-signon_exp>Email address of the admin that Login as admin signs in. Leave blank to keep the current choice.</english-signon_exp>
+		<english-err_no_admin>Enter the email address of an admin account of this site</english-err_no_admin>
+		<english-err_db>The database of this installation did not accept the change.</english-err_db>
 		<english-err_name>Enter a display name</english-err_name>
 		<english-err_ademail>The admin email address is not valid</english-err_ademail>
 		<english-err_pass>The admin password needs at least 8 characters with an upper-case letter, a lower-case letter, a number and a symbol, and no spaces</english-err_pass>

@@ -1,0 +1,6 @@
+Version 1.0.2
+
+* First Softaculous package: install, upgrade, clone, staging, import, backup and Login as admin
+* Comments on any page with one script tag, moderation, several sites from one install
+* Sign in with a password, Google, Facebook, GitHub, Microsoft or OpenID Connect
+* Password reset by email
