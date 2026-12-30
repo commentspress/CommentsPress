@@ -42,7 +42,7 @@ switch ($action) {
         }
         if (filter_input(INPUT_POST, 'test')) {
             // The mail settings are read when a request starts, so the test needs a new one.
-            header('Location: ' . cp_url('admin/?action=testEmail'));
+            header('Location: ' . cp_url('cp-manage/?action=testEmail'));
             exit;
         }
         admin_done('Email settings saved.', 'updateConfig');

@@ -36,7 +36,7 @@ refreshUserSession();
 function admin_done($text, $action, $failed = false)
 {
     $_SESSION['message'] = '<p class="' . ($failed ? 'error' : 'notice') . '">' . htmlspecialchars($text) . '</p>';
-    cp_redirect(cp_url('admin/' . ($action !== '' ? '?action=' . $action : '')));
+    cp_redirect(cp_url('cp-manage/' . ($action !== '' ? '?action=' . $action : '')));
     exit;
 }
 
@@ -65,7 +65,7 @@ if ($mySites !== null) {
         $_SESSION['adminClientId'] = $adminClientId;
     }
     if ($action === 'upgradeDb' || !userCan($me, $adminClientId, adminActionRole($action))) {
-        cp_redirect(cp_url('admin/'));
+        cp_redirect(cp_url('cp-manage/'));
         exit;
     }
 }
@@ -75,7 +75,7 @@ if ($mySites !== null) {
 $settingsActions = array('updateConfig', 'updateConfigData', 'addConfigData', 'saveMail', 'testEmail', 'sso', 'saveSsoSettings');
 $ownerActions = array_merge($settingsActions, array('clients', 'createClient', 'saveClient', 'roles', 'assignRole', 'blockAccount'));
 if (in_array($action, $ownerActions, true) && !IsLoggedInAndHasAccess(3)) {
-    cp_redirect(cp_url('admin/'));
+    cp_redirect(cp_url('cp-manage/'));
     exit;
 }
 

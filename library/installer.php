@@ -472,3 +472,35 @@ if (!function_exists('installer_refresh_connections')) {
         return file_put_contents($path, $next) !== false;
     }
 }
+
+if (!function_exists('installer_remove_old_files')) {
+    /**
+     * Delete pages of earlier releases that this one no longer has. An upgrade
+     * copies the new files over the old ones, so these would stay and keep
+     * running. A folder goes only when its index page is ours, since a site
+     * around this one may have a folder of the same name.
+     *
+     * @param string $root folder of the app
+     * @return string[] files that could not be deleted
+     */
+    function installer_remove_old_files($root)
+    {
+        $old = array(
+            'admin/index.php' => array('admin/accounts.php', 'admin/settings.php'),
+        );
+        $left = array();
+        foreach ($old as $index => $others) {
+            if (!is_file("$root/$index") || strpos((string) file_get_contents("$root/$index"), 'library/functions.php') === false) {
+                continue;
+            }
+            // The index goes last: it is what tells the folder is ours.
+            foreach (array_merge($others, array($index)) as $file) {
+                if (is_file("$root/$file") && !@unlink("$root/$file")) {
+                    $left[] = $file;
+                }
+            }
+            @rmdir(dirname("$root/$index")); // stays when it holds files of someone else
+        }
+        return $left;
+    }
+}

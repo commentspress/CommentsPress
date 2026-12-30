@@ -16,7 +16,7 @@ page_start('Sign-in providers', 'updateConfig');
 ?>
 <p>Register CommentsPress with the provider first, then copy the ID and secret here. A provider without an ID is not offered. Give the provider this redirect address:</p>
 <pre tabindex="0"><?php echo cp_e($redirect); ?></pre>
-<form action="<?php echo cp_url('admin/'); ?>" method="post">
+<form action="<?php echo cp_url('cp-manage/'); ?>" method="post">
   <input type="hidden" name="action" value="saveSsoSettings">
   <?php foreach (sso_providers() as $providerId => $def) {
       $keys = ssoStoredKeys($providerId);

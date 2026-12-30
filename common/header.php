@@ -16,7 +16,7 @@ $opensAdmin = $ownSites !== array();
     <div class="cp-links">
       <?php if ($signedIn) {
           if ($opensAdmin && $active === '') {
-              echo '<a href="' . cp_url('admin/') . '">Dashboard</a>';
+              echo '<a href="' . cp_url('cp-manage/') . '">Dashboard</a>';
           }
           echo '<a href="' . cp_url('accounts/?action=modClient') . '">Account</a>';
           echo '<a href="' . cp_url('accounts/?action=logout') . '">Sign out</a>';
@@ -40,7 +40,7 @@ if ($opensAdmin && $active !== '') {
     }
     echo '<nav class="cp-nav" aria-label="Admin"><div class="wrap"><ul>';
     foreach ($adminPages as $page => $label) {
-        echo '<li><a href="' . cp_url('admin/' . ($page === 'dashboard' ? '' : '?action=' . $page)) . '"' . ($page === $active ? ' aria-current="page"' : '') . '>' . $label . '</a></li>';
+        echo '<li><a href="' . cp_url('cp-manage/' . ($page === 'dashboard' ? '' : '?action=' . $page)) . '"' . ($page === $active ? ' aria-current="page"' : '') . '>' . $label . '</a></li>';
     }
     echo '</ul>';
     // Superadmins can narrow the lists to one site, others switch between their own.
@@ -53,7 +53,7 @@ if ($opensAdmin && $active !== '') {
         }
     }
     if (count($switcherClients) > 1) {
-        echo '<form method="get" action="' . cp_url('admin/') . '"><input type="hidden" name="action" value="' . htmlspecialchars($active === 'dashboard' ? '' : $active) . '">';
+        echo '<form method="get" action="' . cp_url('cp-manage/') . '"><input type="hidden" name="action" value="' . htmlspecialchars($active === 'dashboard' ? '' : $active) . '">';
         echo '<label for="cp-client-switch">Site</label><select id="cp-client-switch" name="adminClient" onchange="this.form.submit()">' . ($ownSites === null ? '<option value="">All sites</option>' : '');
         foreach ($switcherClients as $sc) {
             echo '<option value="' . htmlspecialchars($sc['id']) . '"' . ($currentScope == $sc['id'] ? ' selected' : '') . '>' . htmlspecialchars($sc['name']) . '</option>';

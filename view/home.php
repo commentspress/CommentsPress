@@ -10,7 +10,7 @@ page_start('Comments for your own websites');
 <p class="lead">CommentsPress adds comments, a contact form and chat to your pages, and keeps them in your own database.</p>
 <p class="actions">
   <?php if (isset($_SESSION['loggedin'])) { ?>
-    <a class="btn" href="<?php echo cp_url($admin ? 'admin/' : 'accounts/'); ?>"><?php echo $admin ? 'Open the dashboard' : 'Open your account'; ?></a>
+    <a class="btn" href="<?php echo cp_url($admin ? 'cp-manage/' : 'accounts/'); ?>"><?php echo $admin ? 'Open the dashboard' : 'Open your account'; ?></a>
   <?php } else { ?>
     <a class="btn" href="<?php echo cp_url('accounts/?action=login'); ?>">Sign in</a>
     <a class="btn plain" href="<?php echo cp_url('accounts/?action=registration'); ?>">Create an account</a>

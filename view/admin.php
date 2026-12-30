@@ -27,7 +27,7 @@ foreach (array_keys($cards) as $action) {
 }
 page_start('Dashboard', 'dashboard');
 if (count($pending)) { ?>
-  <form class="card" action="<?php echo cp_url('admin/'); ?>" method="post">
+  <form class="card" action="<?php echo cp_url('cp-manage/'); ?>" method="post">
     <input type="hidden" name="action" value="upgradeDb">
     <h2>The database needs an update</h2>
     <p>This version of CommentsPress brings <?php echo count($pending); ?> database change<?php echo count($pending) === 1 ? '' : 's'; ?>. Back up the database first.</p>
@@ -36,14 +36,14 @@ if (count($pending)) { ?>
 <?php } ?>
 <ul class="stats">
   <?php foreach ($cards as $action => $card) {
-      echo '<li><a href="' . cp_url('admin/?action=' . $action) . '"><strong>' . (int) $stats[$card[0]] . '</strong> ' . $card[1] . '</a></li>';
+      echo '<li><a href="' . cp_url('cp-manage/?action=' . $action) . '"><strong>' . (int) $stats[$card[0]] . '</strong> ' . $card[1] . '</a></li>';
   } ?>
 </ul>
 <?php if ((int) $stats['totalComments'] === 0 && (int) $_SESSION['clientData']['clientLevel'] >= 3) { ?>
   <div class="card">
     <h2>Put comments on a page</h2>
     <p>Each site has a line of code to paste into its pages, and a switch that lets visitors comment without an account.</p>
-    <a class="btn" href="<?php echo cp_url('admin/?action=clients'); ?>">Open Sites</a>
+    <a class="btn" href="<?php echo cp_url('cp-manage/?action=clients'); ?>">Open Sites</a>
   </div>
 <?php } ?>
 <p><a href="<?php echo cp_url('docs/swagger.php'); ?>">API documentation</a></p>
