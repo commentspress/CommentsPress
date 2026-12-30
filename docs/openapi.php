@@ -5,10 +5,13 @@ require_once __DIR__ . '/../library/functions.php';
 
 if (getenv('APP_ENV') !== 'testing') {
     if (!IsLoggedInAndHasAccess()) {
-        header('Location: /accounts/?action=login');
+        header('Location: ' . cp_url('accounts/?action=login'));
         exit;
     }
 }
+
+// Paths below start with a slash, so the server URL is the app's folder without its last one.
+$docsServer = rtrim(cp_base(), '/') ?: '/';
 
 // Embedded OpenAPI YAML (moved from raw file to prevent direct access)
 $openapiYaml = <<<"YAML"
@@ -19,7 +22,7 @@ info:
   version: 1.0.0
 
 servers:
-  - url: /
+  - url: {$docsServer}
     description: Relative to your deployment (e.g. http://localhost:8000)
 
 paths:
@@ -521,7 +524,7 @@ $openapiJson = json_encode([
         'description' => 'Comments administration API – comments, users, contact form, conversations.',
         'version' => '1.0.0'
     ],
-    'servers' => [ ['url' => '/', 'description' => 'Relative to your deployment (e.g. http://localhost:8000)'] ],
+    'servers' => [ ['url' => $docsServer, 'description' => 'Relative to your deployment (e.g. http://localhost:8000)'] ],
     'paths' => [
         '/comments/' => [
             'post' => [

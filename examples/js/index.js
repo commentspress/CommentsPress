@@ -67,7 +67,7 @@ xhr.addEventListener("readystatechange", function () {
     }
 });
 
-xhr.open("POST", "/comments/?action=get");
+xhr.open("POST", "../comments/?action=get");
 xhr.setRequestHeader("content-type", "application/json");
 xhr.setRequestHeader("accept", "application/json");
 

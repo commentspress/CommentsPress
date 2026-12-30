@@ -28,12 +28,12 @@ include 'common/head.php';
           <ul>
 
             <?php if (isset($_SESSION['loggedin'])) { ?>
-              <li><a href="/accounts/">Account</a></li>
+              <li><a href="<?php echo cp_url('accounts/'); ?>">Account</a></li>
             <?php } else { ?>
-              <li><a href="/accounts/?action=login">Login</a></li>
+              <li><a href="<?php echo cp_url('accounts/?action=login'); ?>">Login</a></li>
             <?php } ?>
             <?php if (folder_exist('examples')) { ?>
-              <li><a href="/examples/vue.html?page=test">Examples</a></li>
+              <li><a href="<?php echo cp_url('examples/vue.html?page=test'); ?>">Examples</a></li>
             <?php } ?>
           </ul>
           <?php if (DEMO) { ?>

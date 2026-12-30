@@ -23,7 +23,7 @@ include '../common/head.php';
         unset($_SESSION['message']);
       }
       ?>
-      <form action="/accounts/" method="post" class="admin-section">
+      <form action="<?php echo cp_url('accounts/'); ?>" method="post" class="admin-section">
         <p>* indicates required fields</p>
         <div class="form-block">
         <label>Email Address *</label>
@@ -37,7 +37,7 @@ include '../common/head.php';
         <div class="form-actions">
         <input type="submit" class="btn red" name="submit" id="loginbtn" value="Login">
         <input type="hidden" name="action" value="login_user">
-        <a href="/accounts/?action=forgotPassword" class="btn">Forgot Password</a>
+        <a href="<?php echo cp_url('accounts/?action=forgotPassword'); ?>" class="btn">Forgot Password</a>
         </div>
       </form>
       <?php
@@ -48,12 +48,12 @@ include '../common/head.php';
           echo '<p><strong>Or sign in with:</strong></p>';
           foreach ($ssoEnabled as $providerId) {
               $label = isset($labels[$providerId]['label']) ? $labels[$providerId]['label'] : ucfirst($providerId);
-              echo '<p><a href="/accounts/?action=oauth_start&provider=' . urlencode($providerId) . '" class="btn">Login with ' . htmlspecialchars($label) . '</a></p>';
+              echo '<p><a href="' . cp_url('accounts/?action=oauth_start&provider=') . urlencode($providerId) . '" class="btn">Login with ' . htmlspecialchars($label) . '</a></p>';
           }
       }
       ?>
       <h2>Not a member?</h2>
-      <a href="/accounts/?action=registration" class="btn red big">Create an Account</a>
+      <a href="<?php echo cp_url('accounts/?action=registration'); ?>" class="btn red big">Create an Account</a>
 
       <br>
       <br>

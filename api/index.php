@@ -69,8 +69,11 @@ if ($method === 'OPTIONS') {
 
 // ---- Resolve the route path (strip the /api prefix and query string) ----
 $uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/';
-$path = parse_url($uri, PHP_URL_PATH);
-$path = preg_replace('#^.*?/api#', '', $path); // everything up to and including /api
+$path = (string) parse_url($uri, PHP_URL_PATH);
+$prefix = cp_url('api');
+$path = strpos($path, $prefix) === 0
+    ? substr($path, strlen($prefix))
+    : preg_replace('#^.*?/api(?=/|$)#', '', $path);
 if ($path === '' || $path === false) {
     $path = '/';
 }

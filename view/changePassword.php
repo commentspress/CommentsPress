@@ -22,7 +22,7 @@ if (!defined('APP_INIT')) {
         echo $_SESSION['message'];
       }
       ?>
-      <form action="/accounts/?action=resetPassword" method="post">
+      <form action="<?php echo cp_url('accounts/?action=resetPassword'); ?>" method="post">
         <label>Email Reset Code *</label>
         <br>
         <input name="resetCode" id="resetCode" type="text" <?php echo (isset($resetCode)) ? "value='$resetCode'" : "" ?> required>

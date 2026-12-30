@@ -21,11 +21,11 @@ if (isset($_COOKIE['firstname'])) {
     } ?>
     <?php
     if (!isset($_SESSION['loggedin'])) {
-      echo '<a href="/accounts/?action=login" id="folder"><img src="' . $GLOBALS['documentRoot'] . 'images/site/account.gif" title="folder" alt="Image of red folder"> My account </a>';
+      echo '<a href="' . cp_url('accounts/?action=login') . '" id="folder"><img src="' . cp_url('images/site/account.gif') . '" title="folder" alt="Image of red folder"> My account </a>';
     } else {
-      echo '<a href="/accounts/" id="folder"><img src="' . $GLOBALS['documentRoot'] . 'images/site/account.gif" title="folder" alt="Image of red folder"> My account </a>';
+      echo '<a href="' . cp_url('accounts/') . '" id="folder"><img src="' . cp_url('images/site/account.gif') . '" title="folder" alt="Image of red folder"> My account </a>';
 
-      echo '<a href="/accounts/?action=logout" id="folder">Log out</a>';
+      echo '<a href="' . cp_url('accounts/?action=logout') . '" id="folder">Log out</a>';
     }
     ?>
   </div>
@@ -43,7 +43,7 @@ if (
     if (!empty($switcherClients)) {
         $currentScope = isset($_SESSION['adminClientId']) ? $_SESSION['adminClientId'] : '';
         echo '<div class="cp-adminbar"><strong>Admin</strong><span class="cp-spacer"></span>';
-        echo '<form method="get" action="/admin/"><label for="cp-client-switch">Scope:</label>';
+        echo '<form method="get" action="' . cp_url('admin/') . '"><label for="cp-client-switch">Scope:</label>';
         echo '<select id="cp-client-switch" name="adminClient" onchange="this.form.submit()">';
         echo '<option value=""' . ($currentScope === '' || $currentScope === null ? ' selected' : '') . '>All clients</option>';
         foreach ($switcherClients as $sc) {

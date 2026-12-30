@@ -15,12 +15,12 @@ if (!defined('APP_INIT')) {
       <?php include $GLOBALS['root'] . 'common/brand.php'; ?>
       </figure>
       <div class="toplinks">
-        <span><a href="/accounts/">Welcome test</a> |</span> <a href="/accounts/?action=login" id="folder"><img src="/images/site/account.gif" title="folder" alt="Image of red folder"> My account </a> </div>
+        <span><a href="<?php echo cp_url('accounts/'); ?>">Welcome test</a> |</span> <a href="<?php echo cp_url('accounts/?action=login'); ?>" id="folder"><img src="<?php echo cp_url('images/site/account.gif'); ?>" title="folder" alt="Image of red folder"> My account </a> </div>
     </div>
     <nav id="bottomNav">
       <div>
         <ul>
-          <li><a class="" href="/index.php" title="View the Acme home page">Home</a></li>
+          <li><a class="" href="<?php echo cp_url('index.php'); ?>" title="View the Acme home page">Home</a></li>
         </ul>
       </div>
     </nav>

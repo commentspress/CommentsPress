@@ -6,8 +6,9 @@
 define('APP_INIT', true);
 session_start();
 $GLOBALS['root'] = "";
+require_once __DIR__ . '/library/paths.php';
 if (!file_exists(__DIR__ . '/config/db.php')) {
-    header('Location: /install/');
+    header('Location: ' . cp_url('install/'));
     exit;
 }
 $action = filter_input(INPUT_POST, 'action');
@@ -17,7 +18,7 @@ if ($action == NULL) {
 // Get the database connection file
 if (!file_exists(__DIR__ . '/config/connections.php')) {
     // If missing, redirect to installer so the user can set up the DB and connections
-    header('Location: /install/');
+    header('Location: ' . cp_url('install/'));
     exit;
 }
 require_once 'config/connections.php';
@@ -38,7 +39,7 @@ switch ($action) {
         include 'view/bootstrap.php';
         break;
     case 'docs':
-        header('Location: /docs/');
+        header('Location: ' . cp_url('docs/'));
         exit;
     default:
         include 'view/404.php';

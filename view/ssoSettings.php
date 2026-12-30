@@ -3,7 +3,7 @@ if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
 if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2) {
-    header('location: /admin/');
+    header('Location: ' . cp_url('admin/'));
     exit;
 }
 $ssoVal = function ($name) use ($rows) {
@@ -36,8 +36,8 @@ $val = function ($name) use ($row) {
                 unset($_SESSION['message']);
             }
             ?>
-            <p>Configure OAuth2 credentials. Leave empty to disable a provider. Redirect URI must match the URL configured in the provider dashboard (e.g. <code><?php echo isset($_SERVER['HTTP_HOST']) ? 'https://' . $_SERVER['HTTP_HOST'] : ''; ?>/accounts/?action=oauth_callback</code>).</p>
-            <form action="/admin/" method="post">
+            <p>Configure OAuth2 credentials. Leave empty to disable a provider. Redirect URI must match the URL configured in the provider dashboard (e.g. <code><?php echo isset($_SERVER['HTTP_HOST']) ? 'https://' . htmlspecialchars($_SERVER['HTTP_HOST']) : ''; ?><?php echo cp_url('accounts/?action=oauth_callback'); ?></code>).</p>
+            <form action="<?php echo cp_url('admin/'); ?>" method="post">
                 <input type="hidden" name="action" value="saveSsoSettings">
                 <?php
                 // Registry-driven: render a section per provider with its stored keys.
@@ -64,7 +64,7 @@ $val = function ($name) use ($row) {
                 <input type="submit" class="btn red" value="Save SSO Settings">
                 </div>
             </form>
-            <p><a href="/admin/?action=updateConfig">Back to Configuration</a></p>
+            <p><a href="<?php echo cp_url('admin/?action=updateConfig'); ?>">Back to Configuration</a></p>
         </section>
     </main>
     <footer class="text-center">

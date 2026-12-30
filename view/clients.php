@@ -4,7 +4,7 @@ if (!defined('APP_INIT')) {
 }
 // Superadmin only: managing tenants is a global operation.
 if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 3) {
-    header('location: /accounts/');
+    header('Location: ' . cp_url('accounts/'));
     exit;
 }
 $clientRows = array();
@@ -48,15 +48,15 @@ try {
                         anonymous=<?php echo !empty($settings['anonymousComments']) ? 'yes' : 'no'; ?>,
                         moderate=<?php echo !empty($settings['moderateComments']) ? 'yes' : 'no'; ?>,
                         unlimitedReplies=<?php echo !empty($settings['unlimitedReplies']) ? 'yes' : 'no'; ?>
-                        <br /><a href="/embed/comments.php?client=<?php echo htmlspecialchars(urlencode($row['slug'])); ?>&slug=preview" target="_blank">Preview widget</a>
-                        · <a href="/embed/theme.css.php?client=<?php echo htmlspecialchars(urlencode($row['slug'])); ?>" target="_blank">theme.css</a>
+                        <br /><a href="<?php echo cp_url('embed/comments.php?client='); ?><?php echo htmlspecialchars(urlencode($row['slug'])); ?>&slug=preview" target="_blank">Preview widget</a>
+                        · <a href="<?php echo cp_url('embed/theme.css.php?client='); ?><?php echo htmlspecialchars(urlencode($row['slug'])); ?>" target="_blank">theme.css</a>
                         <hr />
                     </div>
                 <?php } ?>
             </div>
 
             <h3>Add a client</h3>
-            <form action="/admin/" method="post">
+            <form action="<?php echo cp_url('admin/'); ?>" method="post">
                 <label>Name *</label><br />
                 <input name="name" class="long" type="text" required><br />
                 <label>Slug *</label><br />

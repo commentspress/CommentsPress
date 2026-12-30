@@ -3,7 +3,7 @@ if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
 if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2) {
-    header('location: /accounts/');
+    header('Location: ' . cp_url('accounts/'));
     exit;
 }
 $flaggedComments = isset($flaggedComments) ? $flaggedComments : array();
@@ -40,7 +40,7 @@ $flaggedComments = isset($flaggedComments) ? $flaggedComments : array();
                             <?php } ?>
                             <br />Status:
                             <?php echo ($row['approved'] === null || $row['approved'] === '') ? 'pending' : ((int) $row['approved'] === 1 ? 'approved' : 'rejected'); ?>
-                            <form action="/admin/" method="post" style="margin-top:.4rem">
+                            <form action="<?php echo cp_url('admin/'); ?>" method="post" style="margin-top:.4rem">
                                 <input type="hidden" name="id" value="<?php echo htmlspecialchars($row['id']); ?>">
                                 <input type="hidden" name="action" value="moderateComment">
                                 <button type="submit" name="approve" value="1" class="btn">Approve</button>

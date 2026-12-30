@@ -9,7 +9,8 @@
  *           data-host="https://YOURHOST"></script>
  *
  * data-slug is optional; it defaults to the current page's pathname.
- * data-host is optional; it defaults to the origin the script was loaded from.
+ * data-host is optional; it defaults to where the script was loaded from,
+ * including the folder when CommentsPress is installed in one.
  * The script injects an auto-resizing iframe pointing at /embed/comments.php.
  */
 (function () {
@@ -22,7 +23,8 @@
   }
 
   var data = script.dataset || {};
-  var host = (data.host || new URL(script.src).origin).replace(/\/+$/, '');
+  var host = (data.host || script.src.replace(/[?#].*$/, '').replace(/\/public\/[^/]*$/, '')).replace(/\/+$/, '');
+  var hostOrigin = new URL(host, location.href).origin;
   var client = data.client || 'default';
   var slug = data.slug || (location.pathname + location.search) || '/';
   var widget = (data.widget || 'comments').toLowerCase(); // 'comments' | 'chat'
@@ -52,7 +54,7 @@
 
   // Auto-resize from height messages posted by the iframe page.
   window.addEventListener('message', function (ev) {
-    if (host.indexOf(ev.origin) !== 0 && ev.origin !== host) { return; }
+    if (ev.origin !== hostOrigin) { return; }
     var d = ev.data;
     if (d && d.type === 'cp-embed-height' && typeof d.height === 'number') {
       iframe.style.height = Math.max(200, d.height + 4) + 'px';

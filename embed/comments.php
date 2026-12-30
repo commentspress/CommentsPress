@@ -55,7 +55,8 @@ embed_send_frame_headers($client);
 $cfg = array(
     'client'    => $clientSlug,
     'slug'      => $pageSlug,
-    'api'       => '/api/v1',
+    'api'       => cp_url('api'),
+    'login'     => cp_url('accounts/?action=oauth_start&mode=popup&provider='),
     'providers' => $providers,
     'anonymous' => function_exists('clientSettingBool') ? clientSettingBool($client, 'anonymousComments', false) : false,
 );
@@ -65,7 +66,7 @@ $cfg = array(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Comments</title>
-<link rel="stylesheet" href="/embed/theme.css.php?client=<?php echo htmlspecialchars(urlencode($clientSlug)); ?>">
+<link rel="stylesheet" href="<?php echo cp_url('embed/theme.css.php?client='); ?><?php echo htmlspecialchars(urlencode($clientSlug)); ?>">
 </head>
 <body>
 <div id="cp-root">
@@ -194,7 +195,7 @@ $cfg = array(
   }
 
   function openLogin(provider) {
-    var url = '/accounts/?action=oauth_start&mode=popup&provider=' + encodeURIComponent(provider) +
+    var url = CFG.login + encodeURIComponent(provider) +
               '&client=' + encodeURIComponent(CFG.client);
     window.open(url, 'cp_login', 'width=520,height=640');
   }

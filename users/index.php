@@ -5,8 +5,9 @@ if ($action == NULL) {
     $action = filter_input(INPUT_GET, 'action');
 }
 $GLOBALS['root'] = "../";
+require_once __DIR__ . '/../library/paths.php';
 if (!file_exists(__DIR__ . '/../config/db.php')) {
-    header('Location: /install/');
+    header('Location: ' . cp_url('install/'));
     exit;
 }
 // Get the database connection file
