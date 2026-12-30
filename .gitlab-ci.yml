@@ -27,13 +27,16 @@ variables:
   DB_USERNAME: "root"
   DB_PASSWORD: "mysecretpw"
 
-# Shared rules: auto on merge requests, manual-only on the default branch.
+# Shared rules: auto on merge requests, manual-only on the default branch,
+# never in a schedule (those only run the SonarQube scan).
 # Also caps every job at 15m so a hung service container/step fails fast.
 .mr_rules: &mr_rules
   timeout: 15m
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: on_success
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
       when: manual
       allow_failure: false
@@ -103,6 +106,59 @@ sqlite-php8:
     expire_in: 1 day
     reports:
       junit: test-results/junit.xml
+
+# SonarQube. The suite runs again with coverage, then scripts/sonar/scan.sh sends
+# the analysis. Never blocking. Needs SONAR_HOST_URL_SELF and SONAR_TOKEN_SELF.
+.sonarqube: &sonarqube
+  stage: test
+  image: php:8.3
+  timeout: 20m
+  needs: []
+  cache:
+    key: sonar-scanner
+    paths:
+      - .sonar-scanner/
+  before_script:
+    - apt-get update -y && apt-get install -y git unzip
+    - pecl install pcov && docker-php-ext-enable pcov
+    - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+    - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+    - composer install --prefer-dist --no-interaction --no-progress
+    - cp ./config/connections-ci.php ./config/connections.php
+  script:
+    - php ./tests/initialize.php
+    - mkdir -p test-results build/logs
+    - vendor/bin/phpunit --configuration phpunit.xml --log-junit test-results/junit.xml --coverage-clover build/logs/clover.xml
+    - bash scripts/sonar/scan.sh "$SONAR_SCAN_MODE"
+
+# The default branch: from the weekly schedule, or its button.
+sonarqube_weekly:
+  <<: *sonarqube
+  variables: &sonarqube_variables
+    APP_ENV: "testing"
+    DB_DRIVER: "sqlite"
+    DB_SQLITE_PATH: "$CI_PROJECT_DIR/ci.sqlite"
+    GIT_DEPTH: "0" # blame and new-code detection need the full history
+    SONAR_SCAN_MODE: "main"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $SONARQUBE_WEEKLY == "true"'
+      allow_failure: true
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: manual
+      allow_failure: true
+
+# A merge request: only from its button.
+sonarqube_mr:
+  <<: *sonarqube
+  variables:
+    <<: *sonarqube_variables
+    SONAR_SCAN_MODE: "mr"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: manual
+      allow_failure: true
 
 # MySQL integration.
 mysql:

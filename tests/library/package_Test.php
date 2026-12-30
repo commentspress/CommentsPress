@@ -38,6 +38,8 @@ class package_Test extends TestCase
             'mail/testSmtp.php',
             'rest/users.rest',
             'softaculous/info.xml',
+            'scripts/sonar/scan.sh',
+            'sonar-project.properties',
         ) as $rel) {
             $this->assertTrue(package_should_exclude($rel), "should exclude $rel");
         }
