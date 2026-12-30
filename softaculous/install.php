@@ -42,7 +42,8 @@ function __display_name($name)
 {
     global $error;
 
-    $name = trim($name);
+    // Softaculous hands over text fields HTML-escaped. The app escapes on output.
+    $name = trim(html_entity_decode($name, ENT_QUOTES, 'UTF-8'));
     if ($name === '') {
         $error[] = '{{err_name}}';
     }
@@ -54,7 +55,8 @@ function __email_address($email)
     global $error;
 
     $email = trim($email);
-    if (!emailvalidation($email)) {
+    // Not emailvalidation(): it turns away addresses with an apostrophe.
+    if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
         $error[] = '{{err_ademail}}';
     }
     return $email;

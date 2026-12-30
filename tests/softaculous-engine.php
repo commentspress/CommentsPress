@@ -46,7 +46,7 @@ function sdb_import($file)
 
 function emailvalidation($email)
 {
-    return filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
+    return strpos($email, "'") === false && filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
 }
 
 function srandstr($length)

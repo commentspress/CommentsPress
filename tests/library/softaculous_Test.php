@@ -53,6 +53,8 @@ class softaculousTest extends TestCase
         $this->assertSame(array('{{err_name}}', '{{err_ademail}}', '{{err_pass}}'), $error);
 
         $error = array();
+        $this->assertSame("Sam O'Brien & Co", __display_name('Sam O&#039;Brien &amp; Co'));
+        $this->assertSame("o'brien@example.com", __email_address("o'brien@example.com"));
         $this->assertTrue(passwordMatches('Trial&Run!2026', __ad_pass('Trial&Run!2026')));
         $this->assertSame(array(), $error);
     }

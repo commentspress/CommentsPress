@@ -14,7 +14,7 @@ function __upgrade($version_from)
     $url = rtrim($__settings['softurl'], '/') . '/install/upgrade.php';
     $result = json_decode((string) swget($url), true);
     if (!is_array($result) || !isset($result['status']) || $result['status'] !== 'ok') {
-        $error[] = '{{err_upgrade}}' . $url;
+        $error[] = '{{err_upgrade}} ' . $url;
         return false;
     }
 }
