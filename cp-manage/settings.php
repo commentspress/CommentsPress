@@ -42,7 +42,7 @@ switch ($action) {
         }
         if (filter_input(INPUT_POST, 'test')) {
             // The mail settings are read when a request starts, so the test needs a new one.
-            header('Location: ' . cp_url('admin/?action=testEmail'));
+            header('Location: ' . cp_url('cp-manage/?action=testEmail'));
             exit;
         }
         admin_done('Email settings saved.', 'updateConfig');
@@ -53,6 +53,11 @@ switch ($action) {
             admin_done('Saved, and a test email was sent to ' . $formEmails['data'] . '.', 'updateConfig');
         }
         admin_done('The test email was not sent. Email is off, or the settings are wrong. The server log has the reason.', 'updateConfig', true);
+        break;
+    case 'saveApiDocs':
+        $on = (bool) filter_input(INPUT_POST, 'apiDocs');
+        setConfigValue('apiDocs', $on ? 'true' : 'false');
+        admin_done($on ? 'The API documentation is on.' : 'The API documentation is off.', 'updateConfig');
         break;
     case 'updateConfigData':
     case 'addConfigData':

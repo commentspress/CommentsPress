@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../library/functions.php';
 require_once __DIR__ . '/../../library/migrator.php';
 require_once __DIR__ . '/../../model/roles-model.php';
 require_once __DIR__ . '/../../model/reviews-model.php';
+require_once __DIR__ . '/../../model/pages-model.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -51,6 +52,17 @@ class roles_model_Test extends TestCase
 
         $this->previous = isset($GLOBALS['acme_test_db']) ? $GLOBALS['acme_test_db'] : null;
         $GLOBALS['acme_test_db'] = $this->db;
+    }
+
+    public function testEditingAsksForANewReviewButKeepsARejection()
+    {
+        $id = 'cmtA00000000000000000000000000aa';
+        foreach (array(array(1, null), array(0, 0), array(null, null)) as $case) {
+            moderateComment(array('id' => $id, 'approved' => $case[0]));
+            updateUserComment($id, 'edited');
+            $approved = getComment($id)['approved'];
+            $this->assertSame($case[1], $approved === null ? null : (int) $approved);
+        }
     }
 
     protected function tearDown(): void
@@ -125,6 +137,49 @@ class roles_model_Test extends TestCase
         $this->assertCount(1, $a);
         $this->assertCount(0, $b);
         $this->assertSame('spam', $a[0]['type']);
+    }
+
+    public function testAdminPagesOpenForModeratorsOfASite()
+    {
+        $user = array('id' => $this->modUser, 'clientLevel' => 1);
+        $this->assertSame(array(), adminSites(null));
+        $this->assertSame(array(), adminSites($user));
+        setUserClientRole($this->modUser, $this->clientB, 'author');
+        $this->assertFalse(opensAdmin($user), 'an author has nothing to look after');
+
+        setUserClientRole($this->modUser, $this->clientB, 'moderator');
+        $this->assertSame(array(array('id' => $this->clientB, 'name' => 'Blog2', 'role' => 'moderator')), adminSites($user));
+        $this->assertTrue(opensAdmin($user));
+        $this->assertNull(adminSites(array('id' => $this->modUser, 'clientLevel' => 2)), 'every site');
+    }
+
+    public function testAdminPagesNeedTheRoleOnTheSiteOfTheItem()
+    {
+        $user = array('id' => $this->modUser, 'clientLevel' => 1);
+        setUserClientRole($this->modUser, $this->clientB, 'moderator');
+        $comment = getCommentClientId('cmtB00000000000000000000000000bb');
+        $page = getPageClientId('pageB00000000000000000000000000b');
+        $this->assertSame($this->clientB, $page);
+        $this->assertNull(getPageClientId('nothing'));
+        $this->assertTrue(userCan($user, $comment, adminActionRole('moderateComment')));
+        $this->assertTrue(userCan($user, $comment, adminActionRole('replyThread')));
+        $this->assertFalse(userCan($user, $page, adminActionRole('deleteUpdatePage')));
+        $this->assertFalse(userCan($user, getCommentClientId('cmtA00000000000000000000000000aa'), adminActionRole('moderateComment')));
+
+        setUserClientRole($this->modUser, $this->clientB, 'admin');
+        $this->assertTrue(userCan($user, $page, adminActionRole('deleteUpdatePage')));
+        $this->assertTrue(userCan($user, $page, adminActionRole('replyContact')));
+    }
+
+    public function testModeratingACommentSettlesItsReports()
+    {
+        $id = 'cmtA00000000000000000000000000aa';
+        $this->assertSame(array($this->plainUser), getCommentFlaggers($id));
+        moderateComment(array('id' => 'cmtB00000000000000000000000000bb', 'approved' => 1));
+        $this->assertCount(1, getFlaggedComments(), 'only the reports of that comment');
+        moderateComment(array('id' => $id, 'approved' => 1));
+        $this->assertSame(array(), getCommentFlaggers($id));
+        $this->assertCount(0, getFlaggedComments());
     }
 
     public function testMigrationBackfilledDefaultClientRoles()

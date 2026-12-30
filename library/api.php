@@ -37,6 +37,23 @@ if (!function_exists('api_error')) {
     }
 }
 
+if (!function_exists('api_page_slug')) {
+    /**
+     * The page name of a request: from the path, or else from ?slug=.
+     *
+     * @param array $params route parameters
+     * @return string
+     */
+    function api_page_slug(array $params)
+    {
+        $slug = isset($params['slug']) ? $params['slug'] : (isset($_GET['slug']) ? $_GET['slug'] : '');
+        if (!is_string($slug) || $slug === '') {
+            api_error(400, 'bad_request', 'A page name (slug) is required.');
+        }
+        return $slug;
+    }
+}
+
 if (!function_exists('api_list')) {
     /**
      * Build a paginated list envelope: {data, meta:{total,page,per_page,total_pages}}.
@@ -128,6 +145,67 @@ if (!function_exists('api_sort_tree')) {
             return $sort === 'newest' ? -$cmp : $cmp;
         });
         return $tree;
+    }
+}
+
+if (!function_exists('api_bool')) {
+    /**
+     * A stored yes or no as a boolean. Databases answer 1 or "1" and settings
+     * hold "true"; null stays null, as in a comment nobody has reviewed.
+     */
+    function api_bool($value)
+    {
+        return $value === null ? null : in_array($value, array(true, 1, '1', 'true'), true);
+    }
+
+    /** A comment as the API sends it. Fields the row does not have are left out. */
+    function api_comment(array $row)
+    {
+        $names = array(
+            'id' => 'id', 'slug' => 'slug', 'commentText' => 'body', 'parentId' => 'parent_id', 'parentText' => 'parent_body',
+            'userId' => 'user_id', 'displayName' => 'display_name', 'guestEmail' => 'guest_email',
+            'approved' => 'approved', 'held' => 'held',
+            'created_at' => 'created_at', 'updated_at' => 'updated_at', 'reviewed_at' => 'reviewed_at',
+            'flagId' => 'flag_id', 'type' => 'flag_type', 'flagMessage' => 'flag_message', 'flaggedAt' => 'flagged_at',
+        );
+        $comment = array();
+        foreach ($names as $column => $name) {
+            if (array_key_exists($column, $row)) {
+                $comment[$name] = $row[$column];
+            }
+        }
+        if (array_key_exists('approved', $comment)) {
+            $comment['approved'] = api_bool($comment['approved']);
+        }
+        if (isset($comment['flag_id'])) {
+            $comment['flag_id'] = (int) $comment['flag_id'];
+        }
+        if (isset($row['children'])) {
+            $comment['children'] = array_map('api_comment', $row['children']);
+        }
+        return $comment;
+    }
+
+    /** An account as the API sends it to its owner. */
+    function api_user(array $row)
+    {
+        return array(
+            'id' => $row['id'],
+            'display_name' => $row['displayName'],
+            'email' => $row['email'],
+            'client_level' => (int) $row['clientLevel'],
+        );
+    }
+
+    /** A chat message as the API sends it: visitors learn that a person answered, not who. */
+    function api_message(array $row)
+    {
+        return array(
+            'id' => (int) $row['id'],
+            'message' => $row['message'],
+            'from_moderator' => !empty($row['userId']),
+            'created_at' => $row['created_at'],
+        );
     }
 }
 

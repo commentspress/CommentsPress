@@ -170,6 +170,42 @@ class installer_Test extends TestCase
         }
     }
 
+    public function testUpgradeDeletesOnlyItsOwnOldPages()
+    {
+        $dir = $this->scratchDir();
+        try {
+            mkdir($dir . '/admin');
+            file_put_contents($dir . '/admin/index.php', '<?php // a page of someone else');
+            file_put_contents($dir . '/admin/accounts.php', '<?php');
+            $this->assertSame(array(), installer_remove_old_files($dir));
+            $this->assertFileExists($dir . '/admin/accounts.php');
+
+            file_put_contents($dir . '/admin/index.php', "<?php require_once '../library/functions.php';");
+            file_put_contents($dir . '/admin/notes.txt', 'mine');
+            $this->assertSame(array(), installer_remove_old_files($dir));
+            $this->assertFileDoesNotExist($dir . '/admin/index.php');
+            $this->assertFileDoesNotExist($dir . '/admin/accounts.php');
+            $this->assertFileExists($dir . '/admin/notes.txt');
+
+            foreach (array('css', 'js', 'vue') as $folder) {
+                mkdir("$dir/examples/$folder", 0755, true);
+            }
+            file_put_contents($dir . '/examples/index.html', '<title>CommentPress Example</title>');
+            file_put_contents($dir . '/examples/js/vue.js', '');
+            file_put_contents($dir . '/examples/vue/index.html', '');
+            installer_remove_old_files($dir);
+            $this->assertDirectoryDoesNotExist($dir . '/examples/js');
+            $this->assertFileExists($dir . '/examples/vue/index.html');
+
+            unlink($dir . '/admin/notes.txt');
+            file_put_contents($dir . '/admin/index.php', "<?php require_once '../library/functions.php';");
+            installer_remove_old_files($dir);
+            $this->assertDirectoryDoesNotExist($dir . '/admin');
+        } finally {
+            $this->removeDir($dir);
+        }
+    }
+
     public function testRefreshRewritesOnlyAGeneratedConnectionsFile()
     {
         $dir = $this->scratchDir();

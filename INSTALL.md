@@ -9,7 +9,7 @@ install method fits your environment.
 - **PHP ≥ 7.4** (tested through 8.2)
 - A database: **MySQL/MariaDB**, **PostgreSQL**, or **SQLite**
 - The matching PDO extension (`pdo_mysql`, `pdo_pgsql`, or `pdo_sqlite`)
-- ~15 MB disk (including `vendor/`)
+- About 2 MB of disk space, plus the database
 - Optional: an SMTP/SendGrid account for mail features
 
 ## Option A — Web installer (recommended)
@@ -56,21 +56,22 @@ Deploy the new files over the old, then apply any pending migrations:
 
 ```bash
 php install/upgrade.php        # CLI
-# or visit /install/upgrade.php (returns JSON), or press Update the database on the admin dashboard
+# or visit /install/upgrade.php (returns JSON), or press Finish the upgrade on the admin dashboard
 ```
 
 Upgrades are idempotent and only advance the schema — they never drop data.
+They also delete pages of earlier releases that are gone in this one, such as the
+`admin/` folder, which is now `cp-manage/`.
 Installs that predate the migrator have their existing schema adopted as the
 baseline automatically.
 
 ## Softaculous
 
-`php bin/package.php` also writes `release/softaculous/commentspress/`, a custom
-package in Softaculous's own format (it needs PHP's zip extension). A host adds
-it by copying that folder to `/var/softaculous/commentspress/` and registering
-`commentspress` under Softaculous's **Add Custom Scripts**. The logos to copy
-into its theme are in the package's `images/` folder. It installs on MySQL and
-MariaDB.
+Releases have a Softaculous package next to the normal zip. A host adds it by
+unpacking `commentspress-softaculous-v*.zip` into `/var/softaculous/` and
+registering `commentspress` under Softaculous's **Add Custom Scripts**. The logos
+to copy into its theme are in the package's `images/` folder. It installs on MySQL
+and MariaDB.
 
 Besides install, upgrade, backup and removal the package has:
 
@@ -80,16 +81,6 @@ Besides install, upgrade, backup and removal the package has:
 - **Clone**, **Staging** and **Push to Live** copy the site to another address or
   back. A clone gets its own signing secret, so everyone signs in again there.
 - **Import** takes over an install made by hand in the same hosting account.
-- **Demo** opens the public demo named in `<demo>` in `softaculous/info.xml`.
-
-Each release needs an entry at the top of `softaculous/changelog.txt`.
-
-The form and scripts are in `softaculous/`. After adding a migration, rewrite the
-SQL file it imports from an empty scratch database:
-
-```bash
-php bin/softaculous-sql.php --host=127.0.0.1 --dbname=scratch --user=root --pass=secret
-```
 
 ## Public demo
 

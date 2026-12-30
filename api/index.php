@@ -3,8 +3,7 @@
  * CommentsPress REST API v1 front controller.
  *
  * All /api/* requests are rewritten here (see api/.htaccess). Routes are
- * path-based and versioned under /api/v1. The legacy ?action= endpoints under
- * /comments/ and /users/ remain for backward compatibility.
+ * path-based and versioned under /api/v1. Names are snake_case both ways.
  *
  * Response envelope and helpers live in library/api.php; routing in
  * library/router.php; rate limiting in library/rate_limit.php.
@@ -190,16 +189,16 @@ $router->post('/v1/auth/login', function ($params) {
     $stamp = passwordStamp($client['password']);
     unset($client['password']);
     $tokens = cp_issue_tokens($client + array('pv' => $stamp), SECRET);
-    api_send(array('user' => $client) + $tokens, 200);
+    api_send(array('user' => api_user($client)) + $tokens, 200);
 });
 
 $router->post('/v1/auth/register', function ($params) {
     $body = api_read_json_body();
-    $displayName = isset($body['displayName']) ? $body['displayName'] : '';
+    $displayName = isset($body['display_name']) ? $body['display_name'] : '';
     $email = checkEmail(isset($body['email']) ? $body['email'] : '');
     $password = isset($body['password']) ? $body['password'] : '';
     if (empty($displayName) || empty($email) || !checkPassword($password)) {
-        api_error(400, 'bad_request', 'Valid email, password (8+ chars, mixed case, number, symbol) and displayName are required.');
+        api_error(400, 'bad_request', 'Valid email, password (8+ chars, mixed case, number, symbol) and display_name are required.');
     }
     if (checkExistingEmail($email)) {
         api_error(409, 'email_exists', 'That email address already exists.');
@@ -234,28 +233,32 @@ $router->post('/v1/auth/refresh', function ($params) {
 
 $router->get('/v1/me', function ($params) {
     $user = api_current_user();
-    api_send($user, 200);
+    api_send(api_user($user), 200);
 });
 
 // ---------------------------------------------------------------------------
 // Comments
 // ---------------------------------------------------------------------------
-$router->get('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $cpClientId) {
-    $slug = $params['slug'];
+// What applies on a page: the settings of the site, or else the ones of the install.
+$pageRules = function ($pageData) use ($cpClient) {
+    $rules = array();
+    foreach (array('manualPages', 'moderateComments', 'unlimitedReplies') as $name) {
+        $rules[$name] = clientSettingBool($cpClient, $name, isset($pageData[$name]) && $pageData[$name] === 'true');
+    }
+    return $rules;
+};
+
+// The page name may also come as ?slug=. Many Apache hosts answer 404 to a path
+// with an encoded slash, and embeds name pages after their address by default.
+$listComments = function ($params) use ($pageRules, $cpClientId) {
+    $slug = api_page_slug($params);
     $user = api_current_user(true);
     $userId = $user ? $user['id'] : null;
     $isAdmin = api_is_moderator($user, $cpClientId);
 
     $pageData = getPageStatus($slug, $cpClientId);
-    $moderated = clientSettingBool($cpClient, 'moderateComments', isset($pageData['moderateComments']) && $pageData['moderateComments'] == 'true');
-    if (isset($pageData['id']) && $pageData['id'] != null) {
-        $pageData['exists'] = true;
-    } else {
-        $pageData['exists'] = false;
-    }
-    unset($pageData['id']);
-
-    $tree = getPageComments($slug, $moderated, $userId, $isAdmin, $cpClientId);
+    $rules = $pageRules($pageData);
+    $tree = getPageComments($slug, $rules['moderateComments'], $userId, $isAdmin, $cpClientId);
 
     $page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
     $perPage = isset($_GET['per_page']) ? (int) $_GET['per_page'] : 20;
@@ -265,18 +268,27 @@ $router->get('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $cp
 
     $tree = api_sort_tree($tree, $sort);
     $sliced = api_paginate($tree, $page, $perPage);
-    $items = api_prune_depth($sliced['items'], $maxDepth);
+    $items = array_map('api_comment', api_prune_depth($sliced['items'], $maxDepth));
 
     $envelope = api_list($items, $sliced['total'], $sliced['page'], $sliced['per_page']);
-    $envelope['page_info'] = $pageData;
+    $envelope['page_info'] = array(
+        'exists' => isset($pageData['id']),
+        'deleted_at' => $pageData['deletedAt'],
+        'locked_comments' => (int) $pageData['lockedComments'] === 1,
+        'manual_pages' => $rules['manualPages'],
+        'moderate_comments' => $rules['moderateComments'],
+        'unlimited_replies' => $rules['unlimitedReplies'],
+    );
     api_send($envelope, 200);
-});
+};
+$router->get('/v1/pages/comments', $listComments);
+$router->get('/v1/pages/{slug}/comments', $listComments);
 
-$router->post('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $cpClientId) {
-    $slug = $params['slug'];
+$createComment = function ($params) use ($pageRules, $cpClient, $cpClientId) {
+    $slug = api_page_slug($params);
     $body = api_read_json_body();
     $text = isset($body['body']) ? $body['body'] : '';
-    $parentId = isset($body['parentId']) && $body['parentId'] !== '' ? $body['parentId'] : null;
+    $parentId = isset($body['parent_id']) && $body['parent_id'] !== '' ? $body['parent_id'] : null;
     if ($text === '') {
         api_error(400, 'bad_request', 'Comment body is required.');
     }
@@ -307,12 +319,9 @@ $router->post('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $c
     }
 
     $pageData = getPageStatus($slug, $cpClientId);
-    // Per-client settings override the global configuration defaults returned above.
-    $manualPages = clientSettingBool($cpClient, 'manualPages', isset($pageData['manualPages']) && $pageData['manualPages'] == 'true');
-    $moderateComments = clientSettingBool($cpClient, 'moderateComments', isset($pageData['moderateComments']) && $pageData['moderateComments'] == 'true');
-    $unlimited = clientSettingBool($cpClient, 'unlimitedReplies', isset($pageData['unlimitedReplies']) && $pageData['unlimitedReplies'] == 'true');
+    $rules = $pageRules($pageData);
 
-    if ($manualPages && !isset($pageData['id'])) {
+    if ($rules['manualPages'] && !isset($pageData['id'])) {
         api_error(400, 'page_not_found', "Page doesn't exist.");
     }
     if (!isset($pageData['id']) || $pageData['id'] === null) {
@@ -334,10 +343,10 @@ $router->post('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $c
         if ($parent['pageId'] != $pageData['id']) {
             api_error(400, 'bad_request', 'Parent comment must be on the same page.');
         }
-        if ($moderateComments && $parent['approved'] != 1) {
+        if ($rules['moderateComments'] && $parent['approved'] != 1) {
             api_error(400, 'parent_unapproved', 'Parent comment must be approved before replying.');
         }
-        if (!$unlimited && isset($parent['parentId']) && $parent['parentId'] !== null) {
+        if (!$rules['unlimitedReplies'] && isset($parent['parentId']) && $parent['parentId'] !== null) {
             api_error(400, 'depth_exceeded', 'Unlimited replies are disabled; only one level of nesting is permitted.');
         }
     }
@@ -360,7 +369,7 @@ $router->post('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $c
     }
 
     // Notify moderators of anything needing attention (best-effort, never fatal).
-    if ($cpClientId !== null && ($held || $moderateComments) && should_notify_moderators($cpClient, 'pending')) {
+    if ($cpClientId !== null && ($held || $rules['moderateComments']) && should_notify_moderators($cpClient, 'pending')) {
         notify_moderators(
             $cpClientId,
             'CommentsPress: a comment needs moderation',
@@ -368,12 +377,10 @@ $router->post('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $c
         );
     }
 
-    $review = getReview($newId);
-    if (is_array($review)) {
-        $review['held'] = $held;
-    }
-    api_send($review, 201);
-});
+    api_send(api_comment(array('held' => $held) + getReview($newId)), 201);
+};
+$router->post('/v1/pages/comments', $createComment);
+$router->post('/v1/pages/{slug}/comments', $createComment);
 
 $router->patch('/v1/comments/{id}', function ($params) {
     $user = api_current_user();
@@ -392,7 +399,11 @@ $router->patch('/v1/comments/{id}', function ($params) {
     }
     $result = updateUserComment($id, $text);
     if ($result === 1 || $result === 0) {
-        api_send(getReview($id), 200);
+        $review = getReview($id);
+        if (!$review) {
+            api_comment_missing(); // it or its page was deleted
+        }
+        api_send(api_comment($review), 200);
     }
     api_error(500, 'server_error', 'Error updating comment.');
 });
@@ -427,7 +438,7 @@ $router->post('/v1/comments/{id}/vote', function ($params) {
         api_comment_missing();
     }
     $score = voteComment($id, $user['id'], $value);
-    api_send(array('commentId' => $id, 'score' => $score, 'your_vote' => $value), 200);
+    api_send(array('comment_id' => $id, 'score' => $score, 'your_vote' => $value), 200);
 });
 
 $router->post('/v1/comments/{id}/flag', function ($params) {
@@ -440,8 +451,20 @@ $router->post('/v1/comments/{id}/flag', function ($params) {
     if (!isset($comment['id'])) {
         api_comment_missing();
     }
+    if (!is_string($message) || !preg_match('/^.{0,255}$/su', $message)) {
+        api_error(400, 'bad_request', 'message can be 255 characters at most.');
+    }
+    $flaggers = getCommentFlaggers($id);
+    if (in_array($user['id'], $flaggers, true)) {
+        api_send(array('status' => 'flagged'), 200); // once per person is enough
+    }
     $result = flagComment($id, $user['id'], $message, $type);
     if ($result >= 1) {
+        // The first report is worth an email, the ones after it are not.
+        $site = getClientById((string) getCommentClientId($id));
+        if (!$flaggers && $site && should_notify_moderators($site, 'flagged')) {
+            notify_moderators($site['id'], 'CommentsPress: a comment was reported', 'A reader reported a comment as ' . ($type === 'offensive' ? 'offensive' : 'spam') . '. It is under Flagged in the admin pages.');
+        }
         api_send(array('status' => 'flagged'), 201);
     }
     api_error(500, 'server_error', 'Error flagging comment.');
@@ -455,7 +478,7 @@ $router->get('/v1/moderation/queue', function ($params) use ($cpClientId) {
     if (!api_is_moderator($user, $cpClientId)) {
         api_moderator_only();
     }
-    $items = getUnapprovedReviews($cpClientId);
+    $items = array_map('api_comment', getUnapprovedReviews($cpClientId));
     api_send(array('data' => $items, 'meta' => array('total' => count($items))), 200);
 });
 
@@ -464,7 +487,7 @@ $router->get('/v1/moderation/flagged', function ($params) use ($cpClientId) {
     if (!api_is_moderator($user, $cpClientId)) {
         api_moderator_only();
     }
-    $items = getFlaggedComments($cpClientId);
+    $items = array_map('api_comment', getFlaggedComments($cpClientId));
     api_send(array('data' => $items, 'meta' => array('total' => count($items))), 200);
 });
 
@@ -535,7 +558,7 @@ $router->post('/v1/chat/threads', function () use ($cpClientId) {
     $email = isset($body['email']) ? trim((string) $body['email']) : null;
     $outcome = startThread($cpClientId, $email ?: null);
     if (isset($outcome['rowsChanged']) && $outcome['rowsChanged'] === 1) {
-        api_send(array('threadId' => $outcome['lastId']), 201);
+        api_send(array('thread_id' => $outcome['lastId']), 201);
     }
     api_error(500, 'server_error', 'Could not start conversation.');
 });
@@ -545,7 +568,7 @@ $router->get('/v1/chat/threads/{id}', function ($params) use ($cpClientId) {
     if (!$thread || ($cpClientId !== null && isset($thread['clientId']) && $thread['clientId'] !== null && $thread['clientId'] != $cpClientId)) {
         api_error(404, 'not_found', 'Conversation not found.');
     }
-    api_send(array('threadId' => $params['id'], 'messages' => getConversation($params['id'])), 200);
+    api_send(array('thread_id' => $params['id'], 'messages' => array_map('api_message', getConversation($params['id']))), 200);
 });
 
 $router->post('/v1/chat/threads/{id}/messages', function ($params) use ($cpClient, $cpClientId) {
@@ -580,7 +603,7 @@ $router->post('/v1/chat/threads/{id}/messages', function ($params) use ($cpClien
         }
     }
 
-    api_send(array('messages' => getConversation($threadId), 'botReply' => $botReply), 201);
+    api_send(array('messages' => array_map('api_message', getConversation($threadId)), 'bot_reply' => $botReply), 201);
 });
 
 $router->get('/v1/chat/threads', function () use ($cpClientId) {
@@ -589,7 +612,14 @@ $router->get('/v1/chat/threads', function () use ($cpClientId) {
     if (!api_is_moderator($user, $cpClientId)) {
         api_moderator_only();
     }
-    $threads = listThreads($cpClientId);
+    $threads = array_map(function ($thread) {
+        return array(
+            'id' => $thread['id'],
+            'email' => $thread['email'],
+            'created_at' => $thread['created_at'],
+            'message_count' => (int) $thread['messageCount'],
+        );
+    }, listThreads($cpClientId));
     api_send(array('data' => $threads, 'meta' => array('total' => count($threads))), 200);
 });
 

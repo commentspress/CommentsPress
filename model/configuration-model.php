@@ -77,6 +77,13 @@ function getConfigData($name)
     return $prodInfo;
 }
 
+/** Whether the API documentation at /docs/ is on. It is until an admin turns it off. */
+function apiDocsOn()
+{
+    $row = getConfigData('apiDocs');
+    return !$row || $row['data'] !== 'false';
+}
+
 function getConfig()
 {
     $db = acmeConnect();

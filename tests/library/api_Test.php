@@ -24,6 +24,16 @@ class api_Test extends TestCase
         );
     }
 
+    public function testPageNameComesFromThePathOrTheQuery()
+    {
+        $_GET['slug'] = '/2026/12/my-post/?p=1';
+        $fromQuery = api_page_slug(array());
+        $fromPath = api_page_slug(array('slug' => 'hello'));
+        unset($_GET['slug']);
+        $this->assertSame('/2026/12/my-post/?p=1', $fromQuery);
+        $this->assertSame('hello', $fromPath);
+    }
+
     public function testPaginateSlicesAndReportsTotal()
     {
         $all = array(1, 2, 3, 4, 5);
@@ -38,6 +48,35 @@ class api_Test extends TestCase
         $p = api_paginate(array(1, 2, 3), 0, 2);
         $this->assertSame(1, $p['page']);
         $this->assertSame(array(1, 2), $p['items']);
+    }
+
+    public function testACommentHasOneSetOfNamesAndRealTypes()
+    {
+        $row = array('id' => 'a', 'commentText' => 'Hi', 'parentId' => null, 'displayName' => 'Ana', 'approved' => '0', 'held' => false, 'created_at' => 'x');
+        $comment = api_comment($row + array('pageid' => 'p', 'children' => array(array('id' => 'b', 'commentText' => 'Yo', 'approved' => null))));
+        $this->assertSame(array(
+            'id' => 'a', 'body' => 'Hi', 'parent_id' => null, 'display_name' => 'Ana', 'approved' => false, 'held' => false, 'created_at' => 'x',
+            'children' => array(array('id' => 'b', 'body' => 'Yo', 'approved' => null)),
+        ), $comment);
+        $this->assertSame(
+            array('id' => 'u', 'display_name' => 'Ana', 'email' => 'a@example.com', 'client_level' => 3),
+            api_user(array('id' => 'u', 'displayName' => 'Ana', 'email' => 'a@example.com', 'clientLevel' => '3', 'password' => 'hash'))
+        );
+        $this->assertSame(
+            array('id' => 7, 'message' => 'Hi', 'from_moderator' => true, 'created_at' => 'x'),
+            api_message(array('id' => '7', 'message' => 'Hi', 'userId' => 'u', 'created_at' => 'x'))
+        );
+    }
+
+    public function testStoredYesAndNoBecomeBooleans()
+    {
+        foreach (array('1', 1, 'true', true) as $yes) {
+            $this->assertTrue(api_bool($yes));
+        }
+        foreach (array('0', 0, 'false', false, '') as $no) {
+            $this->assertFalse(api_bool($no));
+        }
+        $this->assertNull(api_bool(null));
     }
 
     public function testListEnvelopeMeta()

@@ -6,6 +6,10 @@
 
 Try the [demo](http://commentspress.atwebpages.com/). It is reset every three days.
 
+![Comments under an article: a guest form, a sign-in button and nested replies](./assets/screenshots/comments.png)
+
+![The admin's list of comments to review, with approve, reject and delete](./assets/screenshots/review.png)
+
 ## Table of Contents
 
 - [Quick start](#quick-start)
@@ -80,7 +84,7 @@ To keep the credentials in environment variables or `config/env.php`, copy `conf
 ## Configuration & deployment
 
 - **Database and mail** are stored in the `configuration` table (key/value) after install. You can edit them under **Admin → Settings**; keys without their own field are in the **All stored settings** list.
-- **Admin panel:** an account with `clientLevel` >= 2 lands on it after signing in. **Settings**, **Sites** and **Roles** need `clientLevel` 3. Sign-in provider credentials are under **Settings → Set up providers** (see below).
+- **Admin panel:** an account with `clientLevel` >= 2, or a moderator or admin role on a site, lands on it after signing in. **Settings**, **Sites** and **Roles** need `clientLevel` 3. Sign-in provider credentials are under **Settings → Set up providers** (see below).
 - **Mail:** the `app_mail_method` key decides how mail is sent: `disabled`, `mail` (PHP's mail function), `smtp` or `sendgrid`. The `mail_*` keys hold the server, account, From address and SendGrid key. **Save and send a test** under **Admin → Settings** sends a message to the contact form addresses. A site that needs something else can add its own `library/mailFunctions.php` defining `sendEmail($subject, $to, $msg)`; it is git-ignored and used when present.
 - **Password resets:** the sign-in page offers a reset link once mail is on and **Address of this site** (`site_url`) is set under **Admin → Settings**. New installs store the address themselves; after an upgrade, save it once.
 - **Deploy:** Copy the project to your host; exclude `assets`, `rest`, `mail` if not needed. Ensure `config/db.php` and `config/connections.php` are present and not committed (they are in `.gitignore`).
@@ -94,7 +98,7 @@ and the current app version lives in the `VERSION` file at the project root.
 - **Fresh install:** the install page creates the schema and records the version
   automatically — nothing extra to do.
 - **Upgrading an existing install:** after deploying new files, either run the
-  CLI or press **Update the database** on the admin dashboard:
+  CLI or press **Finish the upgrade** on the admin dashboard:
 
 ```bash
 php bin/migrate.php status   # show current / applied / pending migrations
@@ -142,7 +146,9 @@ curl https://your-host/api/v1/pages/hello/comments -H "X-Client-Key: <client api
 `superadmin` (account `clientLevel = 3`) who has full access to every client.
 Roles other than superadmin are **per client**, so a person can moderate blog1
 while being a plain user on blog2. Superadmins assign roles under
-**Admin → Roles**. Authorization checks use the hierarchy (e.g. a moderator or
+**Admin → Roles**. The admin pages show people only the sites they have a role on:
+a moderator gets **Comments**, **Flagged** and **Chats**, an admin also **Messages** and
+**Pages**. Authorization checks use the hierarchy (e.g. a moderator or
 above may reach the moderation endpoints for their client).
 
 **Moderation tools:**
@@ -152,10 +158,13 @@ above may reach the moderation endpoints for their client).
   `spamThreshold` are held (`approved = 0`). An external checker can be plugged
   in via `spam_register_checker()` (Akismet-compatible), which takes precedence
   over the local score.
-- **Flagged queue** — readers flag comments (`spam`/`offensive`); moderators
-  review them under **Admin → Flagged Comments** or `GET /api/v1/moderation/flagged`.
+- **Flagged queue** — signed-in readers report comments (`spam`/`offensive`) with the link
+  under each one; moderators review them under **Admin → Flagged Comments** or `GET /api/v1/moderation/flagged`.
+  Approving or rejecting a comment settles its reports.
 - **Bulk moderation** — `POST /api/v1/moderation/bulk` with `{ "ids": [...],
   "action": "approve"|"reject" }`.
+- **Blocking** — a superadmin can block an account under **Admin → Roles**. It is
+  signed out everywhere and cannot sign in until it is unblocked.
 - **Notifications** — moderators can be emailed about pending/flagged comments;
   toggle per client with the `notifyModerators` setting (flagged on, pending off
   by default). Delivery is best-effort and never blocks the request.
@@ -214,7 +223,7 @@ The login page shows a **Login with …** button for every configured provider. 
 
 ## Admin section
 
-- **/admin/** — the dashboard (requires login and `clientLevel` >= 2).
+- **/cp-manage/** — the dashboard, for accounts with `clientLevel` >= 2 or a moderator or admin role on a site.
 - **Comments**, **Flagged**, **Messages**, **Chats**, **Pages** — comments waiting for review, reported comments, contact messages, chat threads, and the pages comments belong to.
 - **Sites**, **Roles**, **Settings** (`clientLevel` 3) — the sites served and their embed code, who moderates what, and mail, sign-in providers and every other key in the `configuration` table.
 
@@ -320,8 +329,8 @@ select mixed-case columns.
 ## REST API v1
 
 A path-based, versioned JSON API is available under **`/api/v1`** (Apache
-rewrite via `api/.htaccess`; keep the legacy `?action=` endpoints for backward
-compatibility). Authentication uses JWT **Bearer** tokens.
+rewrite via `api/.htaccess`). Authentication uses JWT **Bearer** tokens. Names
+are snake_case in requests and answers, and a comment's text is `body` in both.
 
 | Method & path | Auth | Purpose |
 |---|---|---|
@@ -330,7 +339,8 @@ compatibility). Authentication uses JWT **Bearer** tokens.
 | `POST /api/v1/auth/refresh` | – | Exchange a refresh token for new tokens |
 | `GET /api/v1/me` | Bearer | Current user |
 | `GET /api/v1/pages/{slug}/comments` | optional | Nested comments; `?page=&per_page=&sort=oldest\|newest&max_depth=` |
-| `POST /api/v1/pages/{slug}/comments` | Bearer | Create a comment/reply (`body`, optional `parentId`) |
+| `POST /api/v1/pages/{slug}/comments` | Bearer | Create a comment/reply (`body`, optional `parent_id`) |
+| `GET`, `POST /api/v1/pages/comments?slug=` | as above | The same two, for page names with a slash in them |
 | `PATCH /api/v1/comments/{id}` | Bearer | Edit your comment |
 | `DELETE /api/v1/comments/{id}` | Bearer | Soft-delete (author or moderator) |
 | `POST /api/v1/comments/{id}/vote` | Bearer | Vote `-1\|0\|1`, returns score |
@@ -348,8 +358,9 @@ compatibility). Authentication uses JWT **Bearer** tokens.
 Interactive API docs are available at **/docs/** (e.g. `http://localhost:8000/docs/`).
 
 - **OpenAPI spec:** `docs/openapi.php` (OpenAPI 3.x).
-- **How to access:** Sign in, then open `/docs/` in your browser. The page loads Swagger UI from a CDN and displays the spec. All API endpoints (comments, users, form, conversations) are documented there, including paths, methods, request bodies, and JWT Bearer authentication.
+- **How to access:** Sign in, then open `/docs/` in your browser. The page loads Swagger UI from a CDN and displays the spec. All endpoints of `/api/v1` are documented there, including paths, methods, request bodies, and JWT Bearer authentication.
 - You can also use `/?action=docs` to redirect to `/docs/`.
+- **Turning it off:** Admin, Settings, API documentation. `/docs/` then answers 404 for everyone. The API itself keeps working.
 
 ## Embedding comments
 
@@ -364,11 +375,16 @@ Drop comments onto any page with a one-line loader (Disqus-style):
 ```
 
 - `data-client` — the client (tenant) **slug**; `data-slug` — the page id
-  (defaults to the current pathname); `data-host` — where CommentsPress is
+  (defaults to the path and query of the page, without tracking parameters such
+  as `utm_source`); `data-host` — where CommentsPress is
   installed, folder included (defaults to where the script was loaded from).
+- On a static site, put both tags in the layout for posts and leave `data-slug`
+  out. Each post then has its own thread, named after its address, so a post
+  that moves starts a new one.
 - The loader injects an **auto-resizing iframe** served by
   `/embed/comments.php`, which renders the nested thread from `/api/v1`, lets
-  readers sign in via the SSO **popup** flow, and posts comments/replies/votes.
+  readers sign in or create an account in a **popup**, with a password or a
+  provider, and posts comments/replies/votes.
 
 **Theming** is per client. `/embed/theme.css.php?client=<slug>` serves CSS
 custom properties built from the client's theme settings (accent/background/text
@@ -383,6 +399,7 @@ client (keys in the `settings` JSON of its row in `clients`): `chatbotMode` = `k
 or `webhook` (`chatbotWebhook` → your endpoint / LLM proxy, which returns
 `{ "reply": "…" }`). Visitor messages with no bot answer email the client's
 contact address; moderators read and join threads under **Admin → Chats**.
+Their answers show up in the open chat box within a few seconds.
 
 **Contact form:** `POST /api/v1/contact` with `{ email, subject, message }`
 (include an empty `website` honeypot field). Submissions are stored per client
@@ -392,10 +409,6 @@ and emailed to that client's `contactFormEmails`.
 `X-Client-Slug` header (or `?client=`), so a SPA can call `/api/v1` directly.
 See `examples/react/` and `examples/vue/` (headless, CDN, no build step) and
 `examples/iframe.html` (the loader).
-
-## Documentation
-
-See the `rest/` folder for example HTTP requests (comments, registration, contact forms).
 
 ## Requirements
 

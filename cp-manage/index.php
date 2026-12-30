@@ -17,6 +17,7 @@ if (!$action) {
 require_once '../config/connections.php';
 require_once '../library/functions.php';
 require_once '../library/migrator.php';
+require_once '../library/installer.php';
 require_once '../model/form-model.php';
 require_once '../model/accounts-model.php';
 require_once '../model/pages-model.php';
@@ -36,28 +37,46 @@ refreshUserSession();
 function admin_done($text, $action, $failed = false)
 {
     $_SESSION['message'] = '<p class="' . ($failed ? 'error' : 'notice') . '">' . htmlspecialchars($text) . '</p>';
-    cp_redirect(cp_url('admin/' . ($action !== '' ? '?action=' . $action : '')));
+    cp_redirect(cp_url('cp-manage/' . ($action !== '' ? '?action=' . $action : '')));
     exit;
 }
 
-if (!IsLoggedInAndHasAccess(2)) {
+if (!IsLoggedInAndHasAccess()) {
+    cp_redirect(cp_url('accounts/'));
+    exit;
+}
+$me = $_SESSION['clientData'];
+$mySites = adminSites($me);
+if ($mySites === array()) {
+    $_SESSION['message'] = "<p class='error'>Your account does not have access to that page.</p>";
     cp_redirect(cp_url('accounts/'));
     exit;
 }
 
-// Client switcher: superadmins may scope the dashboard to a client (or "all").
+// Client switcher: narrows the lists to one client. Superadmins may see "all".
 $switchClient = filter_input(INPUT_GET, 'adminClient', FILTER_SANITIZE_SPECIAL_CHARS);
 if ($switchClient !== null) {
     $_SESSION['adminClientId'] = $switchClient !== '' ? $switchClient : null;
 }
 $adminClientId = isset($_SESSION['adminClientId']) ? $_SESSION['adminClientId'] : null;
+// Without rights on the whole install it is always one of the account's own sites.
+if ($mySites !== null) {
+    if (!in_array($adminClientId, array_column($mySites, 'id'), true)) {
+        $adminClientId = $mySites[0]['id'];
+        $_SESSION['adminClientId'] = $adminClientId;
+    }
+    if ($action === 'upgradeDb' || !userCan($me, $adminClientId, adminActionRole($action))) {
+        cp_redirect(cp_url('cp-manage/'));
+        exit;
+    }
+}
 
 // Settings hold the signing secret and sign-in credentials, and the client list
 // holds API keys, so they are for superadmins only.
-$settingsActions = array('updateConfig', 'updateConfigData', 'addConfigData', 'saveMail', 'testEmail', 'sso', 'saveSsoSettings');
-$ownerActions = array_merge($settingsActions, array('clients', 'createClient', 'saveClient', 'roles', 'assignRole'));
+$settingsActions = array('updateConfig', 'updateConfigData', 'addConfigData', 'saveMail', 'testEmail', 'saveApiDocs', 'sso', 'saveSsoSettings');
+$ownerActions = array_merge($settingsActions, array('clients', 'createClient', 'saveClient', 'roles', 'assignRole', 'blockAccount'));
 if (in_array($action, $ownerActions, true) && !IsLoggedInAndHasAccess(3)) {
-    cp_redirect(cp_url('admin/'));
+    cp_redirect(cp_url('cp-manage/'));
     exit;
 }
 

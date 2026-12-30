@@ -66,7 +66,7 @@ embed_send_frame_headers($client);
 (function () {
   var CFG = { client: <?php echo json_encode($clientSlug); ?>, api: <?php echo json_encode(cp_url('api')); ?> };
   var $ = function (id) { return document.getElementById(id); };
-  var threadId = null;
+  var threadId = null, shown = 0, wait = 5000;
 
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
@@ -93,11 +93,23 @@ embed_send_frame_headers($client);
     var log=$('cp-chat-log'); log.innerHTML='';
     (list||[]).forEach(function(m){
       var d=document.createElement('div');
-      d.className='cp-msg'+(m.userId?'':' cp-bot');
+      d.className='cp-msg'+(m.from_moderator?'':' cp-bot');
       d.textContent=m.message;
       log.appendChild(d);
     });
     log.scrollTop=log.scrollHeight; postHeight();
+    shown=(list||[]).length; wait=5000;
+  }
+
+  // Ask for replies every 5 seconds, and less often the longer it stays quiet.
+  function poll(){
+    setTimeout(function(){
+      if(!threadId || document.hidden){ poll(); return; }
+      api('GET','/v1/chat/threads/'+encodeURIComponent(threadId)).then(function(res){
+        wait=Math.min(wait+1000,30000);
+        if(res.ok && res.body.messages.length>shown){ renderMessages(res.body.messages); }
+      }).catch(function(){}).then(poll);
+    }, wait);
   }
 
   function send(){
@@ -110,10 +122,12 @@ embed_send_frame_headers($client);
       });
     };
     if(threadId){ go(); }
-    else { api('POST','/v1/chat/threads',{}).then(function(res){ if(res.ok){threadId=res.body.threadId; go();} }); }
+    else { api('POST','/v1/chat/threads',{}).then(function(res){ if(res.ok){threadId=res.body.thread_id; go();} }); }
   }
 
   $('cp-chat-send').addEventListener('click', send);
+  document.addEventListener('visibilitychange', function(){ wait=5000; });
+  poll();
   // Show greeting if configured.
   api('GET','/v1/chat/config',null).then(function(res){
     if(res.ok && res.body.greeting){ addMsg(res.body.greeting, true); }

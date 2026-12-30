@@ -29,6 +29,7 @@ require_once '../model/pages-model.php';
 require_once '../model/reviews-model.php';
 require_once '../model/configuration-model.php';
 require_once '../model/clients-model.php';
+require_once '../model/roles-model.php';
 require_once '../library/sso.php';
 
 refreshUserSession();
@@ -36,8 +37,18 @@ refreshUserSession();
 /** Where a signed-in user starts. */
 function account_home()
 {
-    return cp_url((int) $_SESSION['clientData']['clientLevel'] >= 2 ? 'admin/' : 'accounts/');
+    return cp_url(opensAdmin($_SESSION['clientData']) ? 'cp-manage/' : 'accounts/');
 }
+
+/** Hand the sign-in to the embedded comments that opened this window, and end. */
+function finish_popup(array $client)
+{
+    unset($client['password']);
+    echo ssoPopupResponseHtml(array('type' => 'cp-sso', 'ok' => true, 'token' => getJwtToken($client), 'user' => $client));
+    exit;
+}
+
+$popup = filter_input(INPUT_POST, 'popup') !== null || filter_input(INPUT_GET, 'popup') !== null;
 
 $directoryURI = $_SERVER['REQUEST_URI'];
 
@@ -110,11 +121,11 @@ if ($action === 'oauth_callback') {
     if (!$clientData) {
         $ssoFail('Could not create or find your account.');
     }
+    if (accountBlocked(getClient($clientData['email']))) {
+        $ssoFail('This account is blocked.');
+    }
     if ($mode === 'popup') {
-        // Hand a bearer token back to the opening window/iframe (see M7 embeds).
-        $token = getJwtToken($clientData);
-        echo ssoPopupResponseHtml(array('type' => 'cp-sso', 'ok' => true, 'token' => $token, 'user' => $clientData));
-        exit;
+        finish_popup($clientData);
     }
     startUserSession(getClient($clientData['email']), true);
     cp_redirect(account_home());
@@ -169,7 +180,7 @@ switch ($action) {
                         'samesite' => 'Lax',
                     ));
                     $_SESSION['message'] = '<p>Thanks for registering, ' . htmlspecialchars($clientDisplayName) . '. Please sign in with your email and password.</p>';
-                    cp_redirect(cp_url(LOGIN_PAGE));
+                    cp_redirect(cp_url(LOGIN_PAGE . ($popup ? '&popup=1' : '')));
                     exit;
                 } else {
                     $_SESSION['message'] = '<p class="error">Sorry, ' . htmlspecialchars($clientDisplayName) . ', but the registration failed. Please try again.</p>';
@@ -185,6 +196,9 @@ switch ($action) {
         }
         break;
     case 'login':
+        if ($popup && isset($_SESSION['loggedin'])) {
+            finish_popup($_SESSION['clientData']);
+        }
         include '../view/login.php';
         break;
 
@@ -227,6 +241,9 @@ switch ($action) {
 
         // A valid user exists, log them in
         login_succeeded($attempts, $clientEmail, $ip);
+        if ($popup) {
+            finish_popup($clientData);
+        }
         startUserSession($clientData);
         cp_redirect(account_home());
         exit;
@@ -254,7 +271,7 @@ switch ($action) {
             exit;
         }
         $clientData = getClient($clientEmail);
-        if ($clientData && !sendEmail('Reset your password', $clientData['email'], password_reset_message($clientData, password_reset_site()))) {
+        if ($clientData && !accountBlocked($clientData) && !sendEmail('Reset your password', $clientData['email'], password_reset_message($clientData, password_reset_site()))) {
             error_log('CommentsPress: a password reset email was not sent.');
         }
         // The same answer either way, so this page does not tell who has an account.

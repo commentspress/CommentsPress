@@ -36,10 +36,9 @@ class DocsRoute_Test extends TestCase
         include $specPath;
         $content = ob_get_clean();
         $this->assertStringContainsString('paths:', $content);
-        $this->assertStringContainsString('/comments/', $content);
-        $this->assertStringContainsString('/form/', $content);
-        $this->assertStringContainsString('/users/', $content);
-        $this->assertStringContainsString('/conversations/', $content);
+        $this->assertStringContainsString("\n  /api/v1/pages/{slug}/comments:", $content);
+        $this->assertStringContainsString("\n  /api/v1/auth/login:", $content);
+        $this->assertStringNotContainsString("\n  /comments/:", $content);
     }
 
     public function testDocsIndexFileExists()

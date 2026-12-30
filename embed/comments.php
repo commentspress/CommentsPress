@@ -56,7 +56,8 @@ $cfg = array(
     'client'    => $clientSlug,
     'slug'      => $pageSlug,
     'api'       => cp_url('api'),
-    'login'     => cp_url('accounts/?action=oauth_start&mode=popup&provider='),
+    'login'     => cp_url('accounts/?action=login&popup=1'),
+    'sso'       => cp_url('accounts/?action=oauth_start&mode=popup&provider='),
     'providers' => $providers,
     'anonymous' => function_exists('clientSettingBool') ? clientSettingBool($client, 'anonymousComments', false) : false,
 );
@@ -109,7 +110,10 @@ $cfg = array(
     var sep = path.indexOf('?') !== -1 ? '&' : '?';
     return fetch(CFG.api + path + sep + 'client=' + encodeURIComponent(CFG.client), {
       method: method, headers: headers, body: body ? JSON.stringify(body) : undefined
-    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); });
+    }).then(function (r) {
+      if (r.status === 401 && token) { signOut(); }
+      return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; });
+    });
   }
 
   function renderComment(c) {
@@ -117,13 +121,14 @@ $cfg = array(
     el.className = 'cp-comment';
     var voted = '';
     el.innerHTML =
-      '<div><strong>' + esc(c.displayName || 'User') + '</strong> ' +
+      '<div><strong>' + esc(c.display_name || 'User') + '</strong> ' +
       '<span class="cp-muted">' + esc(c.created_at || '') + '</span></div>' +
-      '<div>' + esc(c.commentText) + '</div>' +
+      '<div>' + esc(c.body) + '</div>' +
       '<div class="cp-muted">' +
         (token ? '<a href="#" data-vote="1" data-id="' + esc(c.id) + '">▲</a> ' +
                  '<a href="#" data-vote="-1" data-id="' + esc(c.id) + '">▼</a> · ' +
-                 '<a href="#" data-reply="' + esc(c.id) + '">reply</a>' : '') +
+                 '<a href="#" data-reply="' + esc(c.id) + '">reply</a> · ' +
+                 '<a href="#" data-report="' + esc(c.id) + '">report</a>' : '') +
       '</div>' +
       '<div class="cp-reply" data-replybox="' + esc(c.id) + '"></div>';
     if (c.children && c.children.length) {
@@ -145,23 +150,71 @@ $cfg = array(
       } else if (t.dataset.reply) {
         ev.preventDefault();
         showReply(t.dataset.reply);
+      } else if (t.dataset.report) {
+        ev.preventDefault();
+        showReport(t.dataset.report);
       }
     });
   }
 
+  // The box under a comment holds a reply or a report. The link that opened it
+  // closes it, unless something is written there.
+  function openBox(id, kind) {
+    var box = document.querySelector('[data-replybox="' + id + '"]');
+    if (!box) return null;
+    var written = Array.prototype.some.call(box.querySelectorAll('textarea, input[name=message]'), function (f) { return f.value.trim(); });
+    if (written) return null;
+    var same = box.dataset.kind === kind && box.firstChild;
+    box.innerHTML = '';
+    box.dataset.kind = kind;
+    postHeight();
+    return same ? null : box;
+  }
+
+  function showReport(id) {
+    var box = openBox(id, 'report');
+    if (!box) return;
+    box.innerHTML = '<form><p><label><input type="radio" name="type" value="spam" checked> Spam</label> ' +
+                    '<label><input type="radio" name="type" value="offensive"> Offensive</label></p>' +
+                    '<input class="cp-input" name="message" maxlength="255" style="width:100%;" aria-label="What is wrong with it (optional)" placeholder="What is wrong with it (optional)">' +
+                    '<div style="margin-top:6px;"><button class="cp-btn">Report</button></div></form>';
+    box.querySelector('form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var f = ev.target;
+      f.querySelector('button').disabled = true;
+      api('POST', '/v1/comments/' + encodeURIComponent(id) + '/flag', { type: f.elements.type.value, message: f.elements.message.value.trim() })
+        .then(function (res) {
+          box.innerHTML = '<p class="cp-muted" role="status"></p>';
+          box.firstChild.textContent = res.ok ? 'Thank you. A moderator will look at it.' : ((res.body && res.body.error) ? res.body.error.message : 'The report was not sent.');
+          postHeight();
+        }).catch(function () {
+          f.querySelector('button').disabled = false;
+          $('cp-status').textContent = 'The report was not sent. Try again.';
+        });
+    });
+    box.querySelector('input').focus();
+    postHeight();
+  }
+
   function showReply(parentId) {
-    var box = document.querySelector('[data-replybox="' + parentId + '"]');
-    if (!box || box.firstChild) return;
+    var box = openBox(parentId, 'reply');
+    if (!box) return;
     box.innerHTML = '<textarea class="cp-input" rows="2" placeholder="Reply…"></textarea>' +
                     '<div><button class="cp-btn">Reply</button></div>';
     box.querySelector('button').addEventListener('click', function () {
       var txt = box.querySelector('textarea').value.trim();
       if (!txt) return;
-      api('POST', '/v1/pages/' + encodeURIComponent(CFG.slug) + '/comments', { body: txt, parentId: parentId }).then(function () {
+      api('POST', '/v1/pages/comments?slug=' + encodeURIComponent(CFG.slug), { body: txt, parent_id: parentId }).then(function () {
         box.innerHTML = ''; load();
       });
     });
     postHeight();
+  }
+
+  function signOut() {
+    token = null;
+    try { localStorage.removeItem(TOKEN_KEY); } catch (x) {}
+    renderAuth();
   }
 
   function renderAuth() {
@@ -170,22 +223,19 @@ $cfg = array(
       a.innerHTML = '<a href="#" id="cp-logout" class="cp-muted">Sign out</a>';
       $('cp-form').style.display = 'block';
       $('cp-logout').addEventListener('click', function (e) {
-        e.preventDefault(); token = null;
-        try { localStorage.removeItem(TOKEN_KEY); } catch (x) {}
-        renderAuth();
+        e.preventDefault(); signOut();
       });
     } else {
       // Not signed in: offer the guest form when the client allows anonymous
-      // comments, plus any configured SSO providers.
+      // comments, and signing in with a password or a configured provider.
       $('cp-form').style.display = CFG.anonymous ? 'block' : 'none';
       $('cp-anon-fields').style.display = CFG.anonymous ? 'block' : 'none';
       var html = '';
       if (CFG.anonymous) { html += '<span class="cp-muted">Comment as a guest, or sign in:</span> '; }
-      else if (CFG.providers.length) { html += '<span class="cp-muted">Sign in to comment:</span> '; }
+      html += '<button class="cp-btn cp-login" data-provider="">' + (CFG.anonymous ? 'Sign in' : 'Sign in to comment') + '</button> ';
       CFG.providers.forEach(function (p) {
         html += '<button class="cp-btn cp-login" data-provider="' + esc(p.id) + '">' + esc(p.label) + '</button> ';
       });
-      if (!CFG.providers.length && !CFG.anonymous) { html += '<span class="cp-muted">(commenting is disabled)</span>'; }
       a.innerHTML = html;
       Array.prototype.forEach.call(a.querySelectorAll('.cp-login'), function (btn) {
         btn.addEventListener('click', function () { openLogin(btn.dataset.provider); });
@@ -195,8 +245,9 @@ $cfg = array(
   }
 
   function openLogin(provider) {
-    var url = CFG.login + encodeURIComponent(provider) +
-              '&client=' + encodeURIComponent(CFG.client);
+    var url = provider
+      ? CFG.sso + encodeURIComponent(provider) + '&client=' + encodeURIComponent(CFG.client)
+      : CFG.login;
     window.open(url, 'cp_login', 'width=520,height=640');
   }
 
@@ -211,7 +262,7 @@ $cfg = array(
   });
 
   function load() {
-    api('GET', '/v1/pages/' + encodeURIComponent(CFG.slug) + '/comments?per_page=100').then(function (res) {
+    api('GET', '/v1/pages/comments?per_page=100&slug=' + encodeURIComponent(CFG.slug)).then(function (res) {
       var wrap = $('cp-threads');
       wrap.innerHTML = '';
       var list = (res.body && res.body.data) ? res.body.data : [];
@@ -231,7 +282,7 @@ $cfg = array(
       payload.email = $('cp-email').value.trim();
       if (!payload.name || !payload.email) { $('cp-status').textContent = 'Name and email are required to comment as a guest.'; return; }
     }
-    api('POST', '/v1/pages/' + encodeURIComponent(CFG.slug) + '/comments', payload).then(function (res) {
+    api('POST', '/v1/pages/comments?slug=' + encodeURIComponent(CFG.slug), payload).then(function (res) {
       if (res.ok) { $('cp-text').value = ''; load(); }
       else { $('cp-status').textContent = (res.body && res.body.error) ? res.body.error.message : 'Error posting.'; }
     });
@@ -239,6 +290,7 @@ $cfg = array(
 
   bindActions();
   renderAuth();
+  if (token) { api('GET', '/v1/me'); }  // signs out here when the sign-in has run out
   load();
   window.addEventListener('resize', postHeight);
   setInterval(postHeight, 1500);

@@ -10,7 +10,7 @@ if (!count($reviewArray)) { ?>
 <?php }
 foreach ($reviewArray as $review) {
     $rejected = $review['approved'] !== null && $review['approved'] !== ''; ?>
-  <form class="card" action="<?php echo cp_url('admin/'); ?>" method="post">
+  <form class="card" action="<?php echo cp_url('cp-manage/'); ?>" method="post">
     <input type="hidden" name="action" value="moderateComment">
     <input type="hidden" name="id" value="<?php echo cp_e($review['id']); ?>">
     <p class="meta"><strong><?php echo cp_e($review['displayName'] !== null ? $review['displayName'] : 'Deleted account'); ?></strong><?php echo $review['guestEmail'] !== null ? ' (guest, ' . cp_e($review['guestEmail']) . ')' : ''; ?> on <strong><?php echo cp_e($review['slug']); ?></strong>, <?php echo cp_date($review['created_at']); ?>

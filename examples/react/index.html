@@ -33,17 +33,50 @@
       const sep = path.includes('?') ? '&' : '?';
       return fetch(HOST + '/api/v1' + path + sep + 'client=' + encodeURIComponent(CLIENT), {
         method, headers, body: body ? JSON.stringify(body) : undefined
-      }).then(r => r.json());
+      }).then(r => r.json()).then(j => { if (j.error) throw new Error(j.error.message); return j; });
     }
 
-    function Comment({ node }) {
+    function SignIn({ onToken }) {
+      const [error, setError] = React.useState('');
+      function submit(e) {
+        e.preventDefault();
+        const form = new FormData(e.target);
+        api('POST', '/auth/login', { email: form.get('email'), password: form.get('password') })
+          .then(res => onToken(res.access_token))
+          .catch(err => setError(err.message));
+      }
+      return (
+        <form onSubmit={submit}>
+          <label>Email <input name="email" type="email" autoComplete="username" required /></label>{' '}
+          <label>Password <input name="password" type="password" autoComplete="current-password" required /></label>{' '}
+          <button>Sign in</button>
+          {error && <p role="alert">{error}</p>}
+          <p className="muted">No account yet? <a href={HOST + '/accounts/?action=registration'}>Create one</a></p>
+        </form>
+      );
+    }
+
+    function Write({ label, onPost }) {
+      const [draft, setDraft] = React.useState('');
+      return (
+        <div>
+          <textarea rows="3" aria-label={label} value={draft} onChange={e => setDraft(e.target.value)} />
+          <button onClick={() => draft.trim() && onPost(draft).then(ok => ok && setDraft(''))}>{label}</button>
+        </div>
+      );
+    }
+
+    function Comment({ node, onReply }) {
+      const [open, setOpen] = React.useState(false);
       return (
         <div className="comment">
-          <div><strong>{node.displayName || 'User'}</strong> <span className="muted">{node.created_at}</span></div>
-          <div>{node.commentText}</div>
+          <div><strong>{node.display_name || 'User'}</strong> <span className="muted">{node.created_at}</span></div>
+          <div>{node.body}</div>
+          {onReply && !open && <button onClick={() => setOpen(true)}>Reply</button>}
+          {onReply && open && <Write label="Post reply" onPost={text => onReply(text, node.id).then(ok => { if (ok) setOpen(false); return ok; })} />}
           {node.children && node.children.length > 0 && (
             <div className="children">
-              {node.children.map(k => <Comment key={k.id} node={k} />)}
+              {node.children.map(k => <Comment key={k.id} node={k} onReply={onReply} />)}
             </div>
           )}
         </div>
@@ -53,8 +86,13 @@
     function App() {
       const [comments, setComments] = React.useState([]);
       const [status, setStatus] = React.useState('Loading…');
-      const [draft, setDraft] = React.useState('');
       const [token, setToken] = React.useState(() => localStorage.getItem('cp_token_' + CLIENT));
+
+      function remember(value) {
+        if (value) localStorage.setItem('cp_token_' + CLIENT, value);
+        else localStorage.removeItem('cp_token_' + CLIENT);
+        setToken(value);
+      }
 
       const load = React.useCallback(() => {
         api('GET', '/pages/' + encodeURIComponent(SLUG) + '/comments?per_page=100', null, token)
@@ -64,25 +102,22 @@
 
       React.useEffect(() => { load(); }, [load]);
 
-      function post() {
-        if (!draft.trim()) return;
-        api('POST', '/pages/' + encodeURIComponent(SLUG) + '/comments', { body: draft }, token)
-          .then(() => { setDraft(''); load(); });
+      function post(body, parentId) {
+        return api('POST', '/pages/' + encodeURIComponent(SLUG) + '/comments', { body, parent_id: parentId }, token)
+          .then(() => { load(); return true; })
+          .catch(err => { setStatus(err.message); return false; });
       }
 
       return (
         <div>
           {token ? (
             <div>
-              <textarea rows="3" value={draft} onChange={e => setDraft(e.target.value)} placeholder="Add a comment…" />
-              <div>
-                <button onClick={post}>Post</button>{' '}
-                <a href="#" onClick={e => { e.preventDefault(); localStorage.removeItem('cp_token_' + CLIENT); setToken(null); }}>sign out</a>
-              </div>
+              <Write label="Post comment" onPost={post} />
+              <button onClick={() => remember(null)}>Sign out</button>
             </div>
-          ) : <p className="muted">Sign in on the CommentsPress site to obtain a token; read-only here when signed out.</p>}
-          {status && <p className="muted">{status}</p>}
-          {comments.map(c => <Comment key={c.id} node={c} />)}
+          ) : <SignIn onToken={remember} />}
+          {status && <p className="muted" role="status">{status}</p>}
+          {comments.map(c => <Comment key={c.id} node={c} onReply={token ? post : null} />)}
         </div>
       );
     }

@@ -2,7 +2,7 @@
 # The patterns are relative to this folder, so they hold in a subfolder install.
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^(bin|common|config|library|mail|migrations|model|rest|sql|tests|vendor|view)(/|$) - [F,L]
+    RewriteRule ^(bin|common|config|library|mail|migrations|model|sql|tests|vendor|view)(/|$) - [F,L]
 </IfModule>
 
 # Database files, dependency manifests, and the files that tell which version runs.

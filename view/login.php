@@ -8,6 +8,7 @@ $ssoEnabled = function_exists('ssoEnabledProviders') ? ssoEnabledProviders() : a
 ?>
 <form class="card" action="<?php echo cp_url('accounts/'); ?>" method="post">
   <input type="hidden" name="action" value="login_user">
+  <?php if ($popup) { ?><input type="hidden" name="popup" value="1"><?php } ?>
   <?php
   cp_field('clientEmail', 'Email', isset($clientEmail) ? $clientEmail : '', array('type' => 'email', 'autocomplete' => 'username', 'required' => true));
   cp_field('clientPassword', 'Password', '', array('type' => 'password', 'autocomplete' => 'current-password', 'required' => true));
@@ -19,12 +20,12 @@ $ssoEnabled = function_exists('ssoEnabledProviders') ? ssoEnabledProviders() : a
     echo '<p class="actions">';
     foreach ($ssoEnabled as $providerId) {
         $label = isset($labels[$providerId]['label']) ? $labels[$providerId]['label'] : ucfirst($providerId);
-        echo '<a class="btn plain" href="' . cp_url('accounts/?action=oauth_start&provider=' . urlencode($providerId)) . '">Sign in with ' . cp_e($label) . '</a>';
+        echo '<a class="btn plain" href="' . cp_url('accounts/?action=oauth_start&provider=' . urlencode($providerId) . ($popup ? '&mode=popup' : '')) . '">Sign in with ' . cp_e($label) . '</a>';
     }
     echo '</p>';
 } ?>
 <?php if (password_reset_available()) { ?>
 <p><a href="<?php echo cp_url('accounts/?action=forgotPassword'); ?>">Forgot your password?</a></p>
 <?php } ?>
-<p>No account yet? <a href="<?php echo cp_url('accounts/?action=registration'); ?>">Create one</a></p>
+<p>No account yet? <a href="<?php echo cp_url('accounts/?action=registration' . ($popup ? '&popup=1' : '')); ?>">Create one</a></p>
 <?php page_end();

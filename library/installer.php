@@ -472,3 +472,49 @@ if (!function_exists('installer_refresh_connections')) {
         return file_put_contents($path, $next) !== false;
     }
 }
+
+if (!function_exists('installer_old_files')) {
+    /**
+     * Pages of earlier releases that this one no longer has. An upgrade copies
+     * the new files over the old ones, so these stay and keep running. Files
+     * count only when the index page beside them is ours, since a site around
+     * this one may have a folder of the same name.
+     *
+     * @param string $root folder of the app
+     * @return string[] the ones that are there, index pages last
+     */
+    function installer_old_files($root)
+    {
+        $old = array(
+            'admin/index.php' => array('admin/accounts.php', 'admin/settings.php'),
+            'comments/index.php' => array(),
+            'conversations/index.php' => array(),
+            'form/index.php' => array(),
+            'users/index.php' => array(),
+            'examples/index.html' => array('examples/vue.html', 'examples/js/index.js', 'examples/js/vue.js', 'examples/css/remark.css', 'examples/css/styles.css'),
+        );
+        $found = array();
+        foreach ($old as $index => $others) {
+            if (is_file("$root/$index") && preg_match('#library/functions\.php|CommentPress Example#', (string) file_get_contents("$root/$index"))) {
+                $found = array_merge($found, $others, array($index));
+            }
+        }
+        return array_values(array_filter($found, function ($file) use ($root) {
+            return is_file("$root/$file");
+        }));
+    }
+
+    /**
+     * Delete those pages, and their folders when nothing else is in them.
+     *
+     * @return string[] files that could not be deleted
+     */
+    function installer_remove_old_files($root)
+    {
+        foreach (installer_old_files($root) as $file) {
+            @unlink("$root/$file");
+            @rmdir(dirname("$root/$file"));
+        }
+        return installer_old_files($root);
+    }
+}
