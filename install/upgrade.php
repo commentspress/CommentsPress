@@ -37,13 +37,14 @@ try {
         }
         $applied[] = $r['version'] . '_' . $r['name'] . ' [' . $r['status'] . ']';
     }
-    $version = migrator_current_version($db) ?: 'unknown';
     if ($isCli) {
+        $version = migrator_current_version($db) ?: 'unknown';
         echo "Upgrade complete. Schema at {$version}. " . (empty($applied) ? "Already up to date.\n" : count($applied) . " migration(s).\n");
         exit(0);
     }
     header('Content-Type: application/json');
-    echo json_encode(array('status' => 'ok', 'version' => $version, 'applied' => $applied));
+    // Anyone can open this page, so it does not say which version runs.
+    echo json_encode(array('status' => 'ok'));
 } catch (\Throwable $e) {
     if ($isCli) { fwrite(STDERR, $e->getMessage() . "\n"); exit(1); }
     error_log('CommentsPress upgrade: ' . $e->getMessage());

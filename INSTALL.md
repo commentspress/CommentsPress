@@ -117,6 +117,7 @@ php -d phar.readonly=0 bin\package.php --format=tar
   URIs and each client's `allowedOrigins`.
 - The bundled `.htaccess` stops Apache and LiteSpeed from serving the code,
   configuration and data folders (`config/`, `library/`, `sql/`, `vendor/` and
-  the rest) and any SQLite file. Other web servers ignore it: on nginx, deny
-  those folders in the server block, and keep a SQLite database outside the
-  web root.
+  the rest), any SQLite file, `VERSION` and the `.md` files. Other web servers
+  ignore it: on nginx, deny those in the server block, and keep a SQLite
+  database outside the web root.
+- The version is shown only to signed-in people with a role on some site.

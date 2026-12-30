@@ -284,16 +284,14 @@ $router->post('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $c
         if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             api_error(400, 'bad_request', 'Anonymous comments require a name and a valid email.');
         }
-        // A guest only types an address, so it can't be enough to post under a moderator's name.
-        $owner = getClient($email);
-        if ($owner && isset($owner['id']) && userCan($owner, $cpClientId, 'author')) {
-            api_error(403, 'sign_in_required', 'Sign in to comment with this email address.');
+        // A guest only types an address, so it never makes them its owner. The
+        // site decides whether an account's address may be typed at all; one of
+        // an author or above may not.
+        $owner = findAccountByEmail($email);
+        if ($owner && (clientSettingBool($cpClient, 'registeredEmailsSignIn', false) || userCan($owner, $cpClientId, 'author'))) {
+            api_error(403, 'sign_in_required', 'This email address has an account. Sign in to comment, or use another address.');
         }
-        $author = findOrCreateUserByEmail($email, $name);
-        if (!$author || !isset($author['id'])) {
-            api_error(500, 'server_error', 'Could not create guest author.');
-        }
-        $userId = $author['id'];
+        $userId = findOrCreateGuest($email, $name);
     }
 
     $pageData = getPageStatus($slug, $cpClientId);
@@ -609,12 +607,15 @@ $router->post('/v1/contact', function () use ($cpClient, $cpClientId) {
 // ---------------------------------------------------------------------------
 // API root — capability discovery
 // ---------------------------------------------------------------------------
-$router->get('/', function () {
-    api_send(array('name' => 'CommentsPress API', 'version' => defined('APP_VERSION') ? APP_VERSION : null, 'api' => 'v1'), 200);
-});
-$router->get('/v1', function () {
-    api_send(array('name' => 'CommentsPress API', 'version' => defined('APP_VERSION') ? APP_VERSION : null, 'api' => 'v1'), 200);
-});
+$apiRoot = function () {
+    $root = array('name' => 'CommentsPress API', 'api' => 'v1');
+    if (userSeesVersion(api_current_user(true))) {
+        $root['version'] = APP_VERSION;
+    }
+    api_send($root, 200);
+};
+$router->get('/', $apiRoot);
+$router->get('/v1', $apiRoot);
 
 // ---------------------------------------------------------------------------
 // Rate limiting for writes, then dispatch
