@@ -7,7 +7,7 @@ if (!defined('APP_INIT')) {
 function getConversation($conversationId)
 {
     $db = acmeConnect();
-    $sql = 'SELECT c.* FROM conversations c WHERE c.threadId = :id';
+    $sql = 'SELECT c.* FROM conversations c WHERE c.threadId = :id ORDER BY c.id';
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':id', $conversationId, PDO::PARAM_STR);
     $stmt->execute();
