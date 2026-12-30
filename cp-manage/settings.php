@@ -54,6 +54,11 @@ switch ($action) {
         }
         admin_done('The test email was not sent. Email is off, or the settings are wrong. The server log has the reason.', 'updateConfig', true);
         break;
+    case 'saveApiDocs':
+        $on = (bool) filter_input(INPUT_POST, 'apiDocs');
+        setConfigValue('apiDocs', $on ? 'true' : 'false');
+        admin_done($on ? 'The API documentation is on.' : 'The API documentation is off.', 'updateConfig');
+        break;
     case 'updateConfigData':
     case 'addConfigData':
         $configInput = array(

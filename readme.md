@@ -360,6 +360,7 @@ Interactive API docs are available at **/docs/** (e.g. `http://localhost:8000/do
 - **OpenAPI spec:** `docs/openapi.php` (OpenAPI 3.x).
 - **How to access:** Sign in, then open `/docs/` in your browser. The page loads Swagger UI from a CDN and displays the spec. All endpoints of `/api/v1` are documented there, including paths, methods, request bodies, and JWT Bearer authentication.
 - You can also use `/?action=docs` to redirect to `/docs/`.
+- **Turning it off:** Admin, Settings, API documentation. `/docs/` then answers 404 for everyone. The API itself keeps working.
 
 ## Embedding comments
 
