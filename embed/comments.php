@@ -161,7 +161,7 @@ $cfg = array(
     box.querySelector('button').addEventListener('click', function () {
       var txt = box.querySelector('textarea').value.trim();
       if (!txt) return;
-      api('POST', '/v1/pages/' + encodeURIComponent(CFG.slug) + '/comments', { body: txt, parentId: parentId }).then(function () {
+      api('POST', '/v1/pages/comments?slug=' + encodeURIComponent(CFG.slug), { body: txt, parentId: parentId }).then(function () {
         box.innerHTML = ''; load();
       });
     });
@@ -219,7 +219,7 @@ $cfg = array(
   });
 
   function load() {
-    api('GET', '/v1/pages/' + encodeURIComponent(CFG.slug) + '/comments?per_page=100').then(function (res) {
+    api('GET', '/v1/pages/comments?per_page=100&slug=' + encodeURIComponent(CFG.slug)).then(function (res) {
       var wrap = $('cp-threads');
       wrap.innerHTML = '';
       var list = (res.body && res.body.data) ? res.body.data : [];
@@ -239,7 +239,7 @@ $cfg = array(
       payload.email = $('cp-email').value.trim();
       if (!payload.name || !payload.email) { $('cp-status').textContent = 'Name and email are required to comment as a guest.'; return; }
     }
-    api('POST', '/v1/pages/' + encodeURIComponent(CFG.slug) + '/comments', payload).then(function (res) {
+    api('POST', '/v1/pages/comments?slug=' + encodeURIComponent(CFG.slug), payload).then(function (res) {
       if (res.ok) { $('cp-text').value = ''; load(); }
       else { $('cp-status').textContent = (res.body && res.body.error) ? res.body.error.message : 'Error posting.'; }
     });

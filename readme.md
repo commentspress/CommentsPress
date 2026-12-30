@@ -333,6 +333,7 @@ compatibility). Authentication uses JWT **Bearer** tokens.
 | `GET /api/v1/me` | Bearer | Current user |
 | `GET /api/v1/pages/{slug}/comments` | optional | Nested comments; `?page=&per_page=&sort=oldest\|newest&max_depth=` |
 | `POST /api/v1/pages/{slug}/comments` | Bearer | Create a comment/reply (`body`, optional `parentId`) |
+| `GET`, `POST /api/v1/pages/comments?slug=` | as above | The same two, for page names with a slash in them |
 | `PATCH /api/v1/comments/{id}` | Bearer | Edit your comment |
 | `DELETE /api/v1/comments/{id}` | Bearer | Soft-delete (author or moderator) |
 | `POST /api/v1/comments/{id}/vote` | Bearer | Vote `-1\|0\|1`, returns score |
