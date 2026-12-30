@@ -157,6 +157,7 @@ INSERT INTO `configuration` (`name`, `data`) VALUES ('facebookToken', '');
 INSERT INTO `configuration` (`name`, `data`) VALUES ('app_secret', '[[cp_secret]]');
 INSERT INTO `configuration` (`name`, `data`) VALUES ('app_mail_method', 'mail');
 INSERT INTO `configuration` (`name`, `data`) VALUES ('mail_from', '[[cp_email]]');
+INSERT INTO `configuration` (`name`, `data`) VALUES ('site_url', '[[softurl]]');
 INSERT INTO `clients` (`id`, `name`, `slug`, `apiKey`, `allowedOrigins`, `settings`) VALUES ('[[cp_client_id]]', 'Default', 'default', '[[cp_client_key]]', '*', '{\"anonymousComments\":false,\"moderateComments\":false,\"unlimitedReplies\":false,\"theme\":\"default\",\"locale\":\"en\"}');
 INSERT INTO `users` (`id`, `email`, `displayName`, `password`, `clientLevel`) VALUES ('[[cp_admin_id]]', '[[cp_email]]', '[[cp_name]]', '[[admin_pass]]', '3');
 INSERT INTO `schema_version` (`version`, `name`) VALUES ('0001', 'init');

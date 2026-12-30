@@ -97,6 +97,7 @@ return array(
 - **Database and mail** are stored in the `configuration` table (key/value) after install. You can edit them under **Admin → Settings**; keys without their own field are in the **All stored settings** list.
 - **Admin panel:** an account with `clientLevel` >= 2 lands on it after signing in. **Settings**, **Sites** and **Roles** need `clientLevel` 3. Sign-in provider credentials are under **Settings → Set up providers** (see below).
 - **Mail:** the `app_mail_method` key decides how mail is sent: `disabled`, `mail` (PHP's mail function), `smtp` or `sendgrid`. The `mail_*` keys hold the server, account, From address and SendGrid key. **Save and send a test** under **Admin → Settings** sends a message to the contact form addresses. A site that needs something else can add its own `library/mailFunctions.php` defining `sendEmail($subject, $to, $msg)`; it is git-ignored and used when present.
+- **Password resets:** the sign-in page offers a reset link once mail is on and **Address of this site** (`site_url`) is set under **Admin → Settings**. New installs store the address themselves; after an upgrade, save it once.
 - **Deploy:** Copy the project to your host; exclude `assets`, `rest`, `mail` if not needed. Ensure `config/db.php` and `config/connections.php` are present and not committed (they are in `.gitignore`).
 
 ## Database migrations & versioning
@@ -228,7 +229,7 @@ The login page shows a **Login with …** button for every configured provider. 
 - **Comments**, **Flagged**, **Messages**, **Chats**, **Pages** — comments waiting for review, reported comments, contact messages, chat threads, and the pages comments belong to.
 - **Sites**, **Roles**, **Settings** (`clientLevel` 3) — the sites served and their embed code, who moderates what, and mail, sign-in providers and every other key in the `configuration` table.
 
-Account-related actions (login, register, logout, update profile, change password) remain under **/accounts/**.
+Account-related actions (login, register, logout, update profile, change or reset password) remain under **/accounts/**.
 
 ## Testing
 
@@ -435,7 +436,7 @@ See the `rest/` folder for example HTTP requests (comments, registration, contac
 - ✅ Comment moderation
 - ✅ Contact form support
 - ✅ **SSO framework** (OAuth2/OIDC): Google, Facebook, GitHub, Microsoft, and generic OIDC via a data-driven provider registry — per-client credentials, popup flow for embeds, settings in DB
-- User management: Register, Login, Change password, Update display name, View own comments
+- User management: Register, Login, Change password, Reset password by email, Update display name, View own comments
 - Admin: comment review, flagged comments, contact messages, chats, pages, sites, roles, settings
 
 ## Notes & warnings

@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../config/connections.php';
 require_once __DIR__ . '/../../library/functions.php';
 require_once __DIR__ . '/../../library/api.php';
 require_once __DIR__ . '/../../library/rate_limit.php';
+require_once __DIR__ . '/../../library/password_reset.php';
 require_once __DIR__ . '/../../library/sso.php';
 require_once __DIR__ . '/../../library/migrator.php';
 require_once __DIR__ . '/../../model/accounts-model.php';
@@ -55,6 +56,49 @@ class session_token_Test extends TestCase
         $_SESSION = array('loggedin' => true, 'passwordStamp' => passwordStamp($client['password']));
         unset($client['password']);
         $_SESSION['clientData'] = $client;
+    }
+
+    public function testResetLinkWorksOnceAndForAnHour()
+    {
+        $client = getClient('pat@example.com');
+        $token = password_reset_token($client);
+        $this->assertSame($client['id'], password_reset_client($token)['id']);
+        $this->assertNull(password_reset_client(password_reset_token($client, time() - 3700)), 'too old');
+        $this->assertNull(password_reset_client($token . 'x'), 'changed');
+        $this->assertNull(password_reset_client(''), 'empty');
+        $this->changePassword();
+        $this->assertNull(password_reset_client($token), 'already used');
+    }
+
+    public function testOnlyAResetTokenResetsAPassword()
+    {
+        $client = getClient('pat@example.com');
+        $this->assertNull(password_reset_client(getJwtToken(array('email' => $client['email']))));
+    }
+
+    public function testResetEmailUsesTheStoredAddress()
+    {
+        $this->assertSame('', password_reset_site());
+        setConfigValue('site_url', 'https://example.com/comments/');
+        $_SERVER['HTTP_HOST'] = 'evil.example';
+        $html = password_reset_message(array('displayName' => '<b>Pat') + getClient('pat@example.com'), password_reset_site());
+        unset($_SERVER['HTTP_HOST']);
+        $this->assertStringContainsString('href="https://example.com/comments/accounts/?action=resetPassword&amp;token=', $html);
+        $this->assertStringNotContainsString('evil.example', $html);
+        $this->assertStringNotContainsString('<b>', $html);
+    }
+
+    public function testResetRequestsAreLimited()
+    {
+        $store = new ArrayRateLimitStore();
+        for ($i = 0; $i < 3; $i++) {
+            $this->assertTrue(password_reset_allowed($store, 'pat@example.com', '10.0.0.' . $i, 100));
+        }
+        $this->assertFalse(password_reset_allowed($store, 'Pat@Example.com', '10.0.0.9', 100));
+        for ($i = 0; $i < 10; $i++) {
+            password_reset_allowed($store, 'n' . $i . '@example.com', '10.0.1.1', 100);
+        }
+        $this->assertFalse(password_reset_allowed($store, 'new@example.com', '10.0.1.1', 100));
     }
 
     public function testSessionEndsWhenThePasswordChanges()

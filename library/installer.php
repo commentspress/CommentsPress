@@ -435,6 +435,7 @@ if (!function_exists('installer_install')) {
                 'contactFormEmails' => $get('admin_email'),
                 'unlimitedReplies'  => 'false',
                 'facebookToken'     => '',
+                'site_url'          => $get('site_url'),
             ));
             installer_claim_contact_address($db, $get('admin_email'));
         } catch (PDOException $e) {

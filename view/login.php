@@ -23,5 +23,8 @@ $ssoEnabled = function_exists('ssoEnabledProviders') ? ssoEnabledProviders() : a
     }
     echo '</p>';
 } ?>
+<?php if (password_reset_available()) { ?>
+<p><a href="<?php echo cp_url('accounts/?action=forgotPassword'); ?>">Forgot your password?</a></p>
+<?php } ?>
 <p>No account yet? <a href="<?php echo cp_url('accounts/?action=registration'); ?>">Create one</a></p>
 <?php page_end();
