@@ -2,7 +2,6 @@
 if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
-require_once 'error_responses.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/paths.php';
 require_once 'jwt/ValidatesJWT.php';
@@ -122,29 +121,6 @@ function getJwtToken($clientData)
     $clientData['pv'] = passwordStamp($client['password']);
     $jwt = new JWT(SECRET);
     return $jwt->encode($clientData);
-}
-
-function getJwtPayload($token = null)
-{
-    if ($token == null) {
-        $token = getBearerToken();
-    }
-    $jwt = new JWT(SECRET);
-    try {
-        $payload = $jwt->decode($token);
-    } catch (\Throwable $th) {
-        $errorStatus = App\ErrorStatus::getInstance();
-        $errorStatus->response(403, 'Invalid jwt token, likely expired');
-    }
-    $client = isset($payload['email']) ? getClient($payload['email']) : null;
-    if (
-        (isset($payload['typ']) && $payload['typ'] !== 'access')
-        || !$client
-        || !passwordStampMatches(isset($payload['pv']) ? $payload['pv'] : null, $client['password'])
-    ) {
-        App\ErrorStatus::getInstance()->response(403, 'Invalid jwt token, likely expired');
-    }
-    return $payload;
 }
 
 function checkEmail($clientEmail)

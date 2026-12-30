@@ -37,7 +37,6 @@ class package_Test extends TestCase
             'config/connections-ci.php',
             'assets/logoRaw.afdesign',
             'mail/testSmtp.php',
-            'rest/users.rest',
             'scripts/sonar/scan.sh',
             'sonar-project.properties',
         ) as $rel) {

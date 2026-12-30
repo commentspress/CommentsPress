@@ -93,7 +93,7 @@ embed_send_frame_headers($client);
     var log=$('cp-chat-log'); log.innerHTML='';
     (list||[]).forEach(function(m){
       var d=document.createElement('div');
-      d.className='cp-msg'+(m.userId?'':' cp-bot');
+      d.className='cp-msg'+(m.from_moderator?'':' cp-bot');
       d.textContent=m.message;
       log.appendChild(d);
     });
@@ -122,7 +122,7 @@ embed_send_frame_headers($client);
       });
     };
     if(threadId){ go(); }
-    else { api('POST','/v1/chat/threads',{}).then(function(res){ if(res.ok){threadId=res.body.threadId; go();} }); }
+    else { api('POST','/v1/chat/threads',{}).then(function(res){ if(res.ok){threadId=res.body.thread_id; go();} }); }
   }
 
   $('cp-chat-send').addEventListener('click', send);

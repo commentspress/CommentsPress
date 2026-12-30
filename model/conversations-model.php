@@ -16,18 +16,6 @@ function getConversation($conversationId)
     return $prodInfo;
 }
 
-function getMessage($id)
-{
-    $db = acmeConnect();
-    $sql = 'SELECT c.* FROM conversations c where c.id = :id';
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':id', $id, PDO::PARAM_STR);
-    $stmt->execute();
-    $prodInfo = $stmt->fetch(PDO::FETCH_ASSOC);
-    $stmt->closeCursor();
-    return $prodInfo;
-}
-
 function startThread($clientId = null, $email = null)
 {
     $id = generateUuid();

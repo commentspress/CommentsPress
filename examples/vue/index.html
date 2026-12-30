@@ -74,8 +74,8 @@
       },
       template: `
         <div class="comment">
-          <div><strong>{{ node.displayName || 'User' }}</strong> <span class="muted">{{ node.created_at }}</span></div>
-          <div>{{ node.commentText }}</div>
+          <div><strong>{{ node.display_name || 'User' }}</strong> <span class="muted">{{ node.created_at }}</span></div>
+          <div>{{ node.body }}</div>
           <button v-if="onReply && !open" @click="open = true">Reply</button>
           <write-box v-if="onReply && open" label="Post reply" :on-post="reply"></write-box>
           <div class="children" v-if="node.children && node.children.length">
@@ -99,7 +99,7 @@
         },
         post(body, parentId) {
           this.error = '';
-          return api('POST', '/pages/' + encodeURIComponent(SLUG) + '/comments', { body, parentId }, this.token)
+          return api('POST', '/pages/' + encodeURIComponent(SLUG) + '/comments', { body, parent_id: parentId }, this.token)
             .then(() => { this.load(); return true; })
             .catch(err => { this.error = err.message; return false; });
         },
