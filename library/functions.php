@@ -57,7 +57,7 @@ function getAuthorizationHeader()
     $headers = null;
     if (isset($_SERVER['Authorization'])) {
         $headers = trim($_SERVER["Authorization"]);
-    } else if (isset($_SERVER['HTTP_AUTHORIZATION'])) { //Nginx or fast CGI
+    } elseif (isset($_SERVER['HTTP_AUTHORIZATION'])) { //Nginx or fast CGI
         $headers = trim($_SERVER["HTTP_AUTHORIZATION"]);
     } elseif (function_exists('apache_request_headers')) {
         $requestHeaders = apache_request_headers();
@@ -76,10 +76,8 @@ function getBearerToken()
 {
     $headers = getAuthorizationHeader();
     // HEADER: Get the access token from the header
-    if (!empty($headers)) {
-        if (preg_match('/Bearer\s(\S+)/', $headers, $matches)) {
-            return $matches[1];
-        }
+    if (!empty($headers) && preg_match('/Bearer\s(\S+)/', $headers, $matches)) {
+        return $matches[1];
     }
     return null;
 }
@@ -147,7 +145,7 @@ function getJwtPayload($token = null)
     try {
         $payload = $jwt->decode($token);
     } catch (\Throwable $th) {
-        $errorStatus = App\errorStatus::getInstance();
+        $errorStatus = App\ErrorStatus::getInstance();
         $errorStatus->response(403, 'Invalid jwt token, likely expired');
     }
     $client = isset($payload['email']) ? getClient($payload['email']) : null;
@@ -156,7 +154,7 @@ function getJwtPayload($token = null)
         || !$client
         || !passwordStampMatches(isset($payload['pv']) ? $payload['pv'] : null, $client['password'])
     ) {
-        App\errorStatus::getInstance()->response(403, 'Invalid jwt token, likely expired');
+        App\ErrorStatus::getInstance()->response(403, 'Invalid jwt token, likely expired');
     }
     return $payload;
 }

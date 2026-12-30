@@ -59,19 +59,19 @@ if (!function_exists('embed_sanitize_custom_css')) {
      * Neutralize anything that could break out of a <style> element or inject
      * script/behavior. We keep it conservative: no angle brackets, no
      * javascript:/expression()/@import/behaviors, no CSS comments hiding those.
+     * Repeats until nothing changes, because removing one match can join the text
+     * around it into another (@im@importport).
      */
     function embed_sanitize_custom_css($css)
     {
         $css = (string) $css;
-        // Strip CSS comments first so hidden payloads can't sneak through.
-        $css = preg_replace('#/\*.*?\*/#s', '', $css);
-        // Remove any angle brackets (prevents </style>, <script>, etc.).
-        $css = str_replace(array('<', '>'), '', $css);
-        // Kill dangerous constructs (case-insensitive).
-        $css = preg_replace('/javascript\s*:/i', '', $css);
-        $css = preg_replace('/expression\s*\(/i', '', $css);
-        $css = preg_replace('/@import/i', '', $css);
-        $css = preg_replace('/behaviou?r\s*:/i', '', $css); // paranoia; legacy IE behavior
+        do {
+            $before = $css;
+            $css = preg_replace('#/\*.*?\*/#s', '', $css);
+            $css = str_replace(array('<', '>'), '', $css);
+            $css = str_ireplace('@import', '', $css);
+            $css = preg_replace(array('/javascript\s*:/i', '/expression\s*\(/i', '/behaviou?r\s*:/i'), '', $css);
+        } while ($css !== $before);
         return trim($css);
     }
 }

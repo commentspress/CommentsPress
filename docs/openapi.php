@@ -621,5 +621,3 @@ echo $openapiYaml;
 if (getenv('APP_ENV') !== 'testing') {
     exit;
 }
-return;
-

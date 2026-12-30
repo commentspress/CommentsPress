@@ -6,7 +6,7 @@ function escapeHtml(value) {
 }
 
 function renderComments(commentList) {
-    var ele = document.getElementById(`commentThreads`)
+    const ele = document.getElementById(`commentThreads`)
     console.log(commentList);
 
     // ele.innerHTML="<li>test</li>"
