@@ -370,7 +370,8 @@ Drop comments onto any page with a one-line loader (Disqus-style):
   installed, folder included (defaults to where the script was loaded from).
 - The loader injects an **auto-resizing iframe** served by
   `/embed/comments.php`, which renders the nested thread from `/api/v1`, lets
-  readers sign in via the SSO **popup** flow, and posts comments/replies/votes.
+  readers sign in or create an account in a **popup**, with a password or a
+  provider, and posts comments/replies/votes.
 
 **Theming** is per client. `/embed/theme.css.php?client=<slug>` serves CSS
 custom properties built from the client's theme settings (accent/background/text

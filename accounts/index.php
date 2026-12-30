@@ -39,6 +39,16 @@ function account_home()
     return cp_url((int) $_SESSION['clientData']['clientLevel'] >= 2 ? 'admin/' : 'accounts/');
 }
 
+/** Hand the sign-in to the embedded comments that opened this window, and end. */
+function finish_popup(array $client)
+{
+    unset($client['password']);
+    echo ssoPopupResponseHtml(array('type' => 'cp-sso', 'ok' => true, 'token' => getJwtToken($client), 'user' => $client));
+    exit;
+}
+
+$popup = filter_input(INPUT_POST, 'popup') !== null || filter_input(INPUT_GET, 'popup') !== null;
+
 $directoryURI = $_SERVER['REQUEST_URI'];
 
 if ($action === 'oauth_start') {
@@ -114,10 +124,7 @@ if ($action === 'oauth_callback') {
         $ssoFail('This account is blocked.');
     }
     if ($mode === 'popup') {
-        // Hand a bearer token back to the opening window/iframe (see M7 embeds).
-        $token = getJwtToken($clientData);
-        echo ssoPopupResponseHtml(array('type' => 'cp-sso', 'ok' => true, 'token' => $token, 'user' => $clientData));
-        exit;
+        finish_popup($clientData);
     }
     startUserSession(getClient($clientData['email']), true);
     cp_redirect(account_home());
@@ -172,7 +179,7 @@ switch ($action) {
                         'samesite' => 'Lax',
                     ));
                     $_SESSION['message'] = '<p>Thanks for registering, ' . htmlspecialchars($clientDisplayName) . '. Please sign in with your email and password.</p>';
-                    cp_redirect(cp_url(LOGIN_PAGE));
+                    cp_redirect(cp_url(LOGIN_PAGE . ($popup ? '&popup=1' : '')));
                     exit;
                 } else {
                     $_SESSION['message'] = '<p class="error">Sorry, ' . htmlspecialchars($clientDisplayName) . ', but the registration failed. Please try again.</p>';
@@ -188,6 +195,9 @@ switch ($action) {
         }
         break;
     case 'login':
+        if ($popup && isset($_SESSION['loggedin'])) {
+            finish_popup($_SESSION['clientData']);
+        }
         include '../view/login.php';
         break;
 
@@ -230,6 +240,9 @@ switch ($action) {
 
         // A valid user exists, log them in
         login_succeeded($attempts, $clientEmail, $ip);
+        if ($popup) {
+            finish_popup($clientData);
+        }
         startUserSession($clientData);
         cp_redirect(account_home());
         exit;

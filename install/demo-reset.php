@@ -66,6 +66,7 @@ function demo_seed($db)
     $ago = function ($minutes) { return date('Y-m-d H:i:s', time() - $minutes * 60); };
     $site = $db->query("SELECT id FROM clients WHERE slug = 'default'")->fetchColumn();
 
+    $db->prepare('UPDATE clients SET settings = ? WHERE id = ?')->execute(array(json_encode(array('anonymousComments' => true)), $site));
     installer_create_admin($db, 'admin@me.com', 'Demo1234!', 'Demo admin');
     $people = array();
     foreach (array('test@me.com' => 'Demo user', 'ana@example.com' => 'Ana', 'ben@example.com' => 'Ben') as $email => $name) {
@@ -87,7 +88,7 @@ function demo_seed($db)
     $first = $comment('Ana', 'Does this work on a static site? Mine is built with Jekyll.', 300);
     $reply = $comment('Ben', 'Yes, it is one script tag. I use it on Hugo.', 280, $first);
     $comment('Ana', 'That was quick, thanks.', 270, $reply);
-    $comment('Demo user', 'Sign in with the account on the home page to reply here.', 120);
+    $comment('Demo user', 'Try it: leave a reply as a guest.', 120);
     $spam = $comment('Ben', 'Cheap watches, visit my shop!', 60);
     demo_insert($db, 'flaggedComment', array('commentId' => $spam, 'userId' => $people['Ana'], 'message' => 'This is an advert.', 'type' => 'spam'));
 
