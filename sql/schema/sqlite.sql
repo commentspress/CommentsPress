@@ -110,6 +110,6 @@ CREATE TABLE flaggedComment (
 
 INSERT INTO configuration (name, data) VALUES ('manualPages','false');
 INSERT INTO configuration (name, data) VALUES ('moderateComments','false');
-INSERT INTO configuration (name, data) VALUES ('contactFormEmails','admin@me.com,test@me.com');
+INSERT INTO configuration (name, data) VALUES ('contactFormEmails','');
 INSERT INTO configuration (name, data) VALUES ('unlimitedReplies','false');
 INSERT INTO configuration (name, data) VALUES ('facebookToken','');

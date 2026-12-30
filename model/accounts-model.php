@@ -82,10 +82,7 @@ function regClient($clientEmail, $clientDisplayName, $hashedPassword)
     $db = acmeConnect();
     // echo 'test';
     // exit();
-    // The SQL statement. Provide the id explicitly (PHP-generated UUID) so the
-    // insert works on trigger-less drivers (SQLite/PostgreSQL); on MySQL the
-    // BEFORE INSERT trigger only fills the id when null/empty, so this stays
-    // compatible.
+    // The database does not fill in the id.
     $id = generateUuid();
     $sql = 'INSERT INTO users (id, email, displayName, password)
         VALUES (:id, :clientEmail, :clientDisplayName, :clientPassword)';

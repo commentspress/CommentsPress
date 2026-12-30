@@ -30,7 +30,7 @@ class configuration_modelTest extends TestCase
     public function testgetContactFormEmails()
     {
         $result = getContactFormEmails();
-        $expected = "admin@me.com,test@me.com";
+        $expected = "";
         $this->assertNotEquals(false, $result);
         $this->assertEquals($expected, $result['data']);
     }
