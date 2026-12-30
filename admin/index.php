@@ -28,6 +28,7 @@ require_once '../model/conversations-model.php';
 require_once '../model/dashboard-model.php';
 require_once '../library/sso.php';
 
+refreshUserSession();
 if (!IsLoggedInAndHasAccess(2)) {
     header('Location: ' . cp_url('accounts/'));
     exit;
@@ -39,6 +40,14 @@ if ($switchClient !== null) {
     $_SESSION['adminClientId'] = $switchClient !== '' ? $switchClient : null;
 }
 $adminClientId = isset($_SESSION['adminClientId']) ? $_SESSION['adminClientId'] : null;
+
+// Settings hold the signing secret and sign-in credentials, and the client list
+// holds API keys, so they are for superadmins only.
+$ownerActions = array('updateConfig', 'updateConfigData', 'addConfigData', 'sso', 'saveSsoSettings', 'clients', 'createClient', 'roles', 'assignRole');
+if (in_array($action, $ownerActions, true) && !IsLoggedInAndHasAccess(3)) {
+    header('Location: ' . cp_url('admin/'));
+    exit;
+}
 
 $settingsActions = array('updateConfig', 'updateConfigData', 'addConfigData', 'testEmail', 'sso', 'saveSsoSettings');
 if (in_array($action, $settingsActions)) {

@@ -4,6 +4,7 @@ require_once __DIR__ . '/../config/connections.php';
 require_once __DIR__ . '/../library/functions.php';
 
 if (getenv('APP_ENV') !== 'testing') {
+    session_start(array('cookie_httponly' => true, 'cookie_samesite' => 'Lax'));
     if (!IsLoggedInAndHasAccess()) {
         header('Location: ' . cp_url('accounts/?action=login'));
         exit;

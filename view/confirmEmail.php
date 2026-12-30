@@ -34,7 +34,7 @@ if (!defined('APP_INIT')) {
         <br>
         <label>Confirm Email Code *</label>
         <br>
-        <input name="emailCode" id="emailCode" type="text" <?php echo (isset($emailCode)) ? "value='$emailCode'" : "" ?> required>
+        <input name="emailCode" id="emailCode" type="text" value="<?php echo htmlspecialchars(isset($emailCode) ? (string) $emailCode : '') ?>" required>
 
         <br>
         <!-- <button class=" btn red" type="submit">Register</button> -->

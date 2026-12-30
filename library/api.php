@@ -155,7 +155,7 @@ if (!function_exists('cp_issue_tokens')) {
     /**
      * Issue an access + refresh token pair for a user.
      *
-     * @param array  $clientData user row (password already removed)
+     * @param array  $clientData user row (password already removed, 'pv' from passwordStamp() added)
      * @param string $secret     signing secret
      * @return array{access_token:string,refresh_token:string,token_type:string,expires_in:int}
      */
@@ -172,6 +172,9 @@ if (!function_exists('cp_issue_tokens')) {
             'email' => isset($clientData['email']) ? $clientData['email'] : null,
             'typ'   => 'refresh',
         );
+        if (isset($clientData['pv'])) {
+            $refreshClaims['pv'] = $clientData['pv'];
+        }
 
         return array(
             'access_token'  => $access->encode($accessClaims),

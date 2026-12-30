@@ -113,8 +113,28 @@ function IsLoggedInAndHasAccess($clientLevel = null)
     return true;
 }
 
+/**
+ * Mark that changes when the password does. Tokens and sessions carry it, so
+ * changing a password signs every other device out.
+ */
+function passwordStamp($hash)
+{
+    return substr(hash_hmac('sha256', (string) $hash, SECRET), 0, 16);
+}
+
+/**
+ * Whether a token or session mark still matches the stored password.
+ */
+function passwordStampMatches($stamp, $hash)
+{
+    return is_string($stamp) && hash_equals(passwordStamp($hash), $stamp);
+}
+
 function getJwtToken($clientData)
 {
+    $client = getClient($clientData['email']);
+    $clientData['typ'] = 'access';
+    $clientData['pv'] = passwordStamp($client['password']);
     $jwt = new JWT(SECRET);
     $token = $jwt->encode($clientData);
     return $token;
@@ -130,6 +150,14 @@ function getJwtPayload($token = null)
     } catch (\Throwable $th) {
         $errorStatus = App\errorStatus::getInstance();
         $errorStatus->response(403, 'Invalid jwt token, likely expired');
+    }
+    $client = isset($payload['email']) ? getClient($payload['email']) : null;
+    if (
+        (isset($payload['typ']) && $payload['typ'] !== 'access')
+        || !$client
+        || !passwordStampMatches(isset($payload['pv']) ? $payload['pv'] : null, $client['password'])
+    ) {
+        App\errorStatus::getInstance()->response(403, 'Invalid jwt token, likely expired');
     }
     return $payload;
 }

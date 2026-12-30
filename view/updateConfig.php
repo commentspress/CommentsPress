@@ -2,7 +2,7 @@
 if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
-if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2) {
+if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 3) {
     header('Location: ' . cp_url('accounts/'));
     exit;
 }
@@ -46,7 +46,11 @@ $rows = isset($rows) ? $rows : getConfig();
                                     <br />
                                     <label>Data:</label>
                                     <br />
+                                    <?php if (isSecretConfig($row['name'])) { ?>
+                                    <input name="data" class="long" type="password" autocomplete="new-password" value="" placeholder="<?php echo (string) $row['data'] !== '' ? 'Saved. Leave empty to keep it.' : 'Not set' ?>">
+                                    <?php } else { ?>
                                     <input name="data" class="long" type="text" value="<?php echo htmlspecialchars((string) $row['data']) ?>">
+                                    <?php } ?>
                                     <input type="hidden" name="action" value="updateConfigData">
                                     <input type="submit" class="btn red" name="submit" id="updatebtn" value="Update Data">
                                 </div>

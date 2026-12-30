@@ -19,6 +19,7 @@ if ($action == NULL) {
 // Get the database connection file
 require_once '../config/connections.php';
 require_once '../library/functions.php';
+require_once '../library/rate_limit.php';
 // Get the acme model for use as needed
 require_once '../model/form-model.php';
 require_once '../model/accounts-model.php';
@@ -27,6 +28,8 @@ require_once '../model/reviews-model.php';
 require_once '../model/configuration-model.php';
 require_once '../model/clients-model.php';
 require_once '../library/sso.php';
+
+refreshUserSession();
 
 $directoryURI = $_SERVER['REQUEST_URI'];
 
@@ -93,9 +96,9 @@ if ($action === 'oauth_callback') {
     if (!is_array($tokenResult) || !isset($tokenResult['access_token'])) {
         $ssoFail(isset($tokenResult['error']) ? $tokenResult['error'] : 'Token exchange failed');
     }
-    $userInfo = ssoGetUserInfo($provider, $tokenResult['access_token'], null, $ssoClient);
+    $userInfo = ssoGetUserInfo($provider, $tokenResult['access_token'], null, $ssoClient, $tokenResult['id_token']);
     if (!$userInfo || empty($userInfo['email'])) {
-        $ssoFail('Could not get your email from the provider.');
+        $ssoFail('The provider did not give a verified email address.');
     }
     $clientData = findOrCreateUserByEmail(
         $userInfo['email'],
@@ -111,9 +114,7 @@ if ($action === 'oauth_callback') {
         echo ssoPopupResponseHtml(array('type' => 'cp-sso', 'ok' => true, 'token' => $token, 'user' => $clientData));
         exit;
     }
-    session_regenerate_id(true);
-    $_SESSION['loggedin'] = true;
-    $_SESSION['clientData'] = $clientData;
+    startUserSession(getClient($clientData['email']), true);
     header('Location: ' . cp_url('accounts/'));
     exit;
 }
@@ -202,6 +203,16 @@ switch ($action) {
             exit;
         }
         // A valid password exists, proceed with the login process
+        $attempts = rate_limit_default_store();
+        $ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '';
+        $wait = login_wait($attempts, $clientEmail, $ip);
+        if ($wait > 0) {
+            http_response_code(429);
+            header('Retry-After: ' . $wait);
+            $_SESSION['message'] = '<p class="error">Too many wrong passwords. Try again in ' . (int) ceil($wait / 60) . ' minutes.</p>';
+            include '../view/login.php';
+            exit;
+        }
         // Query the client data based on the email address
         $clientData = getClient($clientEmail);
         // Compare the password just submitted against
@@ -210,20 +221,15 @@ switch ($action) {
         // If the hashes don't match create an error
         // and return to the login view
         if (!$hashCheck) {
+            login_failed($attempts, $clientEmail, $ip);
             $_SESSION['message'] = '<p class="error">Please check your password and try again.</p>';
             include '../view/login.php';
             exit;
         }
 
         // A valid user exists, log them in
-        session_regenerate_id(true);
-        $_SESSION['loggedin'] = TRUE;
-        // Remove the password from the array
-        // the array_pop function removes the last
-        // element from an array
-        array_pop($clientData);
-        // Store the array into the session
-        $_SESSION['clientData'] = $clientData;
+        login_succeeded($attempts, $clientEmail, $ip);
+        startUserSession($clientData);
         // Send them to the admin view
         include '../view/admin.php';
 
@@ -290,6 +296,25 @@ switch ($action) {
         }
         $clientPassword = (string) filter_input(INPUT_POST, 'clientPassword');
 
+        // An account made through a sign-in provider has no password its owner knows.
+        if (empty($_SESSION['viaSso'])) {
+            $attempts = rate_limit_default_store();
+            $ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '';
+            $clientEmail = $_SESSION['clientData']['email'];
+            $stored = getClient($clientEmail);
+            $wait = login_wait($attempts, $clientEmail, $ip);
+            if ($wait > 0 || !passwordMatches((string) filter_input(INPUT_POST, 'currentPassword'), $stored['password'])) {
+                if ($wait === 0) {
+                    login_failed($attempts, $clientEmail, $ip);
+                }
+                $_SESSION['message'] = $wait > 0
+                    ? '<p class="error">Too many wrong passwords. Try again in ' . (int) ceil($wait / 60) . ' minutes.</p>'
+                    : '<p class="error">Your current password is not right. The password was not changed.</p>';
+                include '../view/client-update.php';
+                exit;
+            }
+        }
+
         // validate
         $checkPassword = checkPassword($clientPassword);
         $clientId = $_SESSION['clientData']['id'];
@@ -307,6 +332,8 @@ switch ($action) {
         );
 
         if ($updateResult) {
+            // Other devices are signed out by the new password; this one stays.
+            startUserSession(getClient($_SESSION['clientData']['email']), !empty($_SESSION['viaSso']));
             $message = "<p class='notice'>Your password update was successful.</p>";
             $_SESSION['message'] = $message;
             header('Location: ' . cp_url('accounts/'));

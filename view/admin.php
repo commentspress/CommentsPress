@@ -71,8 +71,6 @@ if (isset($_SESSION['loggedin'])) {
                 if ($_SESSION['clientData']['clientLevel'] > 1) {
                     echo "<h1>Administrative Functions</h1>";
                     echo '<a href="' . cp_url('admin/?action=testEmail') . '">Test Email</a>';
-                    echo '<p><a href="' . cp_url('admin/?action=updateConfig') . '">Update Configuration</a></p>';
-                    echo '<p><a href="' . cp_url('admin/?action=sso') . '">SSO Settings (Facebook / Google)</a></p>';
                     echo '<p><a href="' . cp_url('admin/?action=contactForms') . '">View Messages</a></p>';
                     echo '<p><a href="' . cp_url('admin/?action=managePages') . '">Manage Pages</a></p>';
                     echo "<p>use the link below to moderate comments.</p>";
@@ -81,8 +79,10 @@ if (isset($_SESSION['loggedin'])) {
                     echo '<p><a href="' . cp_url('admin/?action=conversations') . '">Conversations (chat)</a></p>';
                     // link to API docs (Swagger UI) for admins
                     echo '<p><a href="' . cp_url('docs/swagger.php') . '">API Docs (Swagger)</a></p>';
-                    // multi-client (tenant) management + roles — superadmin only
+                    // settings, multi-client (tenant) management + roles — superadmin only
                     if ((int) $_SESSION['clientData']['clientLevel'] >= 3) {
+                        echo '<p><a href="' . cp_url('admin/?action=updateConfig') . '">Update Configuration</a></p>';
+                        echo '<p><a href="' . cp_url('admin/?action=sso') . '">SSO Settings (Facebook / Google)</a></p>';
                         echo '<p><a href="' . cp_url('admin/?action=clients') . '">Clients (multi-site)</a></p>';
                         echo '<p><a href="' . cp_url('admin/?action=roles') . '">Roles</a></p>';
                     }

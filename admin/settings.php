@@ -16,14 +16,21 @@ switch ($action) {
         break;
     case 'updateConfigData':
         $configInput = array();
-        $configInput['name'] = filter_input(INPUT_POST, 'name', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $configInput['data'] = filter_input(INPUT_POST, 'data', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        $configInput['name'] = trim((string) filter_input(INPUT_POST, 'name'));
+        $configInput['data'] = trim((string) filter_input(INPUT_POST, 'data'));
         $configInput['id'] = filter_input(INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT);
+        foreach (getConfig() as $stored) {
+            if ($stored['id'] == $configInput['id'] && isSecretConfig($stored['name']) && $configInput['data'] === '') {
+                $_SESSION['message'] = "<p class='notice'>" . htmlspecialchars($stored['name']) . " was left as it is. Type a new value to change it.</p>";
+                include $GLOBALS['root'] . 'view/updateConfig.php';
+                exit;
+            }
+        }
         try {
             $updateResult = updateConfig($configInput);
         } catch (\Throwable $th) {
             if (isset($th->errorInfo)) {
-                $_SESSION['message'] = "<p class='notice'>Error. Updating config " . $configInput['id'] . ".<br/>" . json_encode($th->errorInfo) . "</p>";
+                $_SESSION['message'] = "<p class='notice'>Error. Updating config " . $configInput['id'] . ".<br/>" . htmlspecialchars(json_encode($th->errorInfo)) . "</p>";
             } else {
                 $_SESSION['message'] = "<p class='notice'>Error. Updating config " . $configInput['id'] . ".</p>";
             }
@@ -37,22 +44,22 @@ switch ($action) {
         break;
     case 'addConfigData':
         $configInput = array();
-        $configInput['name'] = filter_input(INPUT_POST, 'name', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $configInput['data'] = filter_input(INPUT_POST, 'data', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        $configInput['name'] = trim((string) filter_input(INPUT_POST, 'name'));
+        $configInput['data'] = trim((string) filter_input(INPUT_POST, 'data'));
         try {
             $updateResult = addConfig($configInput);
         } catch (\Throwable $th) {
             if (isset($th->errorInfo)) {
-                $_SESSION['message'] = "<p class='notice'>Error. Adding config " . $configInput['name'] . ".<br/>" . json_encode($th->errorInfo) . "</p>";
+                $_SESSION['message'] = "<p class='notice'>Error. Adding config " . htmlspecialchars($configInput['name']) . ".<br/>" . htmlspecialchars(json_encode($th->errorInfo)) . "</p>";
             } else {
-                $_SESSION['message'] = "<p class='notice'>Error. Adding config " . $configInput['name'] . ".</p>";
+                $_SESSION['message'] = "<p class='notice'>Error. Adding config " . htmlspecialchars($configInput['name']) . ".</p>";
             }
             include $GLOBALS['root'] . 'view/updateConfig.php';
             exit;
         }
         $_SESSION['message'] = $updateResult
-            ? "<p class='notice'>Config " . $configInput['name'] . " was added successfuly.</p>"
-            : "<p class='notice'>Error. Adding config " . $configInput['name'] . ".</p>";
+            ? "<p class='notice'>Config " . htmlspecialchars($configInput['name']) . " was added successfuly.</p>"
+            : "<p class='notice'>Error. Adding config " . htmlspecialchars($configInput['name']) . ".</p>";
         include $GLOBALS['root'] . 'view/updateConfig.php';
         break;
     case 'sso':
@@ -69,9 +76,9 @@ switch ($action) {
             }
         }
         foreach ($keys as $key) {
-            $val = filter_input(INPUT_POST, $key, FILTER_SANITIZE_SPECIAL_CHARS);
-            if ($val !== null) {
-                setConfigValue($key, $val);
+            $val = filter_input(INPUT_POST, $key);
+            if (is_string($val) && !(isSecretConfig($key) && $val === '')) {
+                setConfigValue($key, trim($val));
             }
         }
         $_SESSION['message'] = "<p class='notice'>SSO settings saved.</p>";

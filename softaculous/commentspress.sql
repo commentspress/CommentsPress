@@ -164,3 +164,4 @@ INSERT INTO `schema_version` (`version`, `name`) VALUES ('0002', 'add_comment_in
 INSERT INTO `schema_version` (`version`, `name`) VALUES ('0003', 'add_clients');
 INSERT INTO `schema_version` (`version`, `name`) VALUES ('0004', 'add_roles');
 INSERT INTO `schema_version` (`version`, `name`) VALUES ('0005', 'longer_text');
+INSERT INTO `schema_version` (`version`, `name`) VALUES ('0006', 'page_clients');

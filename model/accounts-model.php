@@ -20,6 +20,42 @@ function getClient($clientEmail)
 
 
 /**
+ * Sign a user in to the web pages.
+ *
+ * @param array $client row from getClient()
+ * @param bool  $viaSso signed in through a provider, so no password was typed
+ */
+function startUserSession(array $client, $viaSso = false)
+{
+    session_regenerate_id(true);
+    $_SESSION['loggedin'] = true;
+    $_SESSION['viaSso'] = $viaSso;
+    $_SESSION['passwordStamp'] = passwordStamp($client['password']);
+    unset($client['password']);
+    $_SESSION['clientData'] = $client;
+}
+
+/**
+ * Re-read the signed-in user, so a changed password or level takes effect at
+ * the next page instead of when the session ends.
+ */
+function refreshUserSession()
+{
+    if (!isset($_SESSION['loggedin'])) {
+        return;
+    }
+    $email = isset($_SESSION['clientData']['email']) ? $_SESSION['clientData']['email'] : '';
+    $client = $email !== '' ? getClient($email) : null;
+    $stamp = isset($_SESSION['passwordStamp']) ? $_SESSION['passwordStamp'] : null;
+    if (!$client || !passwordStampMatches($stamp, $client['password'])) {
+        unset($_SESSION['loggedin'], $_SESSION['clientData'], $_SESSION['passwordStamp'], $_SESSION['adminClientId']);
+        return;
+    }
+    unset($client['password']);
+    $_SESSION['clientData'] = $client;
+}
+
+/**
  * get images related to a product
  */
 function getClientReviews($clientId)
