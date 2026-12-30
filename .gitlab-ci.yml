@@ -160,6 +160,21 @@ sonarqube_mr:
       when: manual
       allow_failure: true
 
+# Puts the public demo back every three days. Its host has no cron, so a schedule with
+# DEMO_RESET=true calls it. Needs DEMO_URL and DEMO_RESET_TOKEN.
+demo_reset:
+  stage: test
+  image:
+    name: curlimages/curl:latest
+    entrypoint: [""]
+  timeout: 5m
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - 'curl -fsS --retry 5 --retry-delay 20 -X POST -H "X-Demo-Token: $DEMO_RESET_TOKEN" "${DEMO_URL%/}/install/demo-reset.php"'
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $DEMO_RESET == "true"'
+
 # MySQL integration.
 mysql:
   <<: *mr_rules

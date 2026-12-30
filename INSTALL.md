@@ -80,7 +80,7 @@ Besides install, upgrade, backup and removal the package has:
 - **Clone**, **Staging** and **Push to Live** copy the site to another address or
   back. A clone gets its own signing secret, so everyone signs in again there.
 - **Import** takes over an install made by hand in the same hosting account.
-- **Demo** needs a public demo's address in `<demo>` in `softaculous/info.xml`.
+- **Demo** opens the public demo named in `<demo>` in `softaculous/info.xml`.
 
 Each release needs an entry at the top of `softaculous/changelog.txt`.
 
@@ -90,6 +90,18 @@ SQL file it imports from an empty scratch database:
 ```bash
 php bin/softaculous-sql.php --host=127.0.0.1 --dbname=scratch --user=root --pass=secret
 ```
+
+## Public demo
+
+`php install/cli.php --demo ...` installs a site where settings and accounts
+cannot be changed. `install/demo-reset.php` puts its data back. Run it from cron,
+or on a host without cron install with `--demo=<token>` and post the token to it.
+The GitLab job `demo_reset` does that every three days. The script is not in the
+release archive, and it does nothing on a normal install.
+
+The **Deploy the demo** workflow on GitHub uploads a build over FTP when a
+release is published, or by hand. It needs the secrets `DEMO_FTP_SERVER`,
+`DEMO_FTP_USER` and `DEMO_FTP_PASSWORD`, and the variable `DEMO_URL`.
 
 ## Building a release archive
 

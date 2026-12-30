@@ -20,7 +20,7 @@ page_start('Comments for your own websites');
 <?php if (DEMO) { ?>
   <div class="card">
     <h2>Demo accounts</h2>
-    <p>Use one of these or create your own. The data is reset from time to time.</p>
+    <p>Use one of these or create your own. Everything is reset every three days.</p>
     <ul>
       <li>test@me.com 2Manytests!</li>
       <li>admin@me.com 2Manytests!</li>

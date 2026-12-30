@@ -16,7 +16,9 @@ if (!function_exists('installer_db_config_php')) {
     /**
      * Render the config/db.php file contents from a connection-config array.
      *
-     * @param array $cfg driver, server, port, dbname, sqlite_path, username, password
+     * @param array $cfg driver, server, port, dbname, sqlite_path, username, password,
+     *                   and demo for a public demo site: true, or the
+     *                   token that install/demo-reset.php asks for
      * @return string PHP source
      */
     function installer_db_config_php(array $cfg)
@@ -30,6 +32,7 @@ if (!function_exists('installer_db_config_php')) {
             . "  'sqlite_path' => " . var_export($get('sqlite_path'), true) . ",\n"
             . "  'username' => " . var_export($get('username'), true) . ",\n"
             . "  'password' => " . var_export($get('password'), true) . ",\n"
+            . (empty($cfg['demo']) ? '' : "  'demo' => " . var_export($cfg['demo'], true) . ",\n")
             . ");\n";
     }
 }
@@ -101,7 +104,7 @@ define(\'MAILMETHOD\', ($row && isset($row[\'data\'])) ? $row[\'data\'] : \'disa
 define(\'Allowed_Origins\', \'*\');
 define(\'Allowed_Methods\', \'GET,POST\');
 define(\'DEBUG\', false);
-define(\'DEMO\', false);
+define(\'DEMO\', !empty($dbConfig[\'demo\']));
 ';
     }
 }

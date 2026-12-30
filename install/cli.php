@@ -57,6 +57,7 @@ if (isset($args['help']) || empty($args)) {
     echo "  --sqlite=/path/to/file.sqlite               (sqlite)\n";
     echo "  --admin-email= --admin-pass=                (creates a superadmin)\n";
     echo "  --secret=            JWT secret (random if omitted)\n";
+    echo "  --demo[=token]       public demo: settings and accounts cannot be changed\n                       (the token is for resetting it over the web)\n";
     echo "  --force              overwrite existing config\n";
     exit(isset($args['help']) ? 0 : 1);
 }
@@ -76,6 +77,7 @@ $cfg = array(
     'sqlite_path' => $opt('sqlite', ''),
     'username'    => $opt('user', ''),
     'password'    => $opt('pass', ''),
+    'demo'        => $opt('demo', false),
 );
 
 echo "==> Driver: {$driver}\n";

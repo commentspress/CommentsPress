@@ -1,117 +1,41 @@
-name: FTP Deploy
+name: Deploy the demo
+
+# Uploads a release build to the public demo. A schedule on GitLab resets its data every three days.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
 
 permissions:
-  checks: write
   contents: read
-  pull-requests: write
-  security-events: write
-  actions: read
 
-# Cancel in-progress workflows when a new workflow is created. Should only apply to PRs.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
-
-on:
-  # push:
-  #   branches: [ master ]
-  workflow_dispatch:
-    # inputs:
-    #   build_windows:
-    #     description: "Build for Windows"
-    #     required: true
-    #     type: boolean
-    #     default: true
-    # tmp comment out after testing
-  # pull_request:
-  #   branches: [master]
+  group: demo
+  cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Deploy to FTP
-    runs-on: ubuntu-latest
-
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Prepare deploy package
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: zip
+          tools: composer
+
+      - name: Build the release
         run: |
-          set -euo pipefail
-          echo "Preparing deploy directory..."
-          rm -rf deploy || true
-          mkdir -p deploy
+          php bin/package.php
+          unzip -q release/commentspress-v*.zip -d build
+          mv build/commentspress-v* build/site
+          cp install/demo-reset.php build/site/install/
 
-          # Copy all .php files while preserving directory structure, but exclude the config folder
-          # --prune-empty-dirs removes directories that would be empty after filtering  --dry-run
-          rsync -av --prune-empty-dirs \
-            --exclude='config' \
-            --exclude='library/mailFunctions.php' \
-            --exclude='tests' \
-            --exclude='mail' \
-            --include='*.php' \
-            --include='*/' \
-            --exclude='*' \
-            ./ deploy/
-
-          # rsync -av --prune-empty-dirs \
-          #   --include='css/**' \
-          #   --include='images/**' \
-          #   --include='assets/**' \
-          #   --include='examples/**' \
-          #   --include='*/' \
-          #   --exclude='*' \
-          #   ./ deploy/
-
-          # Ensure specific asset directories are included
-          for d in assets css images examples; do
-            if [ -d "$d" ]; then
-              rsync -av "$d" deploy/"$d"/
-            fi
-          done
-
-          echo "Deploy package contents:"
-          find deploy -maxdepth 4 -type f | sed -n '1,200p'
-
-      - name: Manual SFTP Upload
-        run: |
-          echo "Starting manual SFTP upload..."
-
-          echo "put deploy/*" > sftp_batch.txt
-          export SSHPASS=${{ secrets.FTP_PASSWORD }}
-          sshpass -e \
-            sftp -o StrictHostKeyChecking=no \
-                  -o UserKnownHostsFile=/dev/null \
-                  -P ${{ secrets.FTP_PORT }} \
-                  -b sftp_batch.txt \
-                  ${{ secrets.FTP_USER }}@${{ secrets.FTP_SERVER }}
-      # sshpass -p "${{ secrets.FTP_PASSWORD }}" sftp user@host
-
-      # lftp -u "$FTP_USER","$FTP_PASSWORD" -p 221 sftp://$FTP_SERVER <<EOF
-      #   mirror -R ./deploy /
-      #   EOF
-      # - name: Upload via SFTP
-      #   uses: appleboy/scp-action@v1
-      #   with:
-      #     host: ${{ secrets.FTP_SERVER }}
-      #     username: ${{ secrets.FTP_USER }}
-      #     password: ${{ secrets.FTP_PASSWORD }}
-      #     port: ${{ secrets.FTP_PORT }}
-      #     source: "deploy/*"
-      #     target: "/"
-      #     debug: true
-
-      # - name: Deploy to FTP server
-      #   uses: SamKirkland/FTP-Deploy-Action@4.3.0
-      #   with:
-      #     server: ${{ secrets.FTP_SERVER }}
-      #     username: ${{ secrets.FTP_USER }}
-      #     password: ${{ secrets.FTP_PASSWORD }}
-      #     port: ${{ secrets.FTP_PORT }}
-      #     local-dir: deploy/
-          # server-dir: /
-          # ${{ secrets.FTP_REMOTE_DIR }}
-
-    #   - name: Cleanup
-    #     if: always()
-    #     run: rm -rf deploy
+      - name: Upload
+        env:
+          FTP_SERVER: ${{ secrets.DEMO_FTP_SERVER }}
+          FTP_USER: ${{ secrets.DEMO_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.DEMO_FTP_PASSWORD }}
+          DEMO_URL: ${{ vars.DEMO_URL }}
+        run: bash scripts/demo/deploy.sh build/site

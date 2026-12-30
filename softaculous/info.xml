@@ -5,7 +5,7 @@
 	<features>
 		{{features}}
 	</features>
-	<demo></demo>
+	<demo>http://commentspress.atwebpages.com/</demo>
 	<ratings></ratings>
 	<space>@SPACE@</space>
 	<support>https://github.com/funktechno/CommentsPress/issues</support>
