@@ -38,6 +38,7 @@ CREATE TABLE `users` (
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `clientLevel` enum('1','2','3') NOT NULL DEFAULT '1',
+  `guestEmail` varchar(191) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `users_email_unique` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -166,3 +167,4 @@ INSERT INTO `schema_version` (`version`, `name`) VALUES ('0003', 'add_clients');
 INSERT INTO `schema_version` (`version`, `name`) VALUES ('0004', 'add_roles');
 INSERT INTO `schema_version` (`version`, `name`) VALUES ('0005', 'longer_text');
 INSERT INTO `schema_version` (`version`, `name`) VALUES ('0006', 'page_clients');
+INSERT INTO `schema_version` (`version`, `name`) VALUES ('0007', 'guest_email');

@@ -169,7 +169,7 @@ function getUnapprovedReviews($clientId = null)
 {
     $db = acmeConnect();
     $clientClause = $clientId !== null ? ' AND p.clientId = :cid' : '';
-    $sql = 'SELECT c.*, c.commentText AS "commentText", c.parentId AS "parentId", p.slug, u.displayName AS "displayName", parent.commentText AS "parentText"
+    $sql = 'SELECT c.*, c.commentText AS "commentText", c.parentId AS "parentId", p.slug, u.displayName AS "displayName", u.guestEmail AS "guestEmail", parent.commentText AS "parentText"
         FROM comments as c join pages as p on c.pageId = p.id LEFT JOIN users u ON u.id = c.userId LEFT JOIN comments parent ON parent.id = c.parentId WHERE (c.approved is null or c.approved != 1) and c.deleted_at is null' . $clientClause . ' ORDER BY c.created_at asc';
     $stmt = $db->prepare($sql);
     if ($clientId !== null) {
