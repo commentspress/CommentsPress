@@ -1,6 +1,6 @@
 ### All Submissions:
 * Notify authors: @lastlink
-* [ ] Have you checked that there isn't another open [pull request](https://github.com/funktechno/CommentsPress/pulls) for the same change?
+* [ ] Have you checked that there isn't another open [pull request](https://github.com/commentspress/CommentsPress/pulls) for the same change?
 * [ ] Do the tests pass (`vendor/bin/phpunit`)?
 
 ### New Feature Submissions:
