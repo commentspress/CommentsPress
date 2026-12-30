@@ -24,6 +24,16 @@ class api_Test extends TestCase
         );
     }
 
+    public function testPageNameComesFromThePathOrTheQuery()
+    {
+        $_GET['slug'] = '/2026/12/my-post/?p=1';
+        $fromQuery = api_page_slug(array());
+        $fromPath = api_page_slug(array('slug' => 'hello'));
+        unset($_GET['slug']);
+        $this->assertSame('/2026/12/my-post/?p=1', $fromQuery);
+        $this->assertSame('hello', $fromPath);
+    }
+
     public function testPaginateSlicesAndReportsTotal()
     {
         $all = array(1, 2, 3, 4, 5);

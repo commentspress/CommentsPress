@@ -240,8 +240,10 @@ $router->get('/v1/me', function ($params) {
 // ---------------------------------------------------------------------------
 // Comments
 // ---------------------------------------------------------------------------
-$router->get('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $cpClientId) {
-    $slug = $params['slug'];
+// The page name may also come as ?slug=. Many Apache hosts answer 404 to a path
+// with an encoded slash, and embeds name pages after their address by default.
+$listComments = function ($params) use ($cpClient, $cpClientId) {
+    $slug = api_page_slug($params);
     $user = api_current_user(true);
     $userId = $user ? $user['id'] : null;
     $isAdmin = api_is_moderator($user, $cpClientId);
@@ -270,10 +272,12 @@ $router->get('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $cp
     $envelope = api_list($items, $sliced['total'], $sliced['page'], $sliced['per_page']);
     $envelope['page_info'] = $pageData;
     api_send($envelope, 200);
-});
+};
+$router->get('/v1/pages/comments', $listComments);
+$router->get('/v1/pages/{slug}/comments', $listComments);
 
-$router->post('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $cpClientId) {
-    $slug = $params['slug'];
+$createComment = function ($params) use ($cpClient, $cpClientId) {
+    $slug = api_page_slug($params);
     $body = api_read_json_body();
     $text = isset($body['body']) ? $body['body'] : '';
     $parentId = isset($body['parentId']) && $body['parentId'] !== '' ? $body['parentId'] : null;
@@ -373,7 +377,9 @@ $router->post('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $c
         $review['held'] = $held;
     }
     api_send($review, 201);
-});
+};
+$router->post('/v1/pages/comments', $createComment);
+$router->post('/v1/pages/{slug}/comments', $createComment);
 
 $router->patch('/v1/comments/{id}', function ($params) {
     $user = api_current_user();
