@@ -29,6 +29,7 @@ require_once '../model/pages-model.php';
 require_once '../model/reviews-model.php';
 require_once '../model/configuration-model.php';
 require_once '../model/clients-model.php';
+require_once '../model/roles-model.php';
 require_once '../library/sso.php';
 
 refreshUserSession();
@@ -36,7 +37,7 @@ refreshUserSession();
 /** Where a signed-in user starts. */
 function account_home()
 {
-    return cp_url((int) $_SESSION['clientData']['clientLevel'] >= 2 ? 'admin/' : 'accounts/');
+    return cp_url(opensAdmin($_SESSION['clientData']) ? 'admin/' : 'accounts/');
 }
 
 /** Hand the sign-in to the embedded comments that opened this window, and end. */

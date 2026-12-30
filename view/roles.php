@@ -13,7 +13,7 @@ try {
 }
 page_start('Roles', 'roles', true);
 ?>
-<p>Give someone with an account a role on one site. A moderator can approve and delete comments there. An author is marked as one next to their comments. You and other superadmins can already do everything on every site.</p>
+<p>Give someone with an account a role on one site. A moderator looks after its comments, reports and chats. An admin also gets its messages and pages. Guests cannot comment with the email address of an author. You and other superadmins can already do everything on every site.</p>
 <form class="card" action="<?php echo cp_url('admin/'); ?>" method="post">
   <input type="hidden" name="action" value="assignRole">
   <?php

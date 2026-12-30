@@ -6,18 +6,24 @@ require_once __DIR__ . '/../common/page.php';
 $stats = getDashboardStats($adminClientId);
 $pending = array();
 try {
-    $pending = migrator_pending(acmeConnect(), migrator_dir());
+    $pending = $mySites === null ? migrator_pending(acmeConnect(), migrator_dir()) : array();
 } catch (\Throwable $e) {
     error_log('CommentsPress dashboard: ' . $e->getMessage());
 }
 $cards = array(
     'moderate' => array('pendingComments', 'to review'),
+    'flagged' => array('flagged', 'flagged'),
     'managePages' => array('totalComments', 'comments in all'),
     'contactForms' => array('contactForms', 'messages'),
     'conversations' => array('threads', 'chats'),
 );
 if ((int) $_SESSION['clientData']['clientLevel'] >= 3) {
     $cards['clients'] = array('clients', 'sites');
+}
+foreach (array_keys($cards) as $action) {
+    if (!userCan($me, $adminClientId, adminActionRole($action))) {
+        unset($cards[$action]);
+    }
 }
 page_start('Dashboard', 'dashboard');
 if (count($pending)) { ?>

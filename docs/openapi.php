@@ -258,9 +258,10 @@ paths:
             schema:
               type: object
               properties:
-                message: { type: string }
+                message: { type: string, maxLength: 255 }
                 type: { type: string, enum: [spam, offensive], default: spam }
       responses:
+        '200': { description: You flagged it already and nobody has looked at it yet }
         '201': { description: Flagged }
 
   /api/v1/moderation/queue:

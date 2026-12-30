@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../config/connections.php';
 require_once __DIR__ . '/../../library/functions.php';
 require_once __DIR__ . '/../../library/migrator.php';
 require_once __DIR__ . '/../../model/dashboard-model.php';
+require_once __DIR__ . '/../../model/reviews-model.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -52,7 +53,10 @@ class dashboard_model_Test extends TestCase
 
     public function testGlobalStats()
     {
+        flagComment('ca000000000000000000000000000001', 'u0000000000000000000000000000000', '', 'spam');
+        flagComment('ca000000000000000000000000000001', 'u0000000000000000000000000000000', '', 'offensive');
         $s = getDashboardStats();
+        $this->assertSame(1, $s['flagged'], 'comments, not reports');
         $this->assertSame(2, $s['totalComments']);
         $this->assertSame(1, $s['pendingComments']);
         $this->assertSame(1, $s['threads']);
@@ -72,6 +76,7 @@ class dashboard_model_Test extends TestCase
         $this->assertSame(0, $b['totalComments']);
         $this->assertSame(0, $b['pendingComments']);
         $this->assertSame(0, $b['threads']);
+        $this->assertSame(0, $b['flagged']);
         $this->assertSame(0, $b['contactForms']);
     }
 }
