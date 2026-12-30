@@ -25,6 +25,10 @@
  * PHP 7.4 compatible. No side effects on include.
  */
 
+if (!defined('SSO_OPENID_SCOPES')) {
+    define('SSO_OPENID_SCOPES', 'openid email profile');
+}
+
 if (!function_exists('sso_providers')) {
     /** @return array<string,array> provider definitions keyed by id */
     function sso_providers()
@@ -37,7 +41,7 @@ if (!function_exists('sso_providers')) {
                 'userInfoUrl'   => 'https://www.googleapis.com/oauth2/v2/userinfo',
                 'tokenMethod'   => 'POST',
                 'userInfoAuth'  => 'query',
-                'defaultScopes' => 'openid email profile',
+                'defaultScopes' => SSO_OPENID_SCOPES,
                 'authExtra'     => array('access_type' => 'offline', 'prompt' => 'consent'),
                 'configKeys'    => array('client_id' => 'client_id', 'client_secret' => 'client_secret'),
                 'fields'        => array('email' => 'email', 'name' => array('name', 'given_name'), 'picture' => 'picture'),
@@ -74,7 +78,7 @@ if (!function_exists('sso_providers')) {
                 'userInfoUrl'   => 'https://graph.microsoft.com/oidc/userinfo',
                 'tokenMethod'   => 'POST',
                 'userInfoAuth'  => 'header',
-                'defaultScopes' => 'openid email profile',
+                'defaultScopes' => SSO_OPENID_SCOPES,
                 'authExtra'     => array(),
                 'configKeys'    => array('client_id' => 'client_id', 'client_secret' => 'client_secret'),
                 'fields'        => array('email' => 'email', 'name' => 'name', 'picture' => 'picture'),
@@ -91,7 +95,7 @@ if (!function_exists('sso_providers')) {
                 'userInfoUrl'   => null,
                 'tokenMethod'   => 'POST',
                 'userInfoAuth'  => 'header',
-                'defaultScopes' => 'openid email profile',
+                'defaultScopes' => SSO_OPENID_SCOPES,
                 'authExtra'     => array(),
                 'configKeys'    => array('client_id' => 'client_id', 'client_secret' => 'client_secret'),
                 'fields'        => array('email' => 'email', 'name' => array('name', 'preferred_username'), 'picture' => 'picture'),

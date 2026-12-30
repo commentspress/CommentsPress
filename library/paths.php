@@ -80,3 +80,15 @@ if (!function_exists('cp_url')) {
         return cp_base() . ltrim($path, '/');
     }
 }
+
+if (!function_exists('cp_redirect')) {
+    /**
+     * Send the visitor to another address. The caller still has to stop the script.
+     *
+     * @param string $url an address from cp_url(), or a full one
+     */
+    function cp_redirect($url)
+    {
+        header('Location: ' . $url);
+    }
+}
