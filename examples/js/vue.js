@@ -69,11 +69,7 @@ Vue.component('comment-thread', {
         moderateStatus(type) {
             if (this.user_data?.userInfo?.clientLevel == '3') {
                 if (this.moderate_comments) {
-                    if (type == 'approve' && this.comment.approved != '1') {
-                        return true;
-                    } else if (type != 'approve' && this.comment.approved == '1') {
-                        return true;
-                    }
+                    return (type == 'approve') === (this.comment.approved != '1');
                 }
             }
             return false;

@@ -132,18 +132,10 @@ switch ($action) {
             $errorStatus->response(400, "comment id and type fields are required");
         }
         $approveValue = null;
-        switch ($approveType) {
-            case 'approve':
-                $approveValue = 1;
-                break;
-
-            case 'reject':
-                $approveValue = 0;
-                break;
-
-                // default:
-                //     # code...
-                //     break;
+        if ($approveType === 'approve') {
+            $approveValue = 1;
+        } elseif ($approveType === 'reject') {
+            $approveValue = 0;
         }
         if ($approveValue === null) {
             $errorStatus->response(400, "type must be reject or approve.");
