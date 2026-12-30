@@ -1,11 +1,11 @@
--- test insert data, password 2Manytests!
+-- test insert data, password Demo1234!
 -- update your user client level to 2 or above for admin
 INSERT INTO users(id, email, displayName, password)
-VALUES(replace(uuid(),'-',''), 'test@me.com','testuser','$2y$10$tRt6YXsazkoiEdF572xmeeKXPNjvBTbdR8cSj8hK7zwI5mWN5OFMu'),
+VALUES(replace(uuid(),'-',''), 'test@me.com','testuser','$2y$10$vcj43l2y2lqHAPg7XFzNmeyAwM3yGC9Z430u5PB5SF.stTmxpa..u'),
 (replace(uuid(),'-',''), 'guest','guestuser','shouldnotworktologin');
 
 INSERT INTO users(id, email,displayName, password,clientLevel)
-VALUES(replace(uuid(),'-',''), 'admin@me.com','adminuser','$2y$10$tRt6YXsazkoiEdF572xmeeKXPNjvBTbdR8cSj8hK7zwI5mWN5OFMu', 3);
+VALUES(replace(uuid(),'-',''), 'admin@me.com','adminuser','$2y$10$vcj43l2y2lqHAPg7XFzNmeyAwM3yGC9Z430u5PB5SF.stTmxpa..u', 3);
 
 INSERT INTO pages(id, slug,lockedComments)
 VALUES(replace(uuid(),'-',''), 'test',0);

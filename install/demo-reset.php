@@ -66,11 +66,11 @@ function demo_seed($db)
     $ago = function ($minutes) { return date('Y-m-d H:i:s', time() - $minutes * 60); };
     $site = $db->query("SELECT id FROM clients WHERE slug = 'default'")->fetchColumn();
 
-    installer_create_admin($db, 'admin@me.com', '2Manytests!', 'Demo admin');
+    installer_create_admin($db, 'admin@me.com', 'Demo1234!', 'Demo admin');
     $people = array();
     foreach (array('test@me.com' => 'Demo user', 'ana@example.com' => 'Ana', 'ben@example.com' => 'Ben') as $email => $name) {
         // Only the demo user can sign in.
-        $password = $email === 'test@me.com' ? '2Manytests!' : bin2hex(random_bytes(16));
+        $password = $email === 'test@me.com' ? 'Demo1234!' : bin2hex(random_bytes(16));
         $people[$name] = demo_insert($db, 'users', array(
             'id' => $id(), 'email' => $email, 'displayName' => $name,
             'password' => password_hash($password, PASSWORD_DEFAULT), 'clientLevel' => '1',

@@ -71,7 +71,7 @@ function seedFixtures()
 {
     echo "\n:::Seeding fixtures:::\n";
     $db = acmeConnect();
-    $hash = '$2y$10$tRt6YXsazkoiEdF572xmeeKXPNjvBTbdR8cSj8hK7zwI5mWN5OFMu'; // "2Manytests!"
+    $hash = '$2y$10$vcj43l2y2lqHAPg7XFzNmeyAwM3yGC9Z430u5PB5SF.stTmxpa..u'; // "Demo1234!"
 
     // default client (from migration 0003), if present
     $clientId = null;
