@@ -8,16 +8,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', '1');
 $GLOBALS['documentRoot'] = '/';
 $GLOBALS['email_from'] = 'xxx@gmail.com';
-// require_once $GLOBALS['root'] .'library/Core.php';
 
-// use PHPMailer\PHPMailer\SMTP;
-// use PHPMailer\PHPMailer\Exception;
-// use PHPMailer\PHPMailer\PHPMailer;
-
-// require '../vendor/phpmailer/phpmailer/src/Exception.php';
-// require '../vendor/phpmailer/phpmailer/src/PHPMailer.php';
-// require '../vendor/phpmailer/phpmailer/src/SMTP.php';
-// require '../vendor/autoload.php';
 define('Allowed_Origins', '*');
 define('Allowed_Methods', 'GET,POST');
 // jwt secret
@@ -27,17 +18,16 @@ define('DEMO', true);
 
 function getFacebookSSO()
 {
-    $facebookApp = array(
+    return array(
         'clientId'          => 'xxx',
         'clientSecret'      => 'xxx',
         'redirectUri'       => 'http://localhost:8000/',
         'graphApiVersion'   => 'v2.10',
     );
-    return $facebookApp;
 }
 function getConnConfig()
 {
-    $config = array(
+    return array(
         'server' => getenv('MYSQL_HOST') ? getenv('MYSQL_HOST') : '127.0.0.1',
         'port' => getenv('MYSQL_PORT') ? getenv('MYSQL_PORT') : '3306',
         'dbname' => getenv('MYSQL_DATABASE') ? getenv('MYSQL_DATABASE') : 'testcomments',
@@ -45,7 +35,6 @@ function getConnConfig()
         'username' => getenv('MYSQL_USER') ? getenv('MYSQL_USER') : (getenv('MYSQL_USERNAME') ? getenv('MYSQL_USERNAME') : 'root')
         // 'unix_socket' => '/tmp/mysql.sock'
     );
-    return $config;
 }
 
 // http://localhost/acme/library/connections.php
@@ -64,32 +53,26 @@ function acmeConnect()
     $dbname = $config['dbname'];
     $password = $config['password'];
     $username = $config['username'];
-    // $socket = $config['unix_socket'];
-    // 'unix_socket=' . $socket . 
     $port = $config["port"];
     $dsn = 'mysql:host=' . $server . ';port=' . $port . ';dbname=' . $dbname;
     $options = array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION);
     // Create the actual connection object and assign it to a variable
     try {
-        $link = new PDO($dsn, $username, $password, $options);
-        // echo 'link works!!';
-        return $link;
+        return new PDO($dsn, $username, $password, $options);
     } catch (PDOException $e) {
-        // echo $e;
         $error = $e;
-        // echo 'Sorry, the connection failed';
-        // header('location: /view/500.php');
-        if (isset($GLOBALS['root']))
+        if (isset($GLOBALS['root'])) {
             include $GLOBALS['root'] . 'view/500.php';
-        else
+        } else {
             throw $error;
+        }
         exit;
     }
 }
 
 function getMailConfig()
 {
-    $mailConfig = array(
+    return array(
         'From' => 'xxx@gmail.com',
         'To' => 'xx@gmail.com',
         'Subject' => 'test subject',
@@ -101,5 +84,4 @@ function getMailConfig()
         'Password' => 'xx',
         'Username' => 'xx@gmail.com'
     );
-    return $mailConfig;
 }

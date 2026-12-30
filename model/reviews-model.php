@@ -107,16 +107,13 @@ function getPageComments($slug, $moderatedComments, $userId, $isAdmin, $clientId
     $prodInfo = $stmt->fetchAll(PDO::FETCH_ASSOC);
     $stmt->closeCursor();
 
-    $tree_1 = buildTree($prodInfo, $userId);
-
-    return $tree_1;
+    return buildTree($prodInfo, $userId);
 }
 
 function getComment($reviewId)
 {
     $db = acmeConnect();
     $sql = 'SELECT c.* FROM comments c WHERE c.id = :reviewId';
-    // echo $sql;
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':reviewId', $reviewId, PDO::PARAM_STR);
     $stmt->execute();
@@ -152,11 +149,6 @@ function createComment($userId, $pageId, $parentId, $body)
     $sql = "
     INSERT INTO comments(id, commentText, userId,pageId, parentId)
     VALUES(:id, :body,:userId, :pageId, :parentId);";
-    // echo $sql . ":::";
-    // echo "userId:".$userId;
-    // echo "pageId:".$pageId;
-    // echo "parentId:".$parentId;
-    // echo "body:".$body;
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':id', $id, PDO::PARAM_STR);
     $stmt->bindValue(':body', $body, PDO::PARAM_STR);
@@ -170,8 +162,7 @@ function createComment($userId, $pageId, $parentId, $body)
     // Close the database interaction
     $stmt->closeCursor();
     // Return the indication of success (rows changed)
-    $result = array('rowsChanged' => $rowsChanged, 'lastId' => $id);
-    return $result;
+    return array('rowsChanged' => $rowsChanged, 'lastId' => $id);
 }
 
 function getUnapprovedReviews($clientId = null)
@@ -250,7 +241,6 @@ function updateUserComment($id, $body)
     // reset approved if it's been updated
     $sql = '
     UPDATE comments SET commentText=:reviewText, approved=0 WHERE id = :reviewId';
-    // echo $sql;
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':reviewId', $id, PDO::PARAM_STR);
     $stmt->bindValue(':reviewText', $body, PDO::PARAM_STR);
@@ -270,13 +260,9 @@ function deleteUserComment($id)
     // The SQL statement to be used with the database
     $sql = '
     UPDATE comments SET deleted_at=CURRENT_TIMESTAMP WHERE id = :reviewId';
-    // echo $sql;
-    // exit();
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':reviewId', $id, PDO::PARAM_STR);
-    // $stmt->bindParam(':deleted_at', NOW(), PDO::PARAM_STR);
 
-    // $stmt->bindValue(':reviewText', $body, PDO::PARAM_STR);
     $stmt->execute();
     $rowsChanged = $stmt->rowCount();
     $stmt->closeCursor();

@@ -67,7 +67,7 @@ Vue.component('comment-thread', {
             });
         },
         moderateStatus(type) {
-            if (this.user_data && this.user_data.userInfo && this.user_data.userInfo.clientLevel == '3') {
+            if (this.user_data?.userInfo?.clientLevel == '3') {
                 if (this.moderate_comments) {
                     if (type == 'approve' && this.comment.approved != '1') {
                         return true;
@@ -172,7 +172,7 @@ Vue.component('comment-thread', {
             }).catch((error) => {
                 // debugger;
                 // data change up to root
-                if (error && error.data && error.data.errors)
+                if (error?.data?.errors)
                     this.$root.$emit("global-error", error.data.errors);
                 else
                     this.$root.$emit("global-error", "Failed to add reply");
@@ -303,7 +303,7 @@ var app = new Vue({
             this.getComments();
         },
         canComment() {
-            if (this.pageResult && this.pageResult.page) {
+            if (this.pageResult?.page) {
                 const page = this.pageResult.page;
                 return page.lockedComments != '1' && (page.manualPages != "true" || page.exists);
             }
@@ -411,7 +411,7 @@ var app = new Vue({
                 }
             }).catch((error) => {
                 // TODO; make error parse a standard function
-                if (error && error.data && error.data.errors)
+                if (error?.data?.errors)
                     this.errors = error.data.errors;
                 else
                     this.errors = "Failed to add comment"

@@ -1,7 +1,7 @@
 <?php
 define('APP_INIT', true);
 $action = filter_input(INPUT_POST, 'action');
-if ($action == NULL) {
+if ($action == null) {
     $action = filter_input(INPUT_GET, 'action');
 }
 $GLOBALS['root'] = "../";
@@ -26,7 +26,7 @@ if (!isset($input)) // if null then set to $_POST for simple posts
 {
     $input = $_POST;
 }
-if($action == NULL && isset($input['action'])){
+if($action == null && isset($input['action'])){
     $action = $input['action'];
 }
 
@@ -75,9 +75,6 @@ switch ($action) {
 
         break;
     default;
-        // header('location: /accounts/');
         $errorStatus->response(404, "Method not valid");
-        // include '../view/admin.php';
         break;
-        // include '../view/404.php';
 }

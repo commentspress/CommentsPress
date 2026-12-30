@@ -1,8 +1,7 @@
 <?php
 define('APP_INIT', true);
-// session_start();
 $action = filter_input(INPUT_POST, 'action');
-if ($action == NULL) {
+if ($action == null) {
     $action = filter_input(INPUT_GET, 'action');
 }
 $GLOBALS['root'] = "../";
@@ -29,7 +28,7 @@ if (!isset($input)) // if null then set to $_POST for simple posts
 {
     $input = $_POST;
 }
-if($action == NULL && isset($input['action'])){
+if($action == null && isset($input['action'])){
     $action = $input['action'];
 }
 $directoryURI = $_SERVER['REQUEST_URI'];

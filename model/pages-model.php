@@ -89,13 +89,9 @@ function deletePage($id){
     // The SQL statement to be used with the database
     $sql = '
     UPDATE pages SET deleted_at=CURRENT_TIMESTAMP WHERE id = :id';
-    // echo $sql;
-    // exit();
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':id', $id, PDO::PARAM_STR);
-    // $stmt->bindParam(':deleted_at', NOW(), PDO::PARAM_STR);
 
-    // $stmt->bindValue(':reviewText', $body, PDO::PARAM_STR);
     $stmt->execute();
     $rowsChanged = $stmt->rowCount();
     $stmt->closeCursor();

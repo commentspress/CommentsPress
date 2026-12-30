@@ -153,13 +153,9 @@ function updateClient(
     // The SQL statement to be used with the database
     $sql = 'UPDATE users SET displayName = :clientDisplayName WHERE id = :clientId';
     $stmt = $db->prepare($sql);
-    // echo $sql;
 
     $stmt->bindValue(':clientDisplayName', $clientDisplayName, PDO::PARAM_STR);
-    // $stmt->bindValue(':clientEmail', $clientEmail, PDO::PARAM_STR);
     $stmt->bindValue(':clientId', $clientId, PDO::PARAM_STR);
-    // echo $stmt -> queryString;
-    // $stmt->bindValue(':clientPassword', $clientPassword, PDO::PARAM_STR);
     $stmt->execute();
     $rowsChanged = $stmt->rowCount();
     $stmt->closeCursor();
@@ -214,9 +210,6 @@ function updatePassword(
     $sql = 'UPDATE users SET password = :clientPassword WHERE id = :clientId';
     $stmt = $db->prepare($sql);
 
-    // $stmt->bindValue(':clientFirstname', $clientFirstname, PDO::PARAM_STR);
-    // $stmt->bindValue(':clientLastname', $clientLastname, PDO::PARAM_STR);
-    // $stmt->bindValue(':clientEmail', $clientEmail, PDO::PARAM_STR);
     $stmt->bindValue(':clientId', $clientId, PDO::PARAM_STR);
 
     $stmt->bindValue(':clientPassword', $clientPassword, PDO::PARAM_STR);

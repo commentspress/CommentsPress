@@ -7,15 +7,12 @@ require_once __DIR__ . '/../library/db.php';
 function getContactFormEmails()
 {
     $db = acmeConnect();
-    // echo 'test33';
     $sql = "SELECT * FROM configuration WHERE name = 'contactFormEmails'";
-    // echo $sql;
     $stmt = $db->prepare($sql);
     $stmt->execute();
     $prodInfo = $stmt->fetch(PDO::FETCH_ASSOC);
     $stmt->closeCursor();
     return $prodInfo;
-    // return 'play'
 }
 
 /** Whether a setting is a credential, which pages must not print back. */
@@ -30,7 +27,6 @@ function updateConfig($input)
     // The SQL statement to be used with the database
     $sql = '
     UPDATE configuration SET data=:data, name=:name WHERE id = :id';
-    // echo $sql;
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':id', $input['id'], PDO::PARAM_STR);
     $stmt->bindValue(':data', $input['data'], PDO::PARAM_STR);
@@ -70,10 +66,8 @@ function addConfig($input)
 function getConfigData($name)
 {
     $db = acmeConnect();
-    // echo 'test33';
     $sql = 'SELECT * FROM configuration WHERE name=:name';
 
-    // echo $sql;
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':name', $name, PDO::PARAM_STR);
 
@@ -86,9 +80,7 @@ function getConfigData($name)
 function getConfig()
 {
     $db = acmeConnect();
-    // echo 'test33';
     $sql = 'SELECT * FROM configuration';
-    // echo $sql;
     $stmt = $db->prepare($sql);
     $stmt->execute();
     $prodInfo = $stmt->fetchAll(PDO::FETCH_ASSOC);
