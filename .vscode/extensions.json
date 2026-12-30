@@ -1,0 +1,7 @@
+{
+  "recommendations": [
+    "github.vscode-github-actions",
+    "bmewburn.vscode-intelephense-client",
+    "xdebug.php-debug"
+  ]
+}

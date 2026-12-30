@@ -4,15 +4,18 @@ if (!defined('APP_INIT')) {
 }
 
 
-function getPages()
+function getPages($clientId = null)
 {
     $db = acmeConnect();
-    // echo 'test33';
-    $sql = 'SELECT p.*, IFNULL(COUNT(c.id), 0) as "TotalComments" FROM pages p LEFT OUTER JOIN comments c ON p.id = c.pageId
+    $clientClause = $clientId !== null ? ' WHERE p.clientId = :cid' : '';
+    $sql = 'SELECT p.*, p.lockedComments AS "lockedComments", COALESCE(COUNT(c.id), 0) as "TotalComments" FROM pages p LEFT OUTER JOIN comments c ON p.id = c.pageId'
+        . $clientClause . '
     GROUP BY p.id
     ORDER BY p.slug;';
-    // echo $sql;
     $stmt = $db->prepare($sql);
+    if ($clientId !== null) {
+        $stmt->bindValue(':cid', $clientId, PDO::PARAM_STR);
+    }
     $stmt->execute();
     $prodInfo = $stmt->fetchAll(PDO::FETCH_ASSOC);
     $stmt->closeCursor();
@@ -21,13 +24,21 @@ function getPages()
 /**
  * used when adding comments to auto create a page
  */
-function createPage($slug)
+function createPage($slug, $clientId = null)
 {
     $db = acmeConnect();
-    $sql = 'INSERT INTO pages(slug,lockedComments)
-    VALUES(:slug,0)';
+    $id = generateUuid();
+    if ($clientId !== null) {
+        $sql = 'INSERT INTO pages(id,slug,lockedComments,clientId) VALUES(:id,:slug,0,:cid)';
+    } else {
+        $sql = 'INSERT INTO pages(id,slug,lockedComments) VALUES(:id,:slug,0)';
+    }
     $stmt = $db->prepare($sql);
+    $stmt->bindValue(':id', $id, PDO::PARAM_STR);
     $stmt->bindValue(':slug', $slug, PDO::PARAM_STR);
+    if ($clientId !== null) {
+        $stmt->bindValue(':cid', $clientId, PDO::PARAM_STR);
+    }
     $stmt->execute();
     // Ask how many rows changed as a result of our insert
     $rowsChanged = $stmt->rowCount();
@@ -39,21 +50,26 @@ function createPage($slug)
 /**
  * add a new page as admin
  */
-function addPage($slug, $lockedComments)
+function addPage($slug, $lockedComments, $clientId = null)
 {
     // Create a connection object using the acme connection function
     $db = acmeConnect();
     // The SQL statement
-    $sql = 'INSERT INTO pages(slug,lockedComments)
-    VALUES(:slug,:lockedComments);';
+    $id = generateUuid();
+    if ($clientId !== null) {
+        $sql = 'INSERT INTO pages(id,slug,lockedComments,clientId) VALUES(:id,:slug,:lockedComments,:cid);';
+    } else {
+        $sql = 'INSERT INTO pages(id,slug,lockedComments) VALUES(:id,:slug,:lockedComments);';
+    }
 
     // Create the prepared statement using the acme connection
     $stmt = $db->prepare($sql);
-    // The next four lines replace the placeholders in the SQL
-    // statement with the actual values in the variables
-    // and tells the database the type of data it is
+    $stmt->bindValue(':id', $id, PDO::PARAM_STR);
     $stmt->bindValue(':slug', $slug, PDO::PARAM_STR);
     $stmt->bindValue(':lockedComments', $lockedComments, PDO::PARAM_INT);
+    if ($clientId !== null) {
+        $stmt->bindValue(':cid', $clientId, PDO::PARAM_STR);
+    }
 
     // Insert the data
     $stmt->execute();
@@ -72,14 +88,10 @@ function deletePage($id){
     $db = acmeConnect();
     // The SQL statement to be used with the database
     $sql = '
-    UPDATE `pages` SET `deleted_at`=NOW() WHERE id = :id';
-    // echo $sql;
-    // exit();
+    UPDATE pages SET deleted_at=CURRENT_TIMESTAMP WHERE id = :id';
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':id', $id, PDO::PARAM_STR);
-    // $stmt->bindParam(':deleted_at', NOW(), PDO::PARAM_STR);
 
-    // $stmt->bindValue(':reviewText', $body, PDO::PARAM_STR);
     $stmt->execute();
     $rowsChanged = $stmt->rowCount();
     $stmt->closeCursor();
@@ -92,7 +104,7 @@ function updatePage($input)
     $db = acmeConnect();
     // The SQL statement
     $sql = '
-    UPDATE `pages` SET `slug`=:slug, `lockedComments`=:lockedComments, `deleted_at`=null WHERE id = :id';
+    UPDATE pages SET slug=:slug, lockedComments=:lockedComments, deleted_at=null WHERE id = :id';
 
     // Create the prepared statement using the acme connection
     $stmt = $db->prepare($sql);

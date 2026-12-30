@@ -2,76 +2,28 @@
 if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
-if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2) {
-    header('location: /accounts/');
-    // $clientId = $_SESSION['id'];
-    // $reviewArray = getUserReviews($clientId);
-} else {
-    $reviewArray = getUnapprovedReviews();
-}
-?>
-<!DOCTYPE html>
-<html lang="en">
-
-<?php include '../common/head.php'; ?>
-
-<body>
-    <header>
-        <?php include '../common/header.php'; ?>
-    </header>
-
-    <main>
-        <?php if (isset($_SESSION['loggedin'])) { ?>
-
-            <section>
-                <h1><?php echo $_SESSION['clientData']['displayName'] ?></h1>
-                <?php if (isset($_SESSION['message'])) {
-                    echo $_SESSION['message'];
-                    // unset message after displaying it
-                    unset($_SESSION['message']);
-                } ?>
-
-                <?php if (isset($reviewArray) && count($reviewArray)) { ?>
-                    <h3>Moderate Comments</h3>
-                    <div class="userReviewList">
-                        <ul>
-                            <?php foreach ($reviewArray as $review) { ?>
-                                <li>
-                                    <form action="/accounts/?action=moderate" method="post">
-                                        <strong><?= $review['id'] ?></strong> (Updated on <?php echo date("d F, Y", strtotime($review['updated_at'])) ?>):
-                                        <input type="hidden" name="id" value="<?= $review['id'] ?>" />
-                                        <input type="hidden" name="action" value="moderateComment">
-
-                                        <input type="submit" name="approve" class="btn red" name="submit" id="updatebtn" value="Approve">
-
-                                        <br />
-                                        <strong>Page:</strong>
-                                        <?= $review['slug'] ?>
-                                        <br />
-                                        <strong>Parent Comment:</strong>
-                                        <?= $review['parentId'] ?>
-                                        <br />
-
-                                        <strong>Message:</strong>
-                                        <p>
-                                            <?= $review['commentText'] ?>
-                                        </p>
-                                    </form>
-                                </li>
-
-                            <?php } ?>
-                        </ul>
-                    </div>
-                <?php } ?>
-                <hr>
-            </section>
-        <?php } ?>
-    </main>
-
-    <footer class="text-center">
-        <!-- Footer Text  -->
-        <?php include '../common/footer.php'; ?>
-    </footer>
-</body>
-
-</html>
+require_once __DIR__ . '/../common/page.php';
+$reviewArray = getUnapprovedReviews($adminClientId);
+page_start('Comments to review', 'moderate');
+if (!count($reviewArray)) { ?>
+  <p>Nothing is waiting. New comments show up here until someone approves them.</p>
+<?php }
+foreach ($reviewArray as $review) {
+    $rejected = $review['approved'] !== null && $review['approved'] !== ''; ?>
+  <form class="card" action="<?php echo cp_url('admin/'); ?>" method="post">
+    <input type="hidden" name="action" value="moderateComment">
+    <input type="hidden" name="id" value="<?php echo cp_e($review['id']); ?>">
+    <p class="meta"><strong><?php echo cp_e($review['displayName'] !== null ? $review['displayName'] : 'Deleted account'); ?></strong><?php echo $review['guestEmail'] !== null ? ' (guest, ' . cp_e($review['guestEmail']) . ')' : ''; ?> on <strong><?php echo cp_e($review['slug']); ?></strong>, <?php echo cp_date($review['created_at']); ?>
+      <?php echo $rejected ? '<span class="pill">Rejected</span>' : ''; ?></p>
+    <?php if ((string) $review['parentText'] !== '') { ?>
+      <p class="said quote"><?php echo cp_e($review['parentText']); ?></p>
+    <?php } ?>
+    <p class="said"><?php echo cp_e($review['commentText']); ?></p>
+    <div class="actions">
+      <button type="submit" name="approve" value="1" class="btn">Approve</button>
+      <?php if (!$rejected) { ?><button type="submit" name="reject" value="1" class="btn plain">Reject</button><?php } ?>
+      <button type="submit" name="delete" value="1" class="btn danger">Delete</button>
+    </div>
+  </form>
+<?php }
+page_end();

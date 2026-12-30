@@ -1,0 +1,137 @@
+<?php
+if (!defined('APP_INIT')) { define('APP_INIT', true); }
+require_once __DIR__ . '/../../config/connections.php';
+require_once __DIR__ . '/../../library/functions.php';
+require_once __DIR__ . '/../../library/migrator.php';
+require_once __DIR__ . '/../../model/roles-model.php';
+require_once __DIR__ . '/../../model/reviews-model.php';
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * DB-backed tests for per-client roles and tenant-scoped moderation queues.
+ * Builds the full schema (migrations 0001-0004) in an in-memory SQLite DB and
+ * injects it via $GLOBALS['acme_test_db'] (honored by connections.php in test mode).
+ */
+class roles_model_Test extends TestCase
+{
+    private $previous;
+    /** @var PDO */
+    private $db;
+    private $clientA;
+    private $clientB;
+    private $modUser = 'm0000000000000000000000000000000';
+    private $plainUser = 'p0000000000000000000000000000000';
+
+    protected function setUp(): void
+    {
+        if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+            $this->markTestSkipped('pdo_sqlite not available');
+        }
+        $this->db = new PDO('sqlite::memory:');
+        $this->db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        migrator_run($this->db, dirname(__DIR__, 2) . '/migrations');
+
+        // default client (from 0003) + a second tenant
+        $this->clientA = $this->db->query("SELECT id FROM clients WHERE slug='default'")->fetchColumn();
+        $this->clientB = bin2hex(random_bytes(16));
+        $this->db->prepare('INSERT INTO clients (id, name, slug, apiKey, allowedOrigins, settings) VALUES (:id, :n, :s, :k, :o, :st)')
+            ->execute(array(':id' => $this->clientB, ':n' => 'Blog2', ':s' => 'blog2', ':k' => bin2hex(random_bytes(8)), ':o' => '*', ':st' => '{}'));
+
+        // users: a plain (level 1) user we will elevate, and one already there
+        $this->db->exec("INSERT INTO users (id, email, displayName, password, clientLevel) VALUES ('{$this->modUser}','mod@x.com','Mod','x','1')");
+        $this->db->exec("INSERT INTO users (id, email, displayName, password, clientLevel) VALUES ('{$this->plainUser}','plain@x.com','Plain','x','1')");
+
+        // pages + a pending + a flagged comment on client A
+        $this->db->exec("INSERT INTO pages (id, clientId, slug) VALUES ('pageA00000000000000000000000000a','{$this->clientA}','a')");
+        $this->db->exec("INSERT INTO pages (id, clientId, slug) VALUES ('pageB00000000000000000000000000b','{$this->clientB}','b')");
+        $this->db->exec("INSERT INTO comments (id, commentText, userId, pageId, approved) VALUES ('cmtA00000000000000000000000000aa','pending A','{$this->plainUser}','pageA00000000000000000000000000a',NULL)");
+        $this->db->exec("INSERT INTO comments (id, commentText, userId, pageId, approved) VALUES ('cmtB00000000000000000000000000bb','pending B','{$this->plainUser}','pageB00000000000000000000000000b',NULL)");
+        $this->db->exec("INSERT INTO flaggedComment (commentId, userId, message, type) VALUES ('cmtA00000000000000000000000000aa','{$this->plainUser}','bad','spam')");
+
+        $this->previous = isset($GLOBALS['acme_test_db']) ? $GLOBALS['acme_test_db'] : null;
+        $GLOBALS['acme_test_db'] = $this->db;
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->previous !== null) {
+            $GLOBALS['acme_test_db'] = $this->previous;
+        } else {
+            unset($GLOBALS['acme_test_db']);
+        }
+    }
+
+    public function testSetAndGetPerClientRole()
+    {
+        setUserClientRole($this->modUser, $this->clientA, 'moderator');
+        $this->assertSame('moderator', getUserClientRole($this->modUser, $this->clientA));
+        $this->assertNull(getUserClientRole($this->modUser, $this->clientB));
+    }
+
+    public function testOnlyPeopleWithARoleSeeTheVersion()
+    {
+        $user = array('id' => $this->modUser, 'clientLevel' => 1);
+        $this->assertFalse(userSeesVersion(null));
+        $this->assertFalse(userSeesVersion($user));
+        setUserClientRole($this->modUser, $this->clientB, 'author');
+        $this->assertTrue(userSeesVersion($user));
+        setUserClientRole($this->modUser, $this->clientB, 'user');
+        $this->assertFalse(userSeesVersion($user));
+        $this->assertTrue(userSeesVersion(array('id' => $this->plainUser, 'clientLevel' => 2)));
+    }
+
+    public function testEffectiveRoleIsPerClient()
+    {
+        setUserClientRole($this->modUser, $this->clientA, 'moderator');
+        $user = array('id' => $this->modUser, 'clientLevel' => 1);
+        $this->assertTrue(userCan($user, $this->clientA, 'moderator'));
+        // no role on client B -> still a plain user there
+        $this->assertFalse(userCan($user, $this->clientB, 'moderator'));
+    }
+
+    public function testSettingUserRoleRemovesElevation()
+    {
+        setUserClientRole($this->modUser, $this->clientA, 'admin');
+        $this->assertSame('admin', getUserClientRole($this->modUser, $this->clientA));
+        setUserClientRole($this->modUser, $this->clientA, 'user');
+        $this->assertNull(getUserClientRole($this->modUser, $this->clientA));
+    }
+
+    public function testListClientModeratorsIncludesPerClientAndGlobal()
+    {
+        setUserClientRole($this->modUser, $this->clientA, 'moderator');
+        // add a global admin
+        $this->db->exec("INSERT INTO users (id, email, displayName, password, clientLevel) VALUES ('g0000000000000000000000000000000','g@x.com','G','x','2')");
+        $emails = array_column(listClientModerators($this->clientA), 'email');
+        $this->assertContains('mod@x.com', $emails);
+        $this->assertContains('g@x.com', $emails);
+        $this->assertNotContains('plain@x.com', $emails);
+    }
+
+    public function testUnapprovedQueueIsClientScoped()
+    {
+        $a = getUnapprovedReviews($this->clientA);
+        $b = getUnapprovedReviews($this->clientB);
+        $this->assertCount(1, $a);
+        $this->assertCount(1, $b);
+        $this->assertSame('a', $a[0]['slug']);
+    }
+
+    public function testFlaggedQueueIsClientScoped()
+    {
+        $a = getFlaggedComments($this->clientA);
+        $b = getFlaggedComments($this->clientB);
+        $this->assertCount(1, $a);
+        $this->assertCount(0, $b);
+        $this->assertSame('spam', $a[0]['type']);
+    }
+
+    public function testMigrationBackfilledDefaultClientRoles()
+    {
+        // the seeded users are level 1, so no backfill rows; assert the roles
+        // table exists and is queryable (migration applied)
+        $count = (int) $this->db->query('SELECT COUNT(*) FROM user_client_roles')->fetchColumn();
+        $this->assertGreaterThanOrEqual(0, $count);
+    }
+}

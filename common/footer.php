@@ -2,10 +2,7 @@
 if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
+require_once __DIR__ . '/../model/roles-model.php';
+$sees_version = isset($_SESSION['loggedin'], $_SESSION['clientData']) && defined('APP_VERSION') && userSeesVersion($_SESSION['clientData']);
 ?>
-&copy; Comment Administration, All rights reserved. <?php
-$startYear = 2022;
-$currentYear = date('Y');
-echo $startYear . ($currentYear > $startYear ? ' - ' . $currentYear : '');
-?><br>
-All images used are believed to be in "Fair Use". Please notify the author if any are not and they will be removed.
+<footer class="cp-footer"><div class="wrap"><p>CommentsPress<?php echo $sees_version ? ' ' . htmlspecialchars(APP_VERSION) : ''; ?></p></div></footer>

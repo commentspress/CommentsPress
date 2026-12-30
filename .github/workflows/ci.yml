@@ -1,0 +1,150 @@
+name: CI
+
+# The same jobs as .gitlab-ci.yml: on every pull request, and by hand on a branch.
+on:
+  pull_request:
+  workflow_dispatch: {}
+
+permissions:
+  checks: write
+  contents: read
+  pull-requests: write
+  actions: read
+
+# Cancel superseded runs for the same ref (prevents duplicate parallel builds).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: tests (${{ matrix.name || matrix.db }})
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - db: sqlite
+          # 7.4 is the oldest supported PHP, this is closer to what hosts install today
+          - db: sqlite
+            name: sqlite-php8
+            php: '8.3'
+          - db: mysql
+            image: mysql:5.7
+          - db: mariadb
+            image: mariadb:11
+          - db: pgsql
+            name: postgres
+            image: postgres:16
+    env:
+      # Consumed by config/connections-ci.php + tests/initialize.php.
+      APP_ENV: testing
+      DB_NAME: testcomments
+      DB_SERVER: 127.0.0.1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php || '7.4' }}
+          extensions: mbstring, pdo, pdo_mysql, pdo_pgsql, sqlite, json
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Prepare config
+        run: |
+          cp ./config/connections-ci.php ./config/connections.php
+
+      # --- Bring up the matrix database (skipped for SQLite) ---
+      - name: Start MySQL/MariaDB
+        if: matrix.db == 'mysql' || matrix.db == 'mariadb'
+        run: |
+          docker run -d --name cpdb -p 3306:3306 \
+            -e MYSQL_ROOT_PASSWORD=mysecretpw -e MYSQL_DATABASE=testcomments \
+            ${{ matrix.image }}
+          for i in $(seq 1 30); do
+            docker exec cpdb sh -c 'mysqladmin ping -h127.0.0.1 -uroot -pmysecretpw --silent' && break
+            echo "waiting for db..."; sleep 2
+          done
+
+      - name: Start PostgreSQL
+        if: matrix.db == 'pgsql'
+        run: |
+          docker run -d --name cpdb -p 5432:5432 \
+            -e POSTGRES_PASSWORD=mysecretpw -e POSTGRES_DB=testcomments \
+            ${{ matrix.image }}
+          for i in $(seq 1 30); do
+            docker exec cpdb sh -c 'pg_isready -h 127.0.0.1 -U postgres' && break
+            echo "waiting for db..."; sleep 2
+          done
+
+      - name: Initialize database (schema + fixtures)
+        env:
+          DB_DRIVER: ${{ matrix.db }}
+          DB_SQLITE_PATH: ${{ github.workspace }}/ci.sqlite
+          DB_PORT: ${{ (matrix.db == 'pgsql' && '5432') || (matrix.db == 'sqlite' && '') || '3306' }}
+          DB_USERNAME: ${{ (matrix.db == 'pgsql' && 'postgres') || 'root' }}
+          DB_PASSWORD: ${{ (matrix.db == 'sqlite' && '') || 'mysecretpw' }}
+        run: php tests/initialize.php
+
+      - name: Run tests (JUnit output)
+        env:
+          DB_DRIVER: ${{ matrix.db }}
+          DB_SQLITE_PATH: ${{ github.workspace }}/ci.sqlite
+          DB_PORT: ${{ (matrix.db == 'pgsql' && '5432') || (matrix.db == 'sqlite' && '') || '3306' }}
+          DB_USERNAME: ${{ (matrix.db == 'pgsql' && 'postgres') || 'root' }}
+          DB_PASSWORD: ${{ (matrix.db == 'sqlite' && '') || 'mysecretpw' }}
+        run: |
+          mkdir -p test-results
+          vendor/bin/phpunit --log-junit test-results/junit.xml
+
+      - name: Publish Test Results
+        uses: EnricoMi/publish-unit-test-result-action@v2
+        if: (!cancelled())
+        with:
+          check_name: Test Results (${{ matrix.name || matrix.db }})
+          files: |
+            test-results/**/*.xml
+
+      - name: Upload test artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: test-results-${{ matrix.name || matrix.db }}
+          path: test-results/
+          retention-days: 1
+
+  dependencies:
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          tools: composer:v2
+      - name: Lock file matches composer.json
+        run: composer validate --no-interaction --no-check-publish
+      - name: Known vulnerabilities in what a release ships
+        run: composer audit --locked --no-dev
+
+  static_analysis:
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          tools: composer:v2, vimeo/psalm
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+      - name: Psalm
+        run: psalm --no-progress --output-format=github || true

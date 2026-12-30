@@ -1,5 +1,5 @@
 <?php
-define('APP_INIT', true);
+if (!defined('APP_INIT')) { define('APP_INIT', true); }
 // $GLOBALS['root'] = "";
 // run sql files
 require_once 'config/connections.php';
@@ -12,7 +12,7 @@ class reviews_modelTest extends TestCase
 {
     // protected $Average;
 
-    public function setUp()
+    public function setUp(): void
     {
         // $this->Average = new Average();
     }
@@ -44,6 +44,16 @@ class reviews_modelTest extends TestCase
             'moderateComments' => 'false'
         );
         $this->assertEquals($expected, $result);
+    }
+
+    public function testUserReviewsAreFoundByUserId()
+    {
+        $db = acmeConnect();
+        $userId = $db->query('SELECT userId FROM comments')->fetchColumn();
+        $rows = getUserReviews($userId);
+        $this->assertNotEmpty($rows);
+        $this->assertArrayHasKey('slug', $rows[0]);
+        $this->assertSame(array(), getUserReviews('no-such-user'));
     }
 
     public function testCalculationOfMean()

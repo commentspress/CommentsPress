@@ -1,10 +1,15 @@
 <?php
 define('APP_INIT', true);
 $action = filter_input(INPUT_POST, 'action');
-if ($action == NULL) {
+if ($action == null) {
     $action = filter_input(INPUT_GET, 'action');
 }
 $GLOBALS['root'] = "../";
+require_once __DIR__ . '/../library/paths.php';
+if (!file_exists(__DIR__ . '/../config/db.php')) {
+    header('Location: ' . cp_url('install/'));
+    exit;
+}
 require_once '../config/connections.php';
 require_once '../library/functions.php';
 require_once '../model/configuration-model.php';
@@ -15,11 +20,14 @@ header("Access-Control-Allow-Methods: " . Allowed_Methods);
 header("Access-Control-Allow-Headers: Origin, X-Requested-With, Content-Type, Accept");
 header('Content-type: application/json');
 
-$errorStatus = App\errorStatus::getInstance();
+$errorStatus = App\ErrorStatus::getInstance();
 $input = json_decode(file_get_contents('php://input'), true);
 if (!isset($input)) // if null then set to $_POST for simple posts
 {
     $input = $_POST;
+}
+if($action == null && isset($input['action'])){
+    $action = $input['action'];
 }
 
 $directoryURI = $_SERVER['REQUEST_URI'];
@@ -67,9 +75,6 @@ switch ($action) {
 
         break;
     default;
-        // header('location: /accounts/');
         $errorStatus->response(404, "Method not valid");
-        // include '../view/admin.php';
         break;
-        // include '../view/404.php';
 }

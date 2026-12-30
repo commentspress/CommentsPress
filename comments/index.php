@@ -1,10 +1,16 @@
 <?php
 define('APP_INIT', true);
+const INVALID_USER = 'Invalid user or password';
 $action = filter_input(INPUT_POST, 'action');
-if ($action == NULL) {
+if ($action == null) {
     $action = filter_input(INPUT_GET, 'action');
 }
 $GLOBALS['root'] = "../";
+require_once __DIR__ . '/../library/paths.php';
+if (!file_exists(__DIR__ . '/../config/db.php')) {
+    header('Location: ' . cp_url('install/'));
+    exit;
+}
 // Get the database connection file
 require_once '../config/connections.php';
 require_once '../library/functions.php';
@@ -12,17 +18,21 @@ require_once '../model/reviews-model.php';
 require_once '../model/accounts-model.php';
 require_once '../model/configuration-model.php';
 require_once '../model/pages-model.php';
+require_once '../model/clients-model.php';
 require_once '../library/error_responses.php';
 header("Access-Control-Allow-Origin: " . Allowed_Origins);
 header("Access-Control-Allow-Methods: " . Allowed_Methods);
 header("Access-Control-Allow-Headers: Origin, X-Requested-With, Content-Type, Accept");
 header('Content-type: application/json');
 
-$errorStatus = App\errorStatus::getInstance();
+$errorStatus = App\ErrorStatus::getInstance();
 $input = json_decode(file_get_contents('php://input'), true);
 if (!isset($input)) // if null then set to $_POST for simple posts
 {
     $input = $_POST;
+}
+if($action == null && isset($input['action'])){
+    $action = $input['action'];
 }
 
 $directoryURI = $_SERVER['REQUEST_URI'];
@@ -32,7 +42,7 @@ switch ($action) {
         $clientData = getClient($payload['email']);
 
         if (!isset($clientData) || !isset($clientData['id'])) {
-            $errorStatus->response(400, "Invalid user or password");
+            $errorStatus->response(400, INVALID_USER);
         }
         $userId = $clientData['id'];
         $id = $input['id'];
@@ -51,15 +61,10 @@ switch ($action) {
         }
 
         $result = deleteUserComment($id);
-        // echo "test";
-        // exit();
         if ($result === 1 || $result === 0) {
-            // echo "test";
-
             $statuscode = 200;
             // 204 is different
-            header("HTTP/1.1 " . $statuscode);
-            // exit;
+            http_response_code($statuscode);
 
 
             $response = array('Status' => 'success');
@@ -75,7 +80,7 @@ switch ($action) {
         $clientData = getClient($payload['email']);
 
         if (!isset($clientData) || !isset($clientData['id'])) {
-            $errorStatus->response(400, "Invalid user or password");
+            $errorStatus->response(400, INVALID_USER);
         }
         $userId = $clientData['id'];
         $id = isset($input['id']) ? $input['id'] : "";
@@ -95,12 +100,11 @@ switch ($action) {
         }
 
         $result = updateUserComment($id, $body);
-        // echo $result;
         if ($result === 1 || $result === 0) {
 
             $statuscode = 200;
 
-            header("HTTP/1.1 " . $statuscode);
+            http_response_code($statuscode);
 
             $response = array('Status' => 'success');
 
@@ -115,7 +119,7 @@ switch ($action) {
         $clientData = getClient($payload['email']);
 
         if (!isset($clientData) || !isset($clientData['id'])) {
-            $errorStatus->response(400, "Invalid user or password");
+            $errorStatus->response(400, INVALID_USER);
         }
         $isAdmin = $clientData['clientLevel'] == 3;
         if (!$isAdmin) {
@@ -128,22 +132,13 @@ switch ($action) {
         if (empty($id) || empty($approveType)) {
             $errorStatus->response(400, "comment id and type fields are required");
         }
-        // $validStatus = ["reject", "approve"];
         $approveValue = null;
-        switch ($approveType) {
-            case 'approve':
-                $approveValue = 1;
-                break;
-
-            case 'reject':
-                $approveValue = 1;
-                break;
-
-                // default:
-                //     # code...
-                //     break;
+        if ($approveType === 'approve') {
+            $approveValue = 1;
+        } elseif ($approveType === 'reject') {
+            $approveValue = 0;
         }
-        if ($approveValue == null) {
+        if ($approveValue === null) {
             $errorStatus->response(400, "type must be reject or approve.");
         }
 
@@ -153,12 +148,14 @@ switch ($action) {
         $updateResult = moderateComment(
             $configInput
         );
-        if ($updateResult) {
+        if ($updateResult === 1 || $updateResult === 0) {
             $statuscode = 200;
 
-            header("HTTP/1.1 " . $statuscode);
+            http_response_code($statuscode);
 
             $response = array('Status' => 'success');
+
+            echo json_encode($response);
         } else {
             $errorStatus->response(500, "Failed to change comment approve status.");
         }
@@ -172,31 +169,30 @@ switch ($action) {
             $clientData = getClient($payload['email']);
 
             if (!isset($clientData) || !isset($clientData['id'])) {
-                $errorStatus->response(400, "Invalid user or password");
+                $errorStatus->response(400, INVALID_USER);
             }
             $userId = $clientData['id'];
             // check user role
             $isAdmin = $clientData['clientLevel'] == 3;
         }
-        // echo $payload;
-        // exit;
 
         $slug = $input['slug'];
         if (empty($slug)) {
             $errorStatus->response(400, "page slug field is required");
         }
 
-        $pageData = getPageStatus($slug);
+        $pageData = getPageStatus($slug, defaultClientId());
         // only check config if moderated is true
         // check if moderate
         $moderatedComments =  $pageData['moderateComments'] == 'true';
-        if ($pageData['id'] != null)
+        if ($pageData['id'] != null) {
             $pageData['exists'] = true;
+        }
         // remove id
         unset($pageData['id']);
 
         // recursively updated comments w/ child comments
-        $comments = getPageComments($slug, $moderatedComments, $userId, $isAdmin);
+        $comments = getPageComments($slug, $moderatedComments, $userId, $isAdmin, defaultClientId());
 
         $result = array(
             'comments' => $comments,
@@ -212,7 +208,7 @@ switch ($action) {
         $clientData = getClient($payload['email']);
 
         if (!isset($clientData) || !isset($clientData['id'])) {
-            $errorStatus->response(400, "Invalid user or password");
+            $errorStatus->response(400, INVALID_USER);
         }
         $userId = $clientData['id'];
 
@@ -230,7 +226,7 @@ switch ($action) {
 
 
         // check if page locked
-        $pageData = getPageStatus($slug);
+        $pageData = getPageStatus($slug, defaultClientId());
         // if manual pages enabled then don't auto create page if it doesn't exist
         if (
             isset($pageData['manualPages']) &&
@@ -242,15 +238,15 @@ switch ($action) {
 
         if (!isset($pageData['id'])) {
             // create page
-            $newRecord = createPage($slug);
+            $newRecord = createPage($slug, defaultClientId());
             if ($newRecord == 1) {
-                $pageData = getPageStatus($slug);
+                $pageData = getPageStatus($slug, defaultClientId());
             } else {
                 $errorStatus->response(500, "Failed to auto create missing page.");
             }
         }
 
-        if (isset($pageData['lockedComments']) && $pageData['lockedComments'] = 1) {
+        if (isset($pageData['lockedComments']) && $pageData['lockedComments'] == 1) {
             $errorStatus->response(403, "Comments are locked on this page.");
         }
         // if not unlimited and parentid passed check existing comment if it has a parent id
@@ -272,11 +268,9 @@ switch ($action) {
             if ($moderatedComments) {
                 $errorStatus->response(400, "Parent comment must be approved to reply to.");
             }
-            if ((!isset($pageData['unlimitedReplies']) ||
-                $pageData['unlimitedReplies'] != 'true')) {
-                if (isset($parentComment['parentId'])) {
-                    $errorStatus->response(400, "Unlimited replies are disabled. Only one level reply is permitted.");
-                }
+            if ((!isset($pageData['unlimitedReplies']) || $pageData['unlimitedReplies'] != 'true')
+                && isset($parentComment['parentId'])) {
+                $errorStatus->response(400, "Unlimited replies are disabled. Only one level reply is permitted.");
             }
         }
         $regOutcome = createComment($userId, $pageData['id'], $parentId, $body);
@@ -285,7 +279,7 @@ switch ($action) {
 
             $statuscode = 201;
 
-            header("HTTP/1.1 " . $statuscode);
+            http_response_code($statuscode);
 
             $response = array('Status' => 'success');
 
@@ -296,9 +290,6 @@ switch ($action) {
 
         break;
     default;
-        // header('location: /accounts/');
         $errorStatus->response(404, "Method not valid");
-        // include '../view/admin.php';
         break;
-        // include '../view/404.php';
 }

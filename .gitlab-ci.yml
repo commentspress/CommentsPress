@@ -1,0 +1,293 @@
+# Pipeline-wide runner toggle. The group-level RUNNER_MODE variable picks the runner for every
+# Linux job: self-linux -> the self-hosted x86 Docker runner, hosted-medium -> saas-linux-medium-amd64,
+# anything else -> saas-linux-small-amd64. RUNNER_TAG must be a literal tag name because tags:
+# expands variables only one level deep. Jobs that need another OS or CPU (Windows, macOS, arm64)
+# set their own tags and are unaffected.
+workflow:
+  rules:
+    - if: '$RUNNER_MODE == "self-linux"'
+      variables:
+        RUNNER_TAG: "self-linux"
+    - if: '$RUNNER_MODE == "hosted-medium"'
+      variables:
+        RUNNER_TAG: "saas-linux-medium-amd64"
+    - variables:
+        RUNNER_TAG: "saas-linux-small-amd64"
+
+default:
+  tags:
+    - $RUNNER_TAG
+
+stages:
+  - test
+
+variables:
+  DB_NAME: "testcomments"
+  DB_SERVER: "mysql"
+  DB_USERNAME: "root"
+  DB_PASSWORD: "mysecretpw"
+
+# Shared rules: auto on merge requests, manual-only on the default branch,
+# never in a schedule (those only run the SonarQube scan).
+# Also caps every job at 15m so a hung service container/step fails fast.
+.mr_rules: &mr_rules
+  timeout: 15m
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: on_success
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: manual
+      allow_failure: false
+
+# Fast lane: SQLite, no service container. Also the coverage job (pcov is
+# fast to install and fast to run, unlike phpdbg/xdebug).
+sqlite:
+  <<: *mr_rules
+  stage: test
+  image: php:7.4
+  interruptible: true
+  resource_group: ci-sqlite
+  variables:
+    APP_ENV: "testing"
+    DB_DRIVER: "sqlite"
+    DB_SQLITE_PATH: "$CI_PROJECT_DIR/ci.sqlite"
+  before_script:
+    - sed -i -e 's|http://deb.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://security.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://deb.debian.org/debian|https://archive.debian.org/debian|g' -e '/-updates/d' /etc/apt/sources.list
+    - apt-get -o Acquire::Check-Valid-Until=false update -y && apt-get install -y git unzip libsqlite3-dev
+    - docker-php-ext-install pdo pdo_sqlite || true
+    - pecl install pcov
+    - docker-php-ext-enable pcov
+    - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+    - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+    - composer install --prefer-dist --no-interaction --no-progress
+    - cp ./config/connections-ci.php ./config/connections.php
+  script:
+    - php ./tests/initialize.php
+    - mkdir -p test-results
+    - vendor/bin/phpunit --configuration phpunit.xml --log-junit test-results/junit.xml --coverage-clover build/logs/clover.xml --coverage-text
+  artifacts:
+    when: always
+    paths:
+      - test-results/
+      - build/logs/clover.xml
+    expire_in: 1 day
+    reports:
+      junit: test-results/junit.xml
+  coverage: '/Lines:\s*([0-9]+\.[0-9]+)%/'
+
+# The same suite on a current PHP. 7.4 above is the supported floor, and this
+# is what hosts install today.
+sqlite-php8:
+  <<: *mr_rules
+  stage: test
+  image: php:8.3
+  interruptible: true
+  resource_group: ci-sqlite-php8
+  variables:
+    APP_ENV: "testing"
+    DB_DRIVER: "sqlite"
+    DB_SQLITE_PATH: "$CI_PROJECT_DIR/ci.sqlite"
+  before_script:
+    - bash scripts/linux/aptInstall.sh git unzip
+    - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+    - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+    - composer install --prefer-dist --no-interaction --no-progress
+    - cp ./config/connections-ci.php ./config/connections.php
+  script:
+    - php ./tests/initialize.php
+    - mkdir -p test-results
+    - vendor/bin/phpunit --configuration phpunit.xml --log-junit test-results/junit.xml
+  artifacts:
+    when: always
+    paths:
+      - test-results/
+    expire_in: 1 day
+    reports:
+      junit: test-results/junit.xml
+
+# SonarQube. The suite runs again with coverage, then scripts/sonar/scan.sh sends
+# the analysis. Never blocking. Needs SONAR_HOST_URL_SELF and SONAR_TOKEN_SELF.
+.sonarqube: &sonarqube
+  stage: test
+  image: php:8.3
+  timeout: 20m
+  needs: []
+  cache:
+    key: sonar-scanner
+    paths:
+      - .sonar-scanner/
+  before_script:
+    - bash scripts/linux/aptInstall.sh git unzip
+    - pecl install pcov && docker-php-ext-enable pcov
+    - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+    - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+    - composer install --prefer-dist --no-interaction --no-progress
+    - cp ./config/connections-ci.php ./config/connections.php
+  script:
+    - php ./tests/initialize.php
+    - mkdir -p test-results build/logs
+    - vendor/bin/phpunit --configuration phpunit.xml --log-junit test-results/junit.xml --coverage-clover build/logs/clover.xml
+    - bash scripts/sonar/scan.sh "$SONAR_SCAN_MODE"
+
+# The default branch: from the weekly schedule, or its button.
+sonarqube_weekly:
+  <<: *sonarqube
+  variables: &sonarqube_variables
+    APP_ENV: "testing"
+    DB_DRIVER: "sqlite"
+    DB_SQLITE_PATH: "$CI_PROJECT_DIR/ci.sqlite"
+    GIT_DEPTH: "0" # blame and new-code detection need the full history
+    SONAR_SCAN_MODE: "main"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $SONARQUBE_WEEKLY == "true"'
+      allow_failure: true
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: manual
+      allow_failure: true
+
+# A merge request: only from its button.
+sonarqube_mr:
+  <<: *sonarqube
+  variables:
+    <<: *sonarqube_variables
+    SONAR_SCAN_MODE: "mr"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: manual
+      allow_failure: true
+
+# Puts the public demo back every three days. Its host has no cron, so a schedule with
+# DEMO_RESET=true calls it. Needs DEMO_URL and DEMO_RESET_TOKEN.
+demo_reset:
+  stage: test
+  image:
+    name: curlimages/curl:latest
+    entrypoint: [""]
+  timeout: 5m
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - 'curl -fsS --retry 5 --retry-delay 20 -X POST -H "X-Demo-Token: $DEMO_RESET_TOKEN" "${DEMO_URL%/}/install/demo-reset.php"'
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $DEMO_RESET == "true"'
+
+# MySQL integration.
+mysql:
+  <<: *mr_rules
+  stage: test
+  image: php:7.4
+  interruptible: true
+  resource_group: ci-mysql
+  services:
+    - name: mysql:5.7
+      alias: mysql
+  variables:
+    APP_ENV: "testing"
+    DB_DRIVER: "mysql"
+    DB_PORT: "3306"
+    MYSQL_DATABASE: "testcomments"
+    MYSQL_ROOT_PASSWORD: "mysecretpw"
+  before_script:
+    - sed -i -e 's|http://deb.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://security.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://deb.debian.org/debian|https://archive.debian.org/debian|g' -e '/-updates/d' /etc/apt/sources.list
+    - apt-get -o Acquire::Check-Valid-Until=false update -y
+    - apt-get install -y git unzip zlib1g-dev libzip-dev libxml2-dev pkg-config default-mysql-client
+    - docker-php-ext-install pdo pdo_mysql
+    - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+    - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+    - composer install --prefer-dist --no-interaction --no-progress
+    - cp ./config/connections-ci.php ./config/connections.php
+  script:
+    - until mysqladmin ping -h "$DB_SERVER" -u root -p"$DB_PASSWORD" --silent; do echo "waiting for mysql"; sleep 1; done
+    - php ./tests/initialize.php
+    - mkdir -p test-results
+    - vendor/bin/phpunit --configuration phpunit.xml --log-junit test-results/junit.xml
+  artifacts:
+    when: always
+    paths:
+      - test-results/
+    expire_in: 1 day
+    reports:
+      junit: test-results/junit.xml
+
+# MariaDB integration (same wire protocol/tooling as the mysql job, different service image).
+mariadb:
+  <<: *mr_rules
+  stage: test
+  image: php:7.4
+  interruptible: true
+  resource_group: ci-mariadb
+  services:
+    - name: mariadb:11
+      alias: mariadb
+  variables:
+    APP_ENV: "testing"
+    DB_DRIVER: "mariadb"
+    DB_SERVER: "mariadb"
+    DB_PORT: "3306"
+    MYSQL_DATABASE: "testcomments"
+    MYSQL_ROOT_PASSWORD: "mysecretpw"
+  before_script:
+    - sed -i -e 's|http://deb.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://security.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://deb.debian.org/debian|https://archive.debian.org/debian|g' -e '/-updates/d' /etc/apt/sources.list
+    - apt-get -o Acquire::Check-Valid-Until=false update -y
+    - apt-get install -y git unzip zlib1g-dev libzip-dev libxml2-dev pkg-config default-mysql-client
+    - docker-php-ext-install pdo pdo_mysql
+    - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+    - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+    - composer install --prefer-dist --no-interaction --no-progress
+    - cp ./config/connections-ci.php ./config/connections.php
+  script:
+    - until mysqladmin ping -h "$DB_SERVER" -u root -p"$DB_PASSWORD" --silent; do echo "waiting for mariadb"; sleep 1; done
+    - php ./tests/initialize.php
+    - mkdir -p test-results
+    - vendor/bin/phpunit --configuration phpunit.xml --log-junit test-results/junit.xml
+  artifacts:
+    when: always
+    paths:
+      - test-results/
+    expire_in: 1 day
+    reports:
+      junit: test-results/junit.xml
+
+# PostgreSQL integration.
+postgres:
+  <<: *mr_rules
+  stage: test
+  image: php:7.4
+  interruptible: true
+  resource_group: ci-postgres
+  services:
+    - name: postgres:16
+      alias: postgres
+  variables:
+    APP_ENV: "testing"
+    DB_DRIVER: "pgsql"
+    DB_SERVER: "postgres"
+    DB_PORT: "5432"
+    DB_USERNAME: "postgres"
+    POSTGRES_DB: "testcomments"
+    POSTGRES_PASSWORD: "mysecretpw"
+  before_script:
+    - sed -i -e 's|http://deb.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://security.debian.org/debian-security|https://archive.debian.org/debian-security|g' -e 's|http://deb.debian.org/debian|https://archive.debian.org/debian|g' -e '/-updates/d' /etc/apt/sources.list
+    - apt-get -o Acquire::Check-Valid-Until=false update -y
+    - apt-get install -y git unzip zlib1g-dev libzip-dev libxml2-dev pkg-config libpq-dev postgresql-client
+    - docker-php-ext-install pdo pdo_pgsql
+    - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+    - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+    - composer install --prefer-dist --no-interaction --no-progress
+    - cp ./config/connections-ci.php ./config/connections.php
+  script:
+    - until pg_isready -h "$DB_SERVER" -U "$DB_USERNAME"; do echo "waiting for postgres"; sleep 1; done
+    - php ./tests/initialize.php
+    - mkdir -p test-results
+    - vendor/bin/phpunit --configuration phpunit.xml --log-junit test-results/junit.xml
+  artifacts:
+    when: always
+    paths:
+      - test-results/
+    expire_in: 1 day
+    reports:
+      junit: test-results/junit.xml

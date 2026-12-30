@@ -1,0 +1,7 @@
+Version 1.1.0
+
+* First Softaculous package: install, upgrade, clone, staging, import, backup and Login as admin
+* Comments on any page with one script tag, moderation, several sites from one install
+* Sign in with a password, Google, Facebook, GitHub, Microsoft or OpenID Connect
+* Password reset by email
+* Guest comments are never shown as someone's account, and a site can ask people with an account to sign in

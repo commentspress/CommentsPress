@@ -1,0 +1,17 @@
+# Code, configuration and data folders are included by PHP and never served.
+# The patterns are relative to this folder, so they hold in a subfolder install.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(bin|common|config|library|mail|migrations|model|rest|sql|tests|vendor|view)(/|$) - [F,L]
+</IfModule>
+
+# Database files, dependency manifests, and the files that tell which version runs.
+<FilesMatch "(\.(sqlite3?|db|sql|lock|md)|^composer\.json|^VERSION)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

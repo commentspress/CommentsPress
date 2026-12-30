@@ -2,76 +2,43 @@
 if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
-if (isset($_SESSION['loggedin'])) {
-    // header('location: /acme/');
-    $clientId = $_SESSION['clientData']['id'];
-    $reviewArray = getUserReviews($clientId);
+require_once __DIR__ . '/../common/page.php';
+$stats = getDashboardStats($adminClientId);
+$pending = array();
+try {
+    $pending = migrator_pending(acmeConnect(), migrator_dir());
+} catch (\Throwable $e) {
+    error_log('CommentsPress dashboard: ' . $e->getMessage());
 }
-?>
-<!DOCTYPE html>
-<html lang="en">
-
-<?php include '../common/head.php'; ?>
-
-<body>
-    <header>
-        <?php include '../common/header.php'; ?>
-    </header>
-
-    <main>
-        <?php if (isset($_SESSION['loggedin'])) { ?>
-
-            <section>
-                <h1><?php echo $_SESSION['clientData']['displayName'] ?></h1>
-                <?php if (isset($_SESSION['message'])) {
-                    echo $_SESSION['message'];
-                    // unset message after displaying it
-                    unset($_SESSION['message']);
-                } ?>
-                <p>You are logged in.</p>
-                <ul>
-                    <li>Display Name: <?php echo $_SESSION['clientData']['displayName'] ?></li>
-                    <li>Email: <?= $_SESSION['clientData']['email'] ?></li>
-                    <li>User Level: <?= $_SESSION['clientData']['clientLevel'] ?></li>
-                </ul>
-
-                <?php
-                echo "<p><a href='/accounts?action=modClient&clientId=" . $_SESSION['clientData']['id'] . "'>Update Account Information</a></p>";
-                if ($_SESSION['clientData']['clientLevel'] > 1) {
-                    echo "<h1>Administrative Functions</h1>";
-                    echo '<a href="/accounts/?action=testEmail">Test Email</a>';
-                    echo '<p><a href="/accounts/?action=updateConfig">Update Configuration</a></p>';
-                    echo '<p><a href="/accounts/?action=contactForms">View Messages</a></p>';
-                    echo '<p><a href="/accounts/?action=managePages">Manage Pages</a></p>';
-                    echo "<p>use the link below to moderate comments.</p>";
-                    echo '<p><a href="/accounts/?action=moderate">Moderate</a></p>';
-                }
-                ?>
-
-                <?php if (isset($reviewArray) && count($reviewArray)) { ?>
-                    <h3>Manage Your Comments</h3>
-                    <div class="userReviewList">
-                        <ul>
-                            <?php foreach ($reviewArray as $review) { ?>
-                                <li>(Created on <?php echo date("d F, Y", strtotime($review['created_at'])) ?>):
-                                    <p><?php echo $review['commentText'] ?></p>
-                                    <a href='/comments?action=mod&reviewId=<?php echo $review['reviewId'] ?>' title='Click to modify'>Edit</a>
-                                    | <a href='/comments?action=del&reviewId=<?php echo $review['reviewId'] ?>' title='Click to Confirm Delete'>Delete</a>
-                                </li>
-
-                            <?php } ?>
-                        </ul>
-                    </div>
-                <?php } ?>
-                <hr>
-            </section>
-        <?php } ?>
-    </main>
-
-    <footer class="text-center">
-        <!-- Footer Text  -->
-        <?php include '../common/footer.php'; ?>
-    </footer>
-</body>
-
-</html>
+$cards = array(
+    'moderate' => array('pendingComments', 'to review'),
+    'managePages' => array('totalComments', 'comments in all'),
+    'contactForms' => array('contactForms', 'messages'),
+    'conversations' => array('threads', 'chats'),
+);
+if ((int) $_SESSION['clientData']['clientLevel'] >= 3) {
+    $cards['clients'] = array('clients', 'sites');
+}
+page_start('Dashboard', 'dashboard');
+if (count($pending)) { ?>
+  <form class="card" action="<?php echo cp_url('admin/'); ?>" method="post">
+    <input type="hidden" name="action" value="upgradeDb">
+    <h2>The database needs an update</h2>
+    <p>This version of CommentsPress brings <?php echo count($pending); ?> database change<?php echo count($pending) === 1 ? '' : 's'; ?>. Back up the database first.</p>
+    <button type="submit" class="btn">Update the database</button>
+  </form>
+<?php } ?>
+<ul class="stats">
+  <?php foreach ($cards as $action => $card) {
+      echo '<li><a href="' . cp_url('admin/?action=' . $action) . '"><strong>' . (int) $stats[$card[0]] . '</strong> ' . $card[1] . '</a></li>';
+  } ?>
+</ul>
+<?php if ((int) $stats['totalComments'] === 0 && (int) $_SESSION['clientData']['clientLevel'] >= 3) { ?>
+  <div class="card">
+    <h2>Put comments on a page</h2>
+    <p>Each site has a line of code to paste into its pages, and a switch that lets visitors comment without an account.</p>
+    <a class="btn" href="<?php echo cp_url('admin/?action=clients'); ?>">Open Sites</a>
+  </div>
+<?php } ?>
+<p><a href="<?php echo cp_url('docs/swagger.php'); ?>">API documentation</a></p>
+<?php page_end();

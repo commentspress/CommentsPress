@@ -2,47 +2,54 @@
 if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
-$directoryURI = $_SERVER['REQUEST_URI'];
-$path = parse_url($directoryURI, PHP_URL_PATH);
-$acme = strpos($path, 'acme');
-$components = explode('/', $path);
-$first_part = $components[sizeof($components) - 1];
-if (isset($_COOKIE['firstname'])) {
-  $cookieFirstname = filter_input(INPUT_COOKIE, 'firstname', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-}
+$signedIn = isset($_SESSION['loggedin']);
+$level = $signedIn && isset($_SESSION['clientData']['clientLevel']) ? (int) $_SESSION['clientData']['clientLevel'] : 0;
+$active = isset($active) ? $active : '';
 ?>
-<div id="topNav">
-  <figure>
-    <a href="/"><img src="<?php echo $GLOBALS['documentRoot']; ?>images/site/logo.png" alt="Comment Logo"></a>
-  </figure>
-  <div class="toplinks">
-    <?php if (isset($cookieFirstname)) {
-      echo "<span>Welcome $cookieFirstname</span>";
-    } ?>
-    <?php
-    if (!isset($_SESSION['loggedin'])) {
-      echo '<a href="/accounts/?action=login" id="folder"><img src="' . $GLOBALS['documentRoot'] . 'images/site/account.gif" title="folder" alt="Image of red folder"> My account </a>';
-    } else {
-      echo '<a href="/accounts/" id="folder"><img src="' . $GLOBALS['documentRoot'] . 'images/site/account.gif" title="folder" alt="Image of red folder"> My account </a>';
-
-      echo '<a href="/accounts/?action=logout" id="folder">Log out</a>';
+<header class="cp-header">
+  <div class="wrap">
+    <?php include __DIR__ . '/brand.php'; ?>
+    <div class="cp-links">
+      <?php if ($signedIn) {
+          if ($level >= 2 && $active === '') {
+              echo '<a href="' . cp_url('admin/') . '">Dashboard</a>';
+          }
+          echo '<a href="' . cp_url('accounts/?action=modClient') . '">Account</a>';
+          echo '<a href="' . cp_url('accounts/?action=logout') . '">Sign out</a>';
+      } else {
+          echo '<a href="' . cp_url('accounts/?action=login') . '">Sign in</a>';
+      } ?>
+    </div>
+  </div>
+</header>
+<?php
+if ($level >= 2 && $active !== '') {
+    $adminPages = array('dashboard' => 'Dashboard', 'moderate' => 'Comments', 'flagged' => 'Flagged', 'contactForms' => 'Messages', 'conversations' => 'Chats', 'managePages' => 'Pages');
+    if ($level >= 3) {
+        $adminPages += array('clients' => 'Sites', 'roles' => 'Roles', 'updateConfig' => 'Settings');
     }
-    ?>
-  </div>
-</div>
-<nav id="bottomNav">
-  <div>
-    <?php 
-    // echo $navList;
-
-    /*<ul>
-    <li><a href="index.php?action=home" class="<?php echo (strpos($directoryURI, 'home') || !strpos($directoryURI, 'action') ? 'active' : '')?>">Home</a></li>
-    <li><a href="/acme/cannon.php" class="<?php echo (strpos($directoryURI, 'cannon') ? 'active' : '')?>">Cannon</a></li>
-    <li><a href="" class="<?php echo ($first_part == "explosive.php" ? 'active' : '')?>">Explosive</a></li>
-    <li><a href="" class="<?php echo ($first_part == "misc.php" ? 'active' : '')?>">Misc</a></li>
-    <li><a href="" class="<?php echo ($first_part == "rocket.php" ? 'active' : '')?>">Rocket</a></li>
-    <li><a href="" class="<?php echo ($first_part == "trap.php" ? 'active' : '')?>">Trap</a></li>
-  </ul> */
-    ?>
-  </div>
-</nav>
+    echo '<nav class="cp-nav" aria-label="Admin"><div class="wrap"><ul>';
+    foreach ($adminPages as $page => $label) {
+        echo '<li><a href="' . cp_url('admin/' . ($page === 'dashboard' ? '' : '?action=' . $page)) . '"' . ($page === $active ? ' aria-current="page"' : '') . '>' . $label . '</a></li>';
+    }
+    echo '</ul>';
+    // Superadmins can narrow the lists to one site.
+    $switcherClients = array();
+    if ($level >= 3 && !in_array($active, array('clients', 'roles', 'updateConfig'), true)) {
+        try {
+            $switcherClients = listClients();
+        } catch (\Throwable $e) {
+            $switcherClients = array(); // a database from before sites existed
+        }
+    }
+    if (count($switcherClients) > 1) {
+        $currentScope = isset($_SESSION['adminClientId']) ? $_SESSION['adminClientId'] : '';
+        echo '<form method="get" action="' . cp_url('admin/') . '"><input type="hidden" name="action" value="' . htmlspecialchars($active === 'dashboard' ? '' : $active) . '">';
+        echo '<label for="cp-client-switch">Site</label><select id="cp-client-switch" name="adminClient" onchange="this.form.submit()"><option value="">All sites</option>';
+        foreach ($switcherClients as $sc) {
+            echo '<option value="' . htmlspecialchars($sc['id']) . '"' . ($currentScope == $sc['id'] ? ' selected' : '') . '>' . htmlspecialchars($sc['name']) . '</option>';
+        }
+        echo '</select><noscript><button class="btn plain">Show</button></noscript></form>';
+    }
+    echo '</div></nav>';
+}

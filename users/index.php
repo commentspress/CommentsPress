@@ -1,17 +1,19 @@
 <?php
 define('APP_INIT', true);
 $action = filter_input(INPUT_POST, 'action');
-if ($action == NULL) {
+if ($action == null) {
     $action = filter_input(INPUT_GET, 'action');
 }
 $GLOBALS['root'] = "../";
+require_once __DIR__ . '/../library/paths.php';
+if (!file_exists(__DIR__ . '/../config/db.php')) {
+    header('Location: ' . cp_url('install/'));
+    exit;
+}
 // Get the database connection file
 require_once '../config/connections.php';
 require_once '../library/functions.php';
-
-// require_once '../library/jwt/ValidatesJWT.php';
-// require_once '../library/jwt/JWTException.php';
-// require_once '../library/jwt/JWT.php';
+require_once '../library/rate_limit.php';
 
 require_once '../model/accounts-model.php';
 require_once '../library/error_responses.php';
@@ -22,11 +24,15 @@ header("Access-Control-Allow-Methods: " . Allowed_Methods);
 header("Access-Control-Allow-Headers: Origin, X-Requested-With, Content-Type, Accept");
 header('Content-type: application/json');
 
-$errorStatus = App\errorStatus::getInstance();
+$errorStatus = App\ErrorStatus::getInstance();
 $input = json_decode(file_get_contents('php://input'), true);
 if (!isset($input)) // if null then set to $_POST for simple posts
 {
     $input = $_POST;
+}
+
+if($action == null && isset($input['action'])){
+    $action = $input['action'];
 }
 
 $directoryURI = $_SERVER['REQUEST_URI'];
@@ -35,37 +41,34 @@ switch ($action) {
         $clientEmail = htmlentities($input['email'], ENT_QUOTES);
         $clientPassword = $input['password'];
         $clientEmail = checkEmail($clientEmail);
-        $checkPassword = checkPassword($clientPassword);
-        if (empty($clientEmail) || empty($checkPassword)) {
+        if (empty($clientEmail) || empty($clientPassword)) {
             $errorStatus->response(400, "Valid email, and password fields are required.");
+        }
+        $attempts = rate_limit_default_store();
+        $ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '';
+        $wait = login_wait($attempts, $clientEmail, $ip);
+        if ($wait > 0) {
+            header('Retry-After: ' . $wait);
+            $errorStatus->response(429, "Too many wrong passwords. Try again later.");
         }
         $clientData = getClient($clientEmail);
 
-        if (!isset($clientData) || !isset($clientData['id'])) {
-            $errorStatus->response(400, "Invalid user or password");
-        }
-
-        $hashCheck = password_verify($clientPassword, $clientData['password']);
-
-        if (!$hashCheck) {
+        if (!$clientData || !passwordMatches($clientPassword, $clientData['password'])) {
+            login_failed($attempts, $clientEmail, $ip);
             $errorStatus->response(400, "Invalid user or password.");
         }
+        login_succeeded($attempts, $clientEmail, $ip);
 
         $statuscode = 200;
 
-        header("HTTP/1.1 " . $statuscode);
+        http_response_code($statuscode);
         // generate jwt
         unset($clientData['password']);
-        // $token = $jwt->encode($payload, $header);
         $token = getJwtToken($clientData);
 
         $response = array('Status' => 'success', 'userInfo' => $clientData, 'token' => $token);
 
         echo json_encode($response);
-
-        // $payload = $jwt->decode($token);
-
-        // echo json_encode($payload);
 
         break;
     case 'profile':
@@ -79,7 +82,7 @@ switch ($action) {
 
         $statuscode = 200;
 
-        header("HTTP/1.1 " . $statuscode);
+        http_response_code($statuscode);
         unset($clientData['password']);
 
         echo json_encode($clientData);
@@ -89,9 +92,6 @@ switch ($action) {
         $clientDisplayName = $input['displayName'];
         $clientEmail = htmlentities($input['email'], ENT_QUOTES);
         $clientPassword = $input['password'];
-        // echo $clientEmail;
-        // echo $clientDisplayName;
-        // echo $clientPassword;
         $clientEmail = checkEmail($clientEmail);
         $checkPassword = checkPassword($clientPassword);
         $existingEmail = checkExistingEmail($clientEmail);
@@ -113,7 +113,7 @@ switch ($action) {
                 if ($regOutcome === 1) {
                     $statuscode = 201;
 
-                    header("HTTP/1.1 " . $statuscode);
+                    http_response_code($statuscode);
 
                     $response = array('Status' => 'success');
 

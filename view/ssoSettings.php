@@ -1,0 +1,43 @@
+<?php
+if (!defined('APP_INIT')) {
+    require_once '../library/defaultRouting.php';
+}
+require_once __DIR__ . '/../common/page.php';
+$labels = array(
+    'app_id' => 'App ID', 'app_secret' => 'App secret', 'client_id' => 'Client ID', 'client_secret' => 'Client secret',
+    'redirect_uri' => 'Redirect address', 'scopes' => 'Scopes', 'auth_url' => 'Authorization URL', 'token_url' => 'Token URL', 'userinfo_url' => 'User info URL',
+);
+$saved = function ($name) {
+    $row = getConfigData($name);
+    return $row && isset($row['data']) ? $row['data'] : '';
+};
+$redirect = 'https://' . (isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'YOURHOST') . cp_url('accounts/?action=oauth_callback');
+page_start('Sign-in providers', 'updateConfig');
+?>
+<p>Register CommentsPress with the provider first, then copy the ID and secret here. A provider without an ID is not offered. Give the provider this redirect address:</p>
+<pre tabindex="0"><?php echo cp_e($redirect); ?></pre>
+<form action="<?php echo cp_url('admin/'); ?>" method="post">
+  <input type="hidden" name="action" value="saveSsoSettings">
+  <?php foreach (sso_providers() as $providerId => $def) {
+      $keys = ssoStoredKeys($providerId);
+      $on = $saved('sso_' . $providerId . '_' . $keys[0]) !== ''; ?>
+    <details class="card"<?php echo $on ? ' open' : ''; ?>>
+      <summary><?php echo cp_e($def['label']); ?> <?php echo $on ? '<span class="pill">On</span>' : ''; ?></summary>
+      <?php
+      if ($providerId === 'microsoft') {
+          echo '<p>In the app registration, add the optional claims <code>email</code> and <code>xms_edov</code> to the ID token. Without them nobody can sign in with Microsoft.</p>';
+      }
+      foreach ($keys as $key) {
+          $name = 'sso_' . $providerId . '_' . $key;
+          $label = isset($labels[$key]) ? $labels[$key] : $key;
+          if (isSecretConfig($name)) {
+              cp_secret_field($name, $label, $saved($name));
+          } else {
+              cp_field($name, $label, $saved($name), $key === 'redirect_uri' ? array('placeholder' => $redirect) : array());
+          }
+      } ?>
+    </details>
+  <?php } ?>
+  <button type="submit" class="btn">Save providers</button>
+</form>
+<?php page_end();

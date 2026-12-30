@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CommentsPress — iframe / embed.js example</title>
+  <style>body{font-family:system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;}</style>
+</head>
+<body>
+  <h1>Embed example (one-line script)</h1>
+  <p>This is the simplest integration: drop a container and the loader script.
+     The loader injects an auto-resizing iframe served by CommentsPress.</p>
+
+  <article>
+    <h2>My blog post</h2>
+    <p>… article content …</p>
+  </article>
+
+  <h3>Comments</h3>
+  <div id="commentspress"></div>
+
+  <!--
+    Point data-host at your CommentsPress install. data-client is the client
+    (tenant) slug; data-slug identifies the page (defaults to the pathname).
+  -->
+  <script
+    src="../public/embed.js"
+    data-host=""
+    data-client="default"
+    data-slug="example-article"></script>
+
+  <hr>
+  <p class="muted">Prefer to build your own UI? See <a href="./react/index.html">React</a>
+     and <a href="./vue/index.html">Vue</a> examples that call <code>/api/v1</code> directly.</p>
+</body>
+</html>

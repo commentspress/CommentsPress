@@ -50,7 +50,7 @@ Vue.component('comment-thread', {
 
             this.$root.$emit("comment-loading", true);
 
-            this.$http.post("/comments/?action=moderate", request, config).then((response) => {
+            this.$http.post("../comments/?action=moderate", request, config).then((response) => {
                 // this.loading = false;
                 this.$root.$emit("comment-loading", false);
                 console.log(response)
@@ -67,13 +67,9 @@ Vue.component('comment-thread', {
             });
         },
         moderateStatus(type) {
-            if (this.user_data && this.user_data.userInfo && this.user_data.userInfo.clientLevel == '3') {
+            if (this.user_data?.userInfo?.clientLevel == '3') {
                 if (this.moderate_comments) {
-                    if (type == 'approve' && this.comment.approved != '1') {
-                        return true;
-                    } else if (type != 'approve' && this.comment.approved == '1') {
-                        return true;
-                    }
+                    return (type == 'approve') === (this.comment.approved != '1');
                 }
             }
             return false;
@@ -107,7 +103,7 @@ Vue.component('comment-thread', {
             this.$root.$emit("comment-loading", true);
             // this.loading = true;
 
-            this.$http.post("/comments/?action=mod", request, config).then((response) => {
+            this.$http.post("../comments/?action=mod", request, config).then((response) => {
                 // this.loading = false;
                 this.$root.$emit("comment-loading", false);
                 console.log(response)
@@ -154,7 +150,7 @@ Vue.component('comment-thread', {
             // this.$emit("update:loading", true);
             this.$root.$emit("comment-loading", true);
             console.log(request)
-            this.$http.post("/comments/?action=submit", request, config).then((response) => {
+            this.$http.post("../comments/?action=submit", request, config).then((response) => {
                 this.$emit("update:loading", false);
                 console.log(response)
                 // this.message = response.data.message;
@@ -172,7 +168,7 @@ Vue.component('comment-thread', {
             }).catch((error) => {
                 // debugger;
                 // data change up to root
-                if (error && error.data && error.data.errors)
+                if (error?.data?.errors)
                     this.$root.$emit("global-error", error.data.errors);
                 else
                     this.$root.$emit("global-error", "Failed to add reply");
@@ -190,7 +186,7 @@ Vue.component('comment-thread', {
         :class="level == 0 ? '' :  'comment_level_' + level" class="comment comment_guest comment_theme_light "
         style="">
         <div class="comment__info">
-            <img class="avatar-icon avatar-icon_theme_light comment__avatar" src="/images/no-image.png" alt="">
+            <img class="avatar-icon avatar-icon_theme_light comment__avatar" src="../images/no-image.png" alt="">
             <span role="button" tabindex="0" class="comment__username" :title="'anonymous_'+ comment.id">{{
                 comment.displayName }}</span>
             <span role="button" v-if="pendingApproval" class="comment__score_view_negative">&nbsp;Pending
@@ -214,7 +210,7 @@ Vue.component('comment-thread', {
             </span>
         </div>
         <div class="comment__body">
-            <div v-if="!edit" class="comment__text raw-content raw-content_theme_light" v-html="comment.commentText">
+            <div v-if="!edit" class="comment__text raw-content raw-content_theme_light" v-text="comment.commentText">
             </div>
             <div v-else class="comment-form__field-wrapper">
                 <textarea id="textarea_1" class="comment-form__field" :readonly="loading" v-model="body"
@@ -259,7 +255,7 @@ Vue.component('comment-thread', {
     `
 });
 
-var app = new Vue({
+const app = new Vue({
     el: '#comments',
     name: "ExampleComponent",
     data: {
@@ -303,9 +299,9 @@ var app = new Vue({
             this.getComments();
         },
         canComment() {
-            if (this.pageResult && this.pageResult.page) {
+            if (this.pageResult?.page) {
                 const page = this.pageResult.page;
-                return page.lockedComments != '1' && (page.manualPages == "true" || page.exists);
+                return page.lockedComments != '1' && (page.manualPages != "true" || page.exists);
             }
             return false;
         },
@@ -317,7 +313,7 @@ var app = new Vue({
             this.status = null;
             let request = JSON.parse(JSON.stringify(this.form));
             this.loading.form = true;
-            this.$http.post("/form/?action=submit", request).then((response) => {
+            this.$http.post("../form/?action=submit", request).then((response) => {
                 this.loading.form = false;
                 console.log(response)
                 // this.message = response.data.message;
@@ -353,7 +349,7 @@ var app = new Vue({
             console.log(request);
             this.loading.chat = true;
 
-            this.$http.post("/conversations/?action=submit", request, config).then((response) => {
+            this.$http.post("../conversations/?action=submit", request, config).then((response) => {
                 this.loading.chat = false;
                 console.log(response)
                 // this.message = response.data.message;
@@ -396,7 +392,7 @@ var app = new Vue({
             }
             this.loading.general = true;
 
-            this.$http.post("/comments/?action=submit", request, config).then((response) => {
+            this.$http.post("../comments/?action=submit", request, config).then((response) => {
                 this.loading.general = false;
                 console.log(response)
                 // this.message = response.data.message;
@@ -411,7 +407,7 @@ var app = new Vue({
                 }
             }).catch((error) => {
                 // TODO; make error parse a standard function
-                if (error && error.data && error.data.errors)
+                if (error?.data?.errors)
                     this.errors = error.data.errors;
                 else
                     this.errors = "Failed to add comment"
@@ -440,7 +436,7 @@ var app = new Vue({
                 this.errors = null;
                 console.log(request)
                 this.loading.general = true;
-                this.$http.post("/users/?action=login", request).then((response) => {
+                this.$http.post("../users/?action=login", request).then((response) => {
                     this.loading.general = false;
                     console.log(response)
                     // this.message = response.data.message;
@@ -475,7 +471,7 @@ var app = new Vue({
                     }
                 };
             }
-            this.$http.post("/conversations/?action=get", { "threadId": threadId }, config).then((response) => {
+            this.$http.post("../conversations/?action=get", { "threadId": threadId }, config).then((response) => {
                 this.loading.chat = false;
                 console.log(response)
                 // this.message = response.data.message;
@@ -504,7 +500,7 @@ var app = new Vue({
                     }
                 };
             }
-            this.$http.post("/comments/?action=get", { "slug": this.pageSlug }, config).then((response) => {
+            this.$http.post("../comments/?action=get", { "slug": this.pageSlug }, config).then((response) => {
                 this.loading.comments = false;
                 console.log(response)
                 // this.message = response.data.message;
