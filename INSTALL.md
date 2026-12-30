@@ -9,7 +9,7 @@ install method fits your environment.
 - **PHP ≥ 7.4** (tested through 8.2)
 - A database: **MySQL/MariaDB**, **PostgreSQL**, or **SQLite**
 - The matching PDO extension (`pdo_mysql`, `pdo_pgsql`, or `pdo_sqlite`)
-- ~15 MB disk (including `vendor/`)
+- About 2 MB of disk space, plus the database
 - Optional: an SMTP/SendGrid account for mail features
 
 ## Option A — Web installer (recommended)
