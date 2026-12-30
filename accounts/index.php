@@ -3,7 +3,7 @@
 /**
  * account controller
  */
-// Create or access a Session 
+// Create or access a Session
 define('APP_INIT', true);
 session_start(array('cookie_httponly' => true, 'cookie_samesite' => 'Lax'));
 $GLOBALS['root'] = "../";
@@ -13,7 +13,7 @@ if (!file_exists(__DIR__ . '/../config/db.php')) {
     exit;
 }
 $action = filter_input(INPUT_POST, 'action');
-if ($action == NULL) {
+if ($action == null) {
     $action = filter_input(INPUT_GET, 'action');
 }
 // Get the database connection file
@@ -132,7 +132,6 @@ switch ($action) {
         header('Location: ' . cp_url());
         break;
     case 'register_user':
-        // echo 'You are in the register case statement.';
     $clientDisplayName = trim((string) filter_input(INPUT_POST, 'clientDisplayName'));
         $clientEmail = filter_input(INPUT_POST, 'clientEmail', FILTER_SANITIZE_EMAIL);
     $clientPassword = (string) filter_input(INPUT_POST, 'clientPassword');

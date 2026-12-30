@@ -11,7 +11,6 @@ $headers['Reply-to'] = $mailConfig['From'];
 $headers['To'] = $mailConfig['To'];
 $headers['Subject'] = $mailConfig['Subject'];
 $headers['Date'] = date('r');
-//  $headers['Message-Id'] = '<' . uniqid() . '@example.com>';
 $headers['Content-Type'] = 'text/plain; charset=utf-8';
 $body = $mailConfig['Msg'];
 

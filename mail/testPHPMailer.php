@@ -16,4 +16,3 @@ $mail->addAddress($mailConfig['To']);
 $mail->Subject = $mailConfig['Subject'];
 $mail->Body    = $mailConfig['Msg'];
 $mail->send();
-?>

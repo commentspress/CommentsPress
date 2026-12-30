@@ -46,10 +46,10 @@ function folder_exist($folder)
     $path = realpath($folder);
 
     // If it exist, check if it's a directory
-    return ($path !== false AND is_dir($path)) ? $path : false;
+    return ($path !== false && is_dir($path)) ? $path : false;
 }
 
-/** 
+/**
  * Get header Authorization
  * */
 function getAuthorizationHeader()
@@ -63,7 +63,6 @@ function getAuthorizationHeader()
         $requestHeaders = apache_request_headers();
         // Server-side fix for bug in old Android versions (a nice side-effect of this fix means we don't care about capitalization for Authorization)
         $requestHeaders = array_combine(array_map('ucwords', array_keys($requestHeaders)), array_values($requestHeaders));
-        //print_r($requestHeaders);
         if (isset($requestHeaders['Authorization'])) {
             $headers = trim($requestHeaders['Authorization']);
         }
@@ -86,7 +85,7 @@ function getBearerToken()
 }
 
 /**
- * 
+ *
  */
 function IsLoggedInAndHasAccess($clientLevel = null)
 {
@@ -136,14 +135,14 @@ function getJwtToken($clientData)
     $clientData['typ'] = 'access';
     $clientData['pv'] = passwordStamp($client['password']);
     $jwt = new JWT(SECRET);
-    $token = $jwt->encode($clientData);
-    return $token;
+    return $jwt->encode($clientData);
 }
 
 function getJwtPayload($token = null)
 {
-    if ($token == null)
+    if ($token == null) {
         $token = getBearerToken();
+    }
     $jwt = new JWT(SECRET);
     try {
         $payload = $jwt->decode($token);
@@ -182,8 +181,7 @@ function buildProductsDisplay($products)
 
 function checkEmail($clientEmail)
 {
-    $valEmail = filter_var($clientEmail, FILTER_VALIDATE_EMAIL);
-    return $valEmail;
+    return filter_var($clientEmail, FILTER_VALIDATE_EMAIL);
 }
 
 // Check the password for a minimum of 8 characters,
@@ -214,32 +212,16 @@ function passwordMatches($typed, $hash)
  */
 function validatePrice($productPrice)
 {
-    if ($productPrice < 0)
+    if ($productPrice < 0) {
         return null;
+    }
     $pattern = '/^\d+(\d{2})?/';
     return preg_match($pattern, $productPrice);
 }
 
-/**
- *  Compare the password just submitted against
- * the hashed password for the matching client
- */
-// function password_verify($clientPassword, $hashedPw)
-// {
-//     $clientPassword = password_hash($clientPassword, PASSWORD_DEFAULT);
-//     if ($clientPassword != $hashedPw) {
-//         return 0;
-//     } else {
-//         return 1;
-//     }
-// }
-
 function sentTestEmail($formEmails)
 {
-    $result = sendEmail('test email', $formEmails['data'], 'test email successful');
-
-
-    return $result;
+    return sendEmail('test email', $formEmails['data'], 'test email successful');
 }
 /* * ********************************
 *  Functions for working with images
@@ -253,8 +235,7 @@ function makeThumbnailName($image)
     $i = strrpos($image, '.');
     $image_name = substr($image, 0, $i);
     $ext = substr($image, $i);
-    $image = $image_name . '-tn' . $ext;
-    return $image;
+    return $image_name . '-tn' . $ext;
 }
 
 
@@ -311,16 +292,14 @@ function uploadFile($name)
         move_uploaded_file($source, $target);
         // Send file for further processing
         processImage($image_dir_path, $filename);
-        // Sets the path for the image for Database storage
-        $filepath = $image_dir . '/' . $filename;
-        // Returns the path where the file is stored
-        return $filepath;
+        // Returns the path where the file is stored, for the database
+        return $image_dir . '/' . $filename;
     }
 }
 
 
 /**
- * Processes images by getting paths and 
+ * Processes images by getting paths and
  * creating smaller versions of the image
  */
 function processImage($dir, $filename)

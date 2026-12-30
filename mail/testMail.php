@@ -6,8 +6,6 @@ $mailConfig = getMailConfig();
 
 // use wordwrap() if lines are longer than 70 characters
 $msg = wordwrap($mailConfig['Msg'],70);
-// echo json_encode($mailConfig);
-// echo $msg;
 
 // send email
 // mail($mailConfig['To'],$mailConfig['Subject'],$mailConfig['Msg']);

@@ -1,7 +1,7 @@
 <?php
 define('APP_INIT', true);
 $action = filter_input(INPUT_POST, 'action');
-if ($action == NULL) {
+if ($action == null) {
     $action = filter_input(INPUT_GET, 'action');
 }
 $GLOBALS['root'] = "../";
@@ -14,10 +14,6 @@ if (!file_exists(__DIR__ . '/../config/db.php')) {
 require_once '../config/connections.php';
 require_once '../library/functions.php';
 require_once '../library/rate_limit.php';
-
-// require_once '../library/jwt/ValidatesJWT.php';
-// require_once '../library/jwt/JWTException.php';
-// require_once '../library/jwt/JWT.php';
 
 require_once '../model/accounts-model.php';
 require_once '../library/error_responses.php';
@@ -35,7 +31,7 @@ if (!isset($input)) // if null then set to $_POST for simple posts
     $input = $_POST;
 }
 
-if($action == NULL && isset($input['action'])){
+if($action == null && isset($input['action'])){
     $action = $input['action'];
 }
 
@@ -68,16 +64,11 @@ switch ($action) {
         header("HTTP/1.1 " . $statuscode);
         // generate jwt
         unset($clientData['password']);
-        // $token = $jwt->encode($payload, $header);
         $token = getJwtToken($clientData);
 
         $response = array('Status' => 'success', 'userInfo' => $clientData, 'token' => $token);
 
         echo json_encode($response);
-
-        // $payload = $jwt->decode($token);
-
-        // echo json_encode($payload);
 
         break;
     case 'profile':
@@ -101,9 +92,6 @@ switch ($action) {
         $clientDisplayName = $input['displayName'];
         $clientEmail = htmlentities($input['email'], ENT_QUOTES);
         $clientPassword = $input['password'];
-        // echo $clientEmail;
-        // echo $clientDisplayName;
-        // echo $clientPassword;
         $clientEmail = checkEmail($clientEmail);
         $checkPassword = checkPassword($clientPassword);
         $existingEmail = checkExistingEmail($clientEmail);

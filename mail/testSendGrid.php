@@ -7,7 +7,6 @@ $curl = curl_init();
 require_once './library/connectios.php';
 $mailConfig = getMailConfig();
 $postfields = "{\"personalizations\": [{\"to\": [{\"email\": \"" . $mailConfig['To'] . "\"}]}],\"from\": {\"email\": \"" . $mailConfig['From'] . "\"},\"subject\": \"" . $mailConfig['Subject'] . 'send grid' . "\",\"content\": [{\"type\": \"text/plain\",\"value\": \"" . $mailConfig['Msg'] . "\"}]}";
-// echo json_encode($postfields);
 
 curl_setopt_array($curl, [
     CURLOPT_URL => "https://api.sendgrid.com/v3/mail/send",
@@ -26,10 +25,6 @@ curl_setopt_array($curl, [
     ],
 ]);
 
-curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, false);
-curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, false);
-
-// exit();
 $response = curl_exec($curl);
 $info = curl_getinfo($curl);
 $http_code = curl_getinfo($curl, CURLINFO_HTTP_CODE);

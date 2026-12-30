@@ -1,7 +1,7 @@
 <?php
 define('APP_INIT', true);
 $action = filter_input(INPUT_POST, 'action');
-if ($action == NULL) {
+if ($action == null) {
     $action = filter_input(INPUT_GET, 'action');
 }
 $GLOBALS['root'] = "../";
@@ -30,7 +30,7 @@ if (!isset($input)) // if null then set to $_POST for simple posts
 {
     $input = $_POST;
 }
-if($action == NULL && isset($input['action'])){
+if($action == null && isset($input['action'])){
     $action = $input['action'];
 }
 
@@ -60,15 +60,10 @@ switch ($action) {
         }
 
         $result = deleteUserComment($id);
-        // echo "test";
-        // exit();
         if ($result === 1 || $result === 0) {
-            // echo "test";
-
             $statuscode = 200;
             // 204 is different
             header("HTTP/1.1 " . $statuscode);
-            // exit;
 
 
             $response = array('Status' => 'success');
@@ -104,7 +99,6 @@ switch ($action) {
         }
 
         $result = updateUserComment($id, $body);
-        // echo $result;
         if ($result === 1 || $result === 0) {
 
             $statuscode = 200;
@@ -137,7 +131,6 @@ switch ($action) {
         if (empty($id) || empty($approveType)) {
             $errorStatus->response(400, "comment id and type fields are required");
         }
-        // $validStatus = ["reject", "approve"];
         $approveValue = null;
         switch ($approveType) {
             case 'approve':
@@ -189,8 +182,6 @@ switch ($action) {
             // check user role
             $isAdmin = $clientData['clientLevel'] == 3;
         }
-        // echo $payload;
-        // exit;
 
         $slug = $input['slug'];
         if (empty($slug)) {
@@ -201,8 +192,9 @@ switch ($action) {
         // only check config if moderated is true
         // check if moderate
         $moderatedComments =  $pageData['moderateComments'] == 'true';
-        if ($pageData['id'] != null)
+        if ($pageData['id'] != null) {
             $pageData['exists'] = true;
+        }
         // remove id
         unset($pageData['id']);
 
@@ -307,9 +299,6 @@ switch ($action) {
 
         break;
     default;
-        // header('location: /accounts/');
         $errorStatus->response(404, "Method not valid");
-        // include '../view/admin.php';
         break;
-        // include '../view/404.php';
 }

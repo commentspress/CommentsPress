@@ -594,8 +594,12 @@ $openapiJson = json_encode([
 // Serve requested format — default to JSON so browsers display it inline
 $format = isset($_GET['format']) ? strtolower($_GET['format']) : 'yaml';
 $uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
-if (strpos($uri, '.json') !== false) $format = 'json';
-if (strpos($uri, '.yaml') !== false || strpos($uri, '.yml') !== false) $format = 'yaml';
+if (strpos($uri, '.json') !== false) {
+    $format = 'json';
+}
+if (strpos($uri, '.yaml') !== false || strpos($uri, '.yml') !== false) {
+    $format = 'yaml';
+}
 
 if ($format === 'json') {
     if (getenv('APP_ENV') !== 'testing') {
@@ -603,7 +607,9 @@ if ($format === 'json') {
         header('Content-Disposition: inline; filename="openapi.json"');
     }
     echo $openapiJson;
-    if (getenv('APP_ENV') !== 'testing') exit;
+    if (getenv('APP_ENV') !== 'testing') {
+        exit;
+    }
     return;
 }
 
@@ -612,6 +618,8 @@ if (getenv('APP_ENV') !== 'testing') {
     header('Content-Disposition: inline; filename="openapi.yaml"');
 }
 echo $openapiYaml;
-if (getenv('APP_ENV') !== 'testing') exit;
+if (getenv('APP_ENV') !== 'testing') {
+    exit;
+}
 return;
 
