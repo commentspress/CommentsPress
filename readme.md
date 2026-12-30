@@ -383,6 +383,7 @@ client (keys in the `settings` JSON of its row in `clients`): `chatbotMode` = `k
 or `webhook` (`chatbotWebhook` → your endpoint / LLM proxy, which returns
 `{ "reply": "…" }`). Visitor messages with no bot answer email the client's
 contact address; moderators read and join threads under **Admin → Chats**.
+Their answers show up in the open chat box within a few seconds.
 
 **Contact form:** `POST /api/v1/contact` with `{ email, subject, message }`
 (include an empty `website` honeypot field). Submissions are stored per client
