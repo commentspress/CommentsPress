@@ -275,7 +275,6 @@ $router->post('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $c
     $user = api_current_user(true);
     if ($user) {
         $userId = $user['id'];
-        $isAnon = false;
     } else {
         if (!clientSettingBool($cpClient, 'anonymousComments', false)) {
             api_error(401, 'unauthorized', 'Authentication required to comment.');
@@ -295,7 +294,6 @@ $router->post('/v1/pages/{slug}/comments', function ($params) use ($cpClient, $c
             api_error(500, 'server_error', 'Could not create guest author.');
         }
         $userId = $author['id'];
-        $isAnon = true;
     }
 
     $pageData = getPageStatus($slug, $cpClientId);

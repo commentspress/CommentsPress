@@ -259,7 +259,7 @@ Vue.component('comment-thread', {
     `
 });
 
-var app = new Vue({
+const app = new Vue({
     el: '#comments',
     name: "ExampleComponent",
     data: {

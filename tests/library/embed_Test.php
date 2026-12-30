@@ -79,6 +79,14 @@ class embed_Test extends TestCase
         $this->assertStringNotContainsString('@import', $out);
     }
 
+    public function testCustomCssNestedConstructsDoNotReappear()
+    {
+        $nested = array('@im@importport "x";', 'a{background:url(javajavascript:script:alert(1))}', 'b{x:expresexpression(sion(1)}', '@im<port "x";');
+        foreach ($nested as $css) {
+            $this->assertDoesNotMatchRegularExpression('/@import|javascript:|expression\(/i', embed_sanitize_custom_css($css), $css);
+        }
+    }
+
     public function testCustomCssHiddenInCommentsRemoved()
     {
         $out = embed_sanitize_custom_css('/* </style> */ .a{color:red}');

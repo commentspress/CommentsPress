@@ -4,15 +4,15 @@ if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
 
-class errorStatus
+class ErrorStatus
 {
-    private static $_instance;
+    private static $instance;
 
     public static function getInstance() {
-        if (self::$_instance == null) {
-            self::$_instance = new errorStatus();
+        if (self::$instance == null) {
+            self::$instance = new ErrorStatus();
         }
-        return self::$_instance;
+        return self::$instance;
     }
     /**
      * returns error response, may have conflicting names later on

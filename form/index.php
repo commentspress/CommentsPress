@@ -22,7 +22,7 @@ header("Access-Control-Allow-Methods: " . Allowed_Methods);
 header("Access-Control-Allow-Headers: Origin, X-Requested-With, Content-Type, Accept");
 header('Content-type: application/json');
 
-$errorStatus = App\errorStatus::getInstance();
+$errorStatus = App\ErrorStatus::getInstance();
 $input = json_decode(file_get_contents('php://input'), true);
 if (!isset($input)) // if null then set to $_POST for simple posts
 {

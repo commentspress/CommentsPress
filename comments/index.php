@@ -24,7 +24,7 @@ header("Access-Control-Allow-Methods: " . Allowed_Methods);
 header("Access-Control-Allow-Headers: Origin, X-Requested-With, Content-Type, Accept");
 header('Content-type: application/json');
 
-$errorStatus = App\errorStatus::getInstance();
+$errorStatus = App\ErrorStatus::getInstance();
 $input = json_decode(file_get_contents('php://input'), true);
 if (!isset($input)) // if null then set to $_POST for simple posts
 {
@@ -275,11 +275,9 @@ switch ($action) {
             if ($moderatedComments) {
                 $errorStatus->response(400, "Parent comment must be approved to reply to.");
             }
-            if ((!isset($pageData['unlimitedReplies']) ||
-                $pageData['unlimitedReplies'] != 'true')) {
-                if (isset($parentComment['parentId'])) {
-                    $errorStatus->response(400, "Unlimited replies are disabled. Only one level reply is permitted.");
-                }
+            if ((!isset($pageData['unlimitedReplies']) || $pageData['unlimitedReplies'] != 'true')
+                && isset($parentComment['parentId'])) {
+                $errorStatus->response(400, "Unlimited replies are disabled. Only one level reply is permitted.");
             }
         }
         $regOutcome = createComment($userId, $pageData['id'], $parentId, $body);
