@@ -109,10 +109,11 @@ jobs:
       - name: Upload test artifacts
         uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: test-results-${{ matrix.db }}
           path: test-results/
-          retention-days: 3
+          retention-days: 1
 
   static_analysis:
     runs-on: ubuntu-latest
