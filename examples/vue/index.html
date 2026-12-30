@@ -55,7 +55,10 @@
       props: ['label', 'onPost'],
       data() { return { draft: '' }; },
       methods: {
-        send() { if (this.draft.trim()) this.onPost(this.draft).then(ok => { if (ok) this.draft = ''; }); }
+        send() {
+          if (!this.draft.trim()) return;
+          this.onPost(this.draft).then(ok => { if (ok) this.draft = ''; });
+        }
       },
       template: `
         <div>
@@ -70,7 +73,12 @@
       props: ['node', 'onReply'],
       data() { return { open: false }; },
       methods: {
-        reply(text) { return this.onReply(text, this.node.id).then(ok => { if (ok) this.open = false; return ok; }); }
+        reply(text) {
+          return this.onReply(text, this.node.id).then(ok => {
+            if (ok) this.open = false;
+            return ok;
+          });
+        }
       },
       template: `
         <div class="comment">

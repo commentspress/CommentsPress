@@ -193,14 +193,9 @@ if (!function_exists('installer_password_ok')) {
     }
 }
 
-if (!function_exists('installer_validate')) {
-    /**
-     * Check the install form before anything is touched.
-     *
-     * @param array $in see installer_install()
-     * @return array<string,string> field name => what is wrong
-     */
-    function installer_validate(array $in)
+if (!function_exists('installer_validate_database')) {
+    /** The database part of installer_validate(). */
+    function installer_validate_database(array $in)
     {
         $get = function ($k) use ($in) { return isset($in[$k]) ? trim((string) $in[$k]) : ''; };
         $errors = array();
@@ -225,12 +220,16 @@ if (!function_exists('installer_validate')) {
                 $errors['db_port'] = 'The database port is a number.';
             }
         }
-        if (!filter_var($get('admin_email'), FILTER_VALIDATE_EMAIL)) {
-            $errors['admin_email'] = 'Enter the email address you will sign in with.';
-        }
-        if (!installer_password_ok(isset($in['admin_password']) ? $in['admin_password'] : '')) {
-            $errors['admin_password'] = 'Use at least 8 characters with an upper-case letter, a lower-case letter, a number and a symbol, and no spaces.';
-        }
+        return $errors;
+    }
+}
+
+if (!function_exists('installer_validate_mail')) {
+    /** The email part of installer_validate(). */
+    function installer_validate_mail(array $in)
+    {
+        $get = function ($k) use ($in) { return isset($in[$k]) ? trim((string) $in[$k]) : ''; };
+        $errors = array();
         $method = $get('mail_method');
         if ($method === 'smtp' && $get('mail_host') === '') {
             $errors['mail_host'] = 'Enter the SMTP server, or turn email off.';
@@ -242,6 +241,27 @@ if (!function_exists('installer_validate')) {
             $errors['mail_from'] = 'The From address is not an email address.';
         }
         return $errors;
+    }
+}
+
+if (!function_exists('installer_validate')) {
+    /**
+     * Check the install form before anything is touched.
+     *
+     * @param array $in see installer_install()
+     * @return array<string,string> field name => what is wrong
+     */
+    function installer_validate(array $in)
+    {
+        $get = function ($k) use ($in) { return isset($in[$k]) ? trim((string) $in[$k]) : ''; };
+        $errors = installer_validate_database($in);
+        if (!filter_var($get('admin_email'), FILTER_VALIDATE_EMAIL)) {
+            $errors['admin_email'] = 'Enter the email address you will sign in with.';
+        }
+        if (!installer_password_ok(isset($in['admin_password']) ? $in['admin_password'] : '')) {
+            $errors['admin_password'] = 'Use at least 8 characters with an upper-case letter, a lower-case letter, a number and a symbol, and no spaces.';
+        }
+        return $errors + installer_validate_mail($in);
     }
 }
 
@@ -377,6 +397,40 @@ if (!function_exists('installer_claim_contact_address')) {
     }
 }
 
+if (!function_exists('installer_save_settings')) {
+    /** Create the admin and store the settings of the install form, with a random secret. */
+    function installer_save_settings($db, array $in)
+    {
+        $get = function ($k) use ($in) { return isset($in[$k]) ? trim((string) $in[$k]) : ''; };
+        installer_create_admin($db, $get('admin_email'), (string) $in['admin_password']);
+        $settings = array(
+            'app_secret'        => bin2hex(random_bytes(32)),
+            'app_mail_method'   => array_key_exists($get('mail_method'), installer_mail_methods()) ? $get('mail_method') : 'disabled',
+            'mail_host'         => $get('mail_host'),
+            'mail_port'         => $get('mail_port') ?: '587',
+            'mail_encryption'   => in_array($get('mail_encryption'), array('tls', 'ssl', 'none'), true) ? $get('mail_encryption') : 'tls',
+            'mail_username'     => $get('mail_username'),
+            'mail_password'     => isset($in['mail_password']) ? (string) $in['mail_password'] : '',
+            'mail_from'         => $get('mail_from'),
+            'mail_reply_to'     => $get('mail_reply_to'),
+            'mail_sendgrid_key' => $get('mail_sendgrid_key'),
+            'installed'         => '1',
+        );
+        foreach ($settings as $name => $value) {
+            installer_upsert_config($db, $name, $value);
+        }
+        installer_seed_defaults($db, array(
+            'manualPages'       => 'false',
+            'moderateComments'  => 'false',
+            'contactFormEmails' => $get('admin_email'),
+            'unlimitedReplies'  => 'false',
+            'facebookToken'     => '',
+            'site_url'          => $get('site_url'),
+        ));
+        installer_claim_contact_address($db, $get('admin_email'));
+    }
+}
+
 if (!function_exists('installer_install')) {
     /**
      * Run a whole install from the web form's values: connect (creating the
@@ -404,7 +458,6 @@ if (!function_exists('installer_install')) {
         if (!is_writable($configDir)) {
             return $fail('config', 'The config folder is not writable by the web server, so the settings cannot be saved.');
         }
-        $get = function ($k) use ($in) { return isset($in[$k]) ? trim((string) $in[$k]) : ''; };
         $cfg = installer_db_config($in);
         try {
             $db = installer_connect($cfg, true);
@@ -426,32 +479,7 @@ if (!function_exists('installer_install')) {
         }
 
         try {
-            installer_create_admin($db, $get('admin_email'), (string) $in['admin_password']);
-            $settings = array(
-                'app_secret'        => bin2hex(random_bytes(32)),
-                'app_mail_method'   => array_key_exists($get('mail_method'), installer_mail_methods()) ? $get('mail_method') : 'disabled',
-                'mail_host'         => $get('mail_host'),
-                'mail_port'         => $get('mail_port') ?: '587',
-                'mail_encryption'   => in_array($get('mail_encryption'), array('tls', 'ssl', 'none'), true) ? $get('mail_encryption') : 'tls',
-                'mail_username'     => $get('mail_username'),
-                'mail_password'     => isset($in['mail_password']) ? (string) $in['mail_password'] : '',
-                'mail_from'         => $get('mail_from'),
-                'mail_reply_to'     => $get('mail_reply_to'),
-                'mail_sendgrid_key' => $get('mail_sendgrid_key'),
-                'installed'         => '1',
-            );
-            foreach ($settings as $name => $value) {
-                installer_upsert_config($db, $name, $value);
-            }
-            installer_seed_defaults($db, array(
-                'manualPages'       => 'false',
-                'moderateComments'  => 'false',
-                'contactFormEmails' => $get('admin_email'),
-                'unlimitedReplies'  => 'false',
-                'facebookToken'     => '',
-                'site_url'          => $get('site_url'),
-            ));
-            installer_claim_contact_address($db, $get('admin_email'));
+            installer_save_settings($db, $in);
         } catch (PDOException $e) {
             return $fail('database', 'Saving the settings failed: ' . $e->getMessage());
         }
