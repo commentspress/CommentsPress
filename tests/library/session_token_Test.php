@@ -263,4 +263,15 @@ class session_token_Test extends TestCase
         $this->assertSame(array(), ssoIdTokenClaims('nonsense'));
         $this->assertSame(array(), ssoIdTokenClaims(''));
     }
+
+    public function testTokenIsFoundWhenARewriteRenamedTheHeader()
+    {
+        $this->assertNull(getBearerToken());
+        $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] = 'Bearer abc.def.ghi';
+        try {
+            $this->assertSame('abc.def.ghi', getBearerToken());
+        } finally {
+            unset($_SERVER['REDIRECT_HTTP_AUTHORIZATION']);
+        }
+    }
 }
