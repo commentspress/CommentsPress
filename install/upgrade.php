@@ -12,12 +12,18 @@ $root = dirname(__DIR__);
 $GLOBALS['root'] = $root . '/';
 $isCli = (PHP_SAPI === 'cli');
 
+/** Answer a web request with JSON. */
+function upgrade_answer($status, $answer)
+{
+    http_response_code($status);
+    header('Content-Type: application/json');
+    echo json_encode($answer);
+}
+
 if (!file_exists($root . '/config/connections.php')) {
     $msg = 'Not configured. Run the installer first (/install/ or install/cli.php).';
     if ($isCli) { fwrite(STDERR, $msg . "\n"); exit(1); }
-    http_response_code(503);
-    header('Content-Type: application/json');
-    echo json_encode(array('status' => 'error', 'message' => $msg));
+    upgrade_answer(503, array('status' => 'error', 'message' => $msg));
     exit;
 }
 
@@ -42,13 +48,10 @@ try {
         echo "Upgrade complete. Schema at {$version}. " . (empty($applied) ? "Already up to date.\n" : count($applied) . " migration(s).\n");
         exit(0);
     }
-    header('Content-Type: application/json');
     // Anyone can open this page, so it does not say which version runs.
-    echo json_encode(array('status' => 'ok'));
+    upgrade_answer(200, array('status' => 'ok'));
 } catch (\Throwable $e) {
     if ($isCli) { fwrite(STDERR, $e->getMessage() . "\n"); exit(1); }
     error_log('CommentsPress upgrade: ' . $e->getMessage());
-    http_response_code(500);
-    header('Content-Type: application/json');
-    echo json_encode(array('status' => 'error', 'message' => 'The upgrade failed. The server log has the reason.'));
+    upgrade_answer(500, array('status' => 'error', 'message' => 'The upgrade failed. The server log has the reason.'));
 }

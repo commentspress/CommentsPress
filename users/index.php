@@ -61,7 +61,7 @@ switch ($action) {
 
         $statuscode = 200;
 
-        header("HTTP/1.1 " . $statuscode);
+        http_response_code($statuscode);
         // generate jwt
         unset($clientData['password']);
         $token = getJwtToken($clientData);
@@ -82,7 +82,7 @@ switch ($action) {
 
         $statuscode = 200;
 
-        header("HTTP/1.1 " . $statuscode);
+        http_response_code($statuscode);
         unset($clientData['password']);
 
         echo json_encode($clientData);
@@ -113,7 +113,7 @@ switch ($action) {
                 if ($regOutcome === 1) {
                     $statuscode = 201;
 
-                    header("HTTP/1.1 " . $statuscode);
+                    http_response_code($statuscode);
 
                     $response = array('Status' => 'success');
 

@@ -8,7 +8,7 @@ session_start(array('cookie_httponly' => true, 'cookie_samesite' => 'Lax'));
 $GLOBALS['root'] = "";
 require_once __DIR__ . '/library/paths.php';
 if (!file_exists(__DIR__ . '/config/db.php')) {
-    header('Location: ' . cp_url('install/'));
+    cp_redirect(cp_url('install/'));
     exit;
 }
 $action = filter_input(INPUT_POST, 'action');
@@ -18,7 +18,7 @@ if ($action == null) {
 // Get the database connection file
 if (!file_exists(__DIR__ . '/config/connections.php')) {
     // If missing, redirect to installer so the user can set up the DB and connections
-    header('Location: ' . cp_url('install/'));
+    cp_redirect(cp_url('install/'));
     exit;
 }
 require_once 'config/connections.php';
@@ -36,7 +36,7 @@ switch ($action) {
         include 'view/home.php';
         break;
     case 'docs':
-        header('Location: ' . cp_url('docs/'));
+        cp_redirect(cp_url('docs/'));
         exit;
     default:
         include 'view/404.php';

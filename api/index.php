@@ -150,6 +150,18 @@ function api_can_moderate($user, $commentId)
     return api_is_moderator($user, getCommentClientId($commentId));
 }
 
+/** Answer 403: the caller is not a moderator. */
+function api_moderator_only()
+{
+    api_error(403, 'forbidden', 'Moderator access required.');
+}
+
+/** Answer 404: there is no such comment. */
+function api_comment_missing()
+{
+    api_error(404, 'not_found', "Comment doesn't exist.");
+}
+
 $router = new Router();
 
 // ---------------------------------------------------------------------------
@@ -373,7 +385,7 @@ $router->patch('/v1/comments/{id}', function ($params) {
     }
     $comment = getComment($id);
     if (!isset($comment['id'])) {
-        api_error(404, 'not_found', "Comment doesn't exist.");
+        api_comment_missing();
     }
     if ($comment['userId'] != $user['id']) {
         api_error(403, 'forbidden', 'You are not the author of this comment.');
@@ -390,7 +402,7 @@ $router->delete('/v1/comments/{id}', function ($params) {
     $id = $params['id'];
     $comment = getComment($id);
     if (!isset($comment['id'])) {
-        api_error(404, 'not_found', "Comment doesn't exist.");
+        api_comment_missing();
     }
     if ($comment['userId'] != $user['id'] && !api_can_moderate($user, $id)) {
         api_error(403, 'forbidden', 'You are not the author of this comment.');
@@ -412,7 +424,7 @@ $router->post('/v1/comments/{id}/vote', function ($params) {
     }
     $comment = getComment($id);
     if (!isset($comment['id'])) {
-        api_error(404, 'not_found', "Comment doesn't exist.");
+        api_comment_missing();
     }
     $score = voteComment($id, $user['id'], $value);
     api_send(array('commentId' => $id, 'score' => $score, 'your_vote' => $value), 200);
@@ -426,7 +438,7 @@ $router->post('/v1/comments/{id}/flag', function ($params) {
     $type = isset($body['type']) ? $body['type'] : 'spam';
     $comment = getComment($id);
     if (!isset($comment['id'])) {
-        api_error(404, 'not_found', "Comment doesn't exist.");
+        api_comment_missing();
     }
     $result = flagComment($id, $user['id'], $message, $type);
     if ($result >= 1) {
@@ -441,7 +453,7 @@ $router->post('/v1/comments/{id}/flag', function ($params) {
 $router->get('/v1/moderation/queue', function ($params) use ($cpClientId) {
     $user = api_current_user();
     if (!api_is_moderator($user, $cpClientId)) {
-        api_error(403, 'forbidden', 'Moderator access required.');
+        api_moderator_only();
     }
     $items = getUnapprovedReviews($cpClientId);
     api_send(array('data' => $items, 'meta' => array('total' => count($items))), 200);
@@ -450,7 +462,7 @@ $router->get('/v1/moderation/queue', function ($params) use ($cpClientId) {
 $router->get('/v1/moderation/flagged', function ($params) use ($cpClientId) {
     $user = api_current_user();
     if (!api_is_moderator($user, $cpClientId)) {
-        api_error(403, 'forbidden', 'Moderator access required.');
+        api_moderator_only();
     }
     $items = getFlaggedComments($cpClientId);
     api_send(array('data' => $items, 'meta' => array('total' => count($items))), 200);
@@ -459,7 +471,7 @@ $router->get('/v1/moderation/flagged', function ($params) use ($cpClientId) {
 $router->post('/v1/moderation/bulk', function ($params) use ($cpClientId) {
     $user = api_current_user();
     if (!api_is_moderator($user, $cpClientId)) {
-        api_error(403, 'forbidden', 'Moderator access required.');
+        api_moderator_only();
     }
     $body = api_read_json_body();
     $ids = isset($body['ids']) && is_array($body['ids']) ? $body['ids'] : array();
@@ -486,7 +498,7 @@ $router->post('/v1/moderation/bulk', function ($params) use ($cpClientId) {
 $router->post('/v1/comments/{id}/approve', function ($params) {
     $user = api_current_user();
     if (!api_can_moderate($user, $params['id'])) {
-        api_error(403, 'forbidden', 'Moderator access required.');
+        api_moderator_only();
     }
     $result = moderateComment(array('id' => $params['id'], 'approved' => 1));
     if ($result || $result === 0) {
@@ -498,7 +510,7 @@ $router->post('/v1/comments/{id}/approve', function ($params) {
 $router->post('/v1/comments/{id}/reject', function ($params) {
     $user = api_current_user();
     if (!api_can_moderate($user, $params['id'])) {
-        api_error(403, 'forbidden', 'Moderator access required.');
+        api_moderator_only();
     }
     $result = moderateComment(array('id' => $params['id'], 'approved' => 0));
     if ($result || $result === 0) {
@@ -575,7 +587,7 @@ $router->get('/v1/chat/threads', function () use ($cpClientId) {
     // Moderator: list conversations for this client.
     $user = api_current_user();
     if (!api_is_moderator($user, $cpClientId)) {
-        api_error(403, 'forbidden', 'Moderator access required.');
+        api_moderator_only();
     }
     $threads = listThreads($cpClientId);
     api_send(array('data' => $threads, 'meta' => array('total' => count($threads))), 200);

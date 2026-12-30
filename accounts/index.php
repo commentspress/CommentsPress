@@ -8,8 +8,9 @@ define('APP_INIT', true);
 session_start(array('cookie_httponly' => true, 'cookie_samesite' => 'Lax'));
 $GLOBALS['root'] = "../";
 require_once __DIR__ . '/../library/paths.php';
+const LOGIN_PAGE = 'accounts/?action=login';
 if (!file_exists(__DIR__ . '/../config/db.php')) {
-    header('Location: ' . cp_url('install/'));
+    cp_redirect(cp_url('install/'));
     exit;
 }
 $action = filter_input(INPUT_POST, 'action');
@@ -44,7 +45,7 @@ if ($action === 'oauth_start') {
     $provider = strtolower(filter_input(INPUT_GET, 'provider', FILTER_SANITIZE_SPECIAL_CHARS));
     if (!sso_provider_exists($provider)) {
         $_SESSION['message'] = '<p class="error">Invalid provider.</p>';
-        header('Location: ' . cp_url('accounts/?action=login'));
+        cp_redirect(cp_url(LOGIN_PAGE));
         exit;
     }
     // Optional per-client SSO: a client slug resolves that tenant's credentials.
@@ -60,10 +61,10 @@ if ($action === 'oauth_start') {
     $url = ssoAuthUrl($provider, $state, null, $ssoClient);
     if ($url === '') {
         $_SESSION['message'] = '<p class="error">SSO is not configured for this provider.</p>';
-        header('Location: ' . cp_url('accounts/?action=login'));
+        cp_redirect(cp_url(LOGIN_PAGE));
         exit;
     }
-    header('Location: ' . $url);
+    cp_redirect($url);
     exit;
 }
 
@@ -82,7 +83,7 @@ if ($action === 'oauth_callback') {
             exit;
         }
         $_SESSION['message'] = '<p class="error">' . htmlspecialchars($msg) . '</p>';
-        header('Location: ' . cp_url('accounts/?action=login'));
+        cp_redirect(cp_url(LOGIN_PAGE));
         exit;
     };
 
@@ -116,7 +117,7 @@ if ($action === 'oauth_callback') {
         exit;
     }
     startUserSession(getClient($clientData['email']), true);
-    header('Location: ' . account_home());
+    cp_redirect(account_home());
     exit;
 }
 
@@ -129,7 +130,7 @@ switch ($action) {
         // destroy session
         session_destroy();
         session_start(array('cookie_httponly' => true, 'cookie_samesite' => 'Lax'));
-        header('Location: ' . cp_url());
+        cp_redirect(cp_url());
         break;
     case 'register_user':
     $clientDisplayName = trim((string) filter_input(INPUT_POST, 'clientDisplayName'));
@@ -168,7 +169,7 @@ switch ($action) {
                         'samesite' => 'Lax',
                     ));
                     $_SESSION['message'] = '<p>Thanks for registering, ' . htmlspecialchars($clientDisplayName) . '. Please sign in with your email and password.</p>';
-                    header('Location: ' . cp_url('accounts/?action=login'));
+                    cp_redirect(cp_url(LOGIN_PAGE));
                     exit;
                 } else {
                     $_SESSION['message'] = '<p class="error">Sorry, ' . htmlspecialchars($clientDisplayName) . ', but the registration failed. Please try again.</p>';
@@ -227,13 +228,13 @@ switch ($action) {
         // A valid user exists, log them in
         login_succeeded($attempts, $clientEmail, $ip);
         startUserSession($clientData);
-        header('Location: ' . account_home());
+        cp_redirect(account_home());
         exit;
     case 'forgotPassword':
     case 'sendReset':
         if (!password_reset_available()) {
             $_SESSION['message'] = '<p class="error">This site cannot send password emails. Ask its owner for help.</p>';
-            header('Location: ' . cp_url('accounts/?action=login'));
+            cp_redirect(cp_url(LOGIN_PAGE));
             exit;
         }
         if ($action === 'forgotPassword') {
@@ -258,7 +259,7 @@ switch ($action) {
         }
         // The same answer either way, so this page does not tell who has an account.
         $_SESSION['message'] = '<p class="notice">If ' . htmlspecialchars($clientEmail) . ' has an account, an email with a link is on its way. The link works for an hour.</p>';
-        header('Location: ' . cp_url('accounts/?action=login'));
+        cp_redirect(cp_url(LOGIN_PAGE));
         exit;
     case 'resetPassword':
     case 'setPassword':
@@ -266,7 +267,7 @@ switch ($action) {
         $clientData = password_reset_client($resetToken);
         if (!$clientData) {
             $_SESSION['message'] = '<p class="error">This link has expired or was already used. Ask for a new one.</p>';
-            header('Location: ' . cp_url('accounts/?action=forgotPassword'));
+            cp_redirect(cp_url('accounts/?action=forgotPassword'));
             exit;
         }
         if ($action === 'setPassword') {
@@ -275,7 +276,7 @@ switch ($action) {
                 updatePassword(password_hash($clientPassword, PASSWORD_DEFAULT), $clientData['id']);
                 login_succeeded(rate_limit_default_store(), $clientData['email'], isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '');
                 $_SESSION['message'] = '<p class="notice">Your password is changed. Sign in with the new one.</p>';
-                header('Location: ' . cp_url('accounts/?action=login'));
+                cp_redirect(cp_url(LOGIN_PAGE));
                 exit;
             }
             $_SESSION['message'] = '<p class="error">The password needs 8 characters with an upper-case letter, a lower-case letter, a number and a symbol.</p>';
@@ -284,7 +285,7 @@ switch ($action) {
         exit;
     case 'updateClient':
         if (!IsLoggedInAndHasAccess()) {
-            header('Location: ' . cp_url('accounts/?action=login'));
+            cp_redirect(cp_url(LOGIN_PAGE));
             exit;
         }
         // only allow display name update
@@ -313,7 +314,7 @@ switch ($action) {
             }
             // Store the array into the session
             $_SESSION['clientData'] = $clientData;
-            header('Location: ' . cp_url('accounts/?action=modClient'));
+            cp_redirect(cp_url('accounts/?action=modClient'));
             exit;
         } else {
             $message = '<p class="error">Your name was not changed.</p>';
@@ -324,7 +325,7 @@ switch ($action) {
         break;
     case 'updatePassword':
         if (!IsLoggedInAndHasAccess()) {
-            header('Location: ' . cp_url('accounts/?action=login'));
+            cp_redirect(cp_url(LOGIN_PAGE));
             exit;
         }
         $clientPassword = (string) filter_input(INPUT_POST, 'clientPassword');
@@ -369,7 +370,7 @@ switch ($action) {
             startUserSession(getClient($_SESSION['clientData']['email']), !empty($_SESSION['viaSso']));
             $message = "<p class='notice'>Your password is changed.</p>";
             $_SESSION['message'] = $message;
-            header('Location: ' . cp_url('accounts/?action=modClient'));
+            cp_redirect(cp_url('accounts/?action=modClient'));
             exit;
         } else {
             $_SESSION['message'] = '<p class="error">Your password was not changed. Try again.</p>';
@@ -379,11 +380,11 @@ switch ($action) {
         break;
     default:
         if (!isset($_SESSION['loggedin'])) {
-            header('Location: ' . cp_url('accounts/?action=login'));
+            cp_redirect(cp_url(LOGIN_PAGE));
             exit;
         }
         if ($action !== 'modClient' && account_home() !== cp_url('accounts/')) {
-            header('Location: ' . account_home());
+            cp_redirect(account_home());
             exit;
         }
         include '../view/client-update.php';

@@ -1,5 +1,6 @@
 <?php
 define('APP_INIT', true);
+const INVALID_USER = 'Invalid user or password';
 $action = filter_input(INPUT_POST, 'action');
 if ($action == null) {
     $action = filter_input(INPUT_GET, 'action');
@@ -41,7 +42,7 @@ switch ($action) {
         $clientData = getClient($payload['email']);
 
         if (!isset($clientData) || !isset($clientData['id'])) {
-            $errorStatus->response(400, "Invalid user or password");
+            $errorStatus->response(400, INVALID_USER);
         }
         $userId = $clientData['id'];
         $id = $input['id'];
@@ -63,7 +64,7 @@ switch ($action) {
         if ($result === 1 || $result === 0) {
             $statuscode = 200;
             // 204 is different
-            header("HTTP/1.1 " . $statuscode);
+            http_response_code($statuscode);
 
 
             $response = array('Status' => 'success');
@@ -79,7 +80,7 @@ switch ($action) {
         $clientData = getClient($payload['email']);
 
         if (!isset($clientData) || !isset($clientData['id'])) {
-            $errorStatus->response(400, "Invalid user or password");
+            $errorStatus->response(400, INVALID_USER);
         }
         $userId = $clientData['id'];
         $id = isset($input['id']) ? $input['id'] : "";
@@ -103,7 +104,7 @@ switch ($action) {
 
             $statuscode = 200;
 
-            header("HTTP/1.1 " . $statuscode);
+            http_response_code($statuscode);
 
             $response = array('Status' => 'success');
 
@@ -118,7 +119,7 @@ switch ($action) {
         $clientData = getClient($payload['email']);
 
         if (!isset($clientData) || !isset($clientData['id'])) {
-            $errorStatus->response(400, "Invalid user or password");
+            $errorStatus->response(400, INVALID_USER);
         }
         $isAdmin = $clientData['clientLevel'] == 3;
         if (!$isAdmin) {
@@ -150,7 +151,7 @@ switch ($action) {
         if ($updateResult === 1 || $updateResult === 0) {
             $statuscode = 200;
 
-            header("HTTP/1.1 " . $statuscode);
+            http_response_code($statuscode);
 
             $response = array('Status' => 'success');
 
@@ -168,7 +169,7 @@ switch ($action) {
             $clientData = getClient($payload['email']);
 
             if (!isset($clientData) || !isset($clientData['id'])) {
-                $errorStatus->response(400, "Invalid user or password");
+                $errorStatus->response(400, INVALID_USER);
             }
             $userId = $clientData['id'];
             // check user role
@@ -207,7 +208,7 @@ switch ($action) {
         $clientData = getClient($payload['email']);
 
         if (!isset($clientData) || !isset($clientData['id'])) {
-            $errorStatus->response(400, "Invalid user or password");
+            $errorStatus->response(400, INVALID_USER);
         }
         $userId = $clientData['id'];
 
@@ -278,7 +279,7 @@ switch ($action) {
 
             $statuscode = 201;
 
-            header("HTTP/1.1 " . $statuscode);
+            http_response_code($statuscode);
 
             $response = array('Status' => 'success');
 

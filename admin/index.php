@@ -7,7 +7,7 @@ session_start(array('cookie_httponly' => true, 'cookie_samesite' => 'Lax'));
 $GLOBALS['root'] = "../";
 require_once __DIR__ . '/../library/paths.php';
 if (!file_exists(__DIR__ . '/../config/db.php')) {
-    header('Location: ' . cp_url('install/'));
+    cp_redirect(cp_url('install/'));
     exit;
 }
 $action = filter_input(INPUT_POST, 'action', FILTER_SANITIZE_SPECIAL_CHARS);
@@ -36,12 +36,12 @@ refreshUserSession();
 function admin_done($text, $action, $failed = false)
 {
     $_SESSION['message'] = '<p class="' . ($failed ? 'error' : 'notice') . '">' . htmlspecialchars($text) . '</p>';
-    header('Location: ' . cp_url('admin/' . ($action !== '' ? '?action=' . $action : '')));
+    cp_redirect(cp_url('admin/' . ($action !== '' ? '?action=' . $action : '')));
     exit;
 }
 
 if (!IsLoggedInAndHasAccess(2)) {
-    header('Location: ' . cp_url('accounts/'));
+    cp_redirect(cp_url('accounts/'));
     exit;
 }
 
@@ -57,7 +57,7 @@ $adminClientId = isset($_SESSION['adminClientId']) ? $_SESSION['adminClientId'] 
 $settingsActions = array('updateConfig', 'updateConfigData', 'addConfigData', 'saveMail', 'testEmail', 'sso', 'saveSsoSettings');
 $ownerActions = array_merge($settingsActions, array('clients', 'createClient', 'saveClient', 'roles', 'assignRole'));
 if (in_array($action, $ownerActions, true) && !IsLoggedInAndHasAccess(3)) {
-    header('Location: ' . cp_url('admin/'));
+    cp_redirect(cp_url('admin/'));
     exit;
 }
 
