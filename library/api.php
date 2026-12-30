@@ -37,6 +37,23 @@ if (!function_exists('api_error')) {
     }
 }
 
+if (!function_exists('api_page_slug')) {
+    /**
+     * The page name of a request: from the path, or else from ?slug=.
+     *
+     * @param array $params route parameters
+     * @return string
+     */
+    function api_page_slug(array $params)
+    {
+        $slug = isset($params['slug']) ? $params['slug'] : (isset($_GET['slug']) ? $_GET['slug'] : '');
+        if (!is_string($slug) || $slug === '') {
+            api_error(400, 'bad_request', 'A page name (slug) is required.');
+        }
+        return $slug;
+    }
+}
+
 if (!function_exists('api_list')) {
     /**
      * Build a paginated list envelope: {data, meta:{total,page,per_page,total_pages}}.

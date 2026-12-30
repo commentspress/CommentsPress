@@ -34,6 +34,16 @@ class router_Test extends TestCase
         $this->assertSame('patch', call_user_func($m['handler'], $m['params']));
     }
 
+    public function testPageNameInTheQueryHasItsOwnRoute()
+    {
+        $this->r->get('/v1/pages/comments', function () { return 'by query'; });
+        $m = $this->r->match('GET', '/v1/pages/comments');
+        $this->assertSame('by query', call_user_func($m['handler'], $m['params']));
+        // A page that is itself called "comments" is still reached by its path.
+        $m = $this->r->match('GET', '/v1/pages/comments/comments');
+        $this->assertSame('comments', $m['params']['slug']);
+    }
+
     public function testExtractsNamedParamInMiddle()
     {
         $m = $this->r->match('GET', '/v1/pages/hello-world/comments');

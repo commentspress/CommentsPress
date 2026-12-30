@@ -156,6 +156,42 @@ paths:
         '403': { description: Comments locked }
         '429': { description: Rate limited }
 
+  /api/v1/pages/comments:
+    get:
+      tags: [v1 comments]
+      summary: Same list, with the page name in the query
+      description: Use this when a page name holds a slash. Many Apache hosts answer 404 to an encoded slash in the path.
+      parameters:
+        - { name: slug, in: query, required: true, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+        - { name: sort, in: query, schema: { type: string, enum: [oldest, newest], default: oldest } }
+        - { name: max_depth, in: query, schema: { type: integer } }
+      responses:
+        '200': { description: Paginated comment tree }
+        '400': { description: No page name }
+    post:
+      tags: [v1 comments]
+      security: [{ bearerAuth: [] }]
+      summary: Create a comment, with the page name in the query
+      parameters:
+        - { name: slug, in: query, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string }
+                parentId: { type: string, nullable: true }
+      responses:
+        '201': { description: Created comment }
+        '400': { description: No page name }
+        '403': { description: Comments locked }
+        '429': { description: Rate limited }
+
   /api/v1/comments/{id}:
     patch:
       tags: [v1 comments]
