@@ -34,7 +34,7 @@ paths:
       summary: API root / capability discovery
       responses:
         '200':
-          description: API metadata (name, version)
+          description: API metadata. The version is only there for a signed-in user with a role
 
   /api/v1/auth/login:
     post:

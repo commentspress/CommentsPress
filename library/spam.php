@@ -109,7 +109,7 @@ if (!function_exists('spam_register_checker')) {
      * Register an external spam checker: fn(string $text, array $ctx): ?bool
      * returning true (spam), false (ham), or null (unknown / defer to local).
      */
-    function spam_register_checker(callable $checker = null)
+    function spam_register_checker(?callable $checker = null)
     {
         static $registered = null;
         if (func_num_args() > 0) {

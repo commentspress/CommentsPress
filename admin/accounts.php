@@ -8,7 +8,7 @@ $post = function ($name) {
 
 /** The settings a site form sends, over the ones the form does not show. */
 $siteSettings = function (array $settings) use ($post) {
-    foreach (array('anonymousComments', 'moderateComments', 'unlimitedReplies') as $key) {
+    foreach (array('anonymousComments', 'registeredEmailsSignIn', 'moderateComments', 'unlimitedReplies') as $key) {
         $settings[$key] = $post($key) !== '';
     }
     foreach (array('theme_colorBg', 'theme_colorText', 'theme_colorAccent', 'theme_mode', 'theme_avatarShape', 'customCss') as $key) {

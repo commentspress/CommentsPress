@@ -5,8 +5,8 @@
     RewriteRule ^(bin|common|config|library|mail|migrations|model|rest|sql|tests|vendor|view)(/|$) - [F,L]
 </IfModule>
 
-# Database files and dependency manifests, wherever they sit.
-<FilesMatch "(\.(sqlite3?|db|sql|lock)|^composer\.json)$">
+# Database files, dependency manifests, and the files that tell which version runs.
+<FilesMatch "(\.(sqlite3?|db|sql|lock|md)|^composer\.json|^VERSION)$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>

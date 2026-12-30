@@ -123,6 +123,29 @@ if (!function_exists('userCan')) {
     }
 }
 
+if (!function_exists('userSeesVersion')) {
+    /**
+     * Whether someone may see which version runs: anyone with a role above plain
+     * user, on any site. Visitors and ordinary accounts may not.
+     */
+    function userSeesVersion($user)
+    {
+        if (!is_array($user) || empty($user['id'])) {
+            return false;
+        }
+        if (userCan($user, null, 'author')) {
+            return true;
+        }
+        try {
+            $stmt = acmeConnect()->prepare("SELECT COUNT(*) FROM user_client_roles WHERE userId = :uid AND role <> 'user'");
+            $stmt->execute(array(':uid' => $user['id']));
+            return (int) $stmt->fetchColumn() > 0;
+        } catch (Exception $e) {
+            return false;
+        }
+    }
+}
+
 if (!function_exists('setUserClientRole')) {
     /**
      * Assign (or clear) a user's per-client role. Passing role 'user' or null

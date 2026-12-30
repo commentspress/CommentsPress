@@ -13,7 +13,7 @@ foreach ($reviewArray as $review) {
   <form class="card" action="<?php echo cp_url('admin/'); ?>" method="post">
     <input type="hidden" name="action" value="moderateComment">
     <input type="hidden" name="id" value="<?php echo cp_e($review['id']); ?>">
-    <p class="meta"><strong><?php echo cp_e($review['displayName'] !== null ? $review['displayName'] : 'Deleted account'); ?></strong> on <strong><?php echo cp_e($review['slug']); ?></strong>, <?php echo cp_date($review['created_at']); ?>
+    <p class="meta"><strong><?php echo cp_e($review['displayName'] !== null ? $review['displayName'] : 'Deleted account'); ?></strong><?php echo $review['guestEmail'] !== null ? ' (guest, ' . cp_e($review['guestEmail']) . ')' : ''; ?> on <strong><?php echo cp_e($review['slug']); ?></strong>, <?php echo cp_date($review['created_at']); ?>
       <?php echo $rejected ? '<span class="pill">Rejected</span>' : ''; ?></p>
     <?php if ((string) $review['parentText'] !== '') { ?>
       <p class="said quote"><?php echo cp_e($review['parentText']); ?></p>

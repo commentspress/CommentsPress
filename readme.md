@@ -113,10 +113,14 @@ Each client has its own pages/comments, API key, allowed origins, and settings.
 - **How a request picks a client:** the API resolves the client from the
   `X-Client-Key` request header, then from an exact `Origin` match, otherwise the
   built-in **default** client (which owns all pre-existing content after upgrade).
-- **Per-client settings:** `anonymousComments`, `moderateComments`,
+- **Per-client settings:** `anonymousComments`, `registeredEmailsSignIn`, `moderateComments`,
   `unlimitedReplies` (and `theme`/`locale`) override the global configuration.
   With `anonymousComments` on, visitors may post by supplying a name + email
-  (no account); otherwise commenting requires sign-in.
+  (no account); otherwise commenting requires sign-in. A guest comment shows the
+  typed name and is never linked to an account, even when the address belongs to
+  one. With `registeredEmailsSignIn` on, a guest who types an account's address
+  is asked to sign in instead, which also tells them that the account exists.
+  Addresses of authors and above always need sign-in.
 - **CORS** for API responses echoes the resolved client's `allowedOrigins`, and
   the embed widgets send a matching `frame-ancestors` CSP so only permitted
   sites can frame them.
@@ -155,7 +159,7 @@ above may reach the moderation endpoints for their client).
   by default). Delivery is best-effort and never blocks the request.
 
 Per-client moderation settings (`moderateComments`, `unlimitedReplies`,
-`anonymousComments`, `bannedWords`, `spamThreshold`, `notifyModerators`) live in
+`anonymousComments`, `registeredEmailsSignIn`, `bannedWords`, `spamThreshold`, `notifyModerators`) live in
 the client's `settings` JSON and fall back to the global `configuration` table.
 
 ## SSO (Facebook & Google login)

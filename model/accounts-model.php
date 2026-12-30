@@ -200,6 +200,39 @@ function findOrCreateUserByEmail($email, $displayName, $displayImageUrl = null)
     return $client;
 }
 
+/**
+ * The account with this address, whatever its capitals, or null. Guests have
+ * none, so an address only they typed is not found.
+ */
+function findAccountByEmail($email)
+{
+    $db = acmeConnect();
+    $stmt = $db->prepare('SELECT id, email, clientLevel AS "clientLevel" FROM users WHERE LOWER(email) = :email');
+    $stmt->execute(array(':email' => strtolower(trim((string) $email))));
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    $stmt->closeCursor();
+    return $row ? $row : null;
+}
+
+/**
+ * The id a guest's comments are saved under: the same for the same name and
+ * address, and never that of an account. The row's own address is made up and
+ * its password matches nothing, so nobody can sign in as a guest.
+ */
+function findOrCreateGuest($email, $displayName)
+{
+    $address = 'guest-' . substr(hash_hmac('sha256', strtolower($email) . "\n" . $displayName, SECRET), 0, 32) . '@guest.invalid';
+    $guest = getClient($address);
+    if ($guest) {
+        return $guest['id'];
+    }
+    $id = generateUuid();
+    $db = acmeConnect();
+    $db->prepare('INSERT INTO users (id, email, displayName, password, guestEmail) VALUES (:id, :address, :name, :password, :email)')
+        ->execute(array(':id' => $id, ':address' => $address, ':name' => $displayName, ':password' => '!', ':email' => $email));
+    return $id;
+}
+
 function updatePassword(
     $clientPassword,
     $clientId

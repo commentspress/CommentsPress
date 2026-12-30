@@ -69,6 +69,18 @@ class roles_model_Test extends TestCase
         $this->assertNull(getUserClientRole($this->modUser, $this->clientB));
     }
 
+    public function testOnlyPeopleWithARoleSeeTheVersion()
+    {
+        $user = array('id' => $this->modUser, 'clientLevel' => 1);
+        $this->assertFalse(userSeesVersion(null));
+        $this->assertFalse(userSeesVersion($user));
+        setUserClientRole($this->modUser, $this->clientB, 'author');
+        $this->assertTrue(userSeesVersion($user));
+        setUserClientRole($this->modUser, $this->clientB, 'user');
+        $this->assertFalse(userSeesVersion($user));
+        $this->assertTrue(userSeesVersion(array('id' => $this->plainUser, 'clientLevel' => 2)));
+    }
+
     public function testEffectiveRoleIsPerClient()
     {
         setUserClientRole($this->modUser, $this->clientA, 'moderator');

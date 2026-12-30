@@ -16,5 +16,6 @@ if (is_file($cpVersionFile)) {
 define('APP_VERSION', $cpVersion);
 
 define('APP_NAME','CommentsPress');
-// comment out this line if you don't want this meta response header
-header('x-powered-by: ' . APP_NAME . '/' . APP_VERSION);
+// No version here: it would tell anyone which known holes to try. This also
+// replaces PHP's own header, which has PHP's version.
+header('x-powered-by: ' . APP_NAME);
