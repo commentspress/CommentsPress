@@ -98,7 +98,7 @@ and the current app version lives in the `VERSION` file at the project root.
 - **Fresh install:** the install page creates the schema and records the version
   automatically — nothing extra to do.
 - **Upgrading an existing install:** after deploying new files, either run the
-  CLI or press **Update the database** on the admin dashboard:
+  CLI or press **Finish the upgrade** on the admin dashboard:
 
 ```bash
 php bin/migrate.php status   # show current / applied / pending migrations

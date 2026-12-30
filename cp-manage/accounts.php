@@ -88,7 +88,11 @@ switch ($action) {
         if ($failed !== '') {
             admin_done('The database was not updated. ' . $failed, '', true);
         }
-        admin_done('The database is up to date.', '');
+        $oldFiles = installer_remove_old_files(dirname(__DIR__));
+        if ($oldFiles) {
+            admin_done('The database is up to date. These old files could not be deleted, so delete them by hand: ' . implode(', ', $oldFiles), '', true);
+        }
+        admin_done('CommentsPress is up to date.', '');
         break;
     case 'clients':
         include __DIR__ . '/../view/clients.php';

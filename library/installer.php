@@ -473,17 +473,17 @@ if (!function_exists('installer_refresh_connections')) {
     }
 }
 
-if (!function_exists('installer_remove_old_files')) {
+if (!function_exists('installer_old_files')) {
     /**
-     * Delete pages of earlier releases that this one no longer has. An upgrade
-     * copies the new files over the old ones, so these would stay and keep
-     * running. A folder's files go only when its index page is ours, since a
-     * site around this one may have a folder of the same name.
+     * Pages of earlier releases that this one no longer has. An upgrade copies
+     * the new files over the old ones, so these stay and keep running. Files
+     * count only when the index page beside them is ours, since a site around
+     * this one may have a folder of the same name.
      *
      * @param string $root folder of the app
-     * @return string[] files that could not be deleted
+     * @return string[] the ones that are there, index pages last
      */
-    function installer_remove_old_files($root)
+    function installer_old_files($root)
     {
         $old = array(
             'admin/index.php' => array('admin/accounts.php', 'admin/settings.php'),
@@ -493,19 +493,28 @@ if (!function_exists('installer_remove_old_files')) {
             'users/index.php' => array(),
             'examples/index.html' => array('examples/vue.html', 'examples/js/index.js', 'examples/js/vue.js', 'examples/css/remark.css', 'examples/css/styles.css'),
         );
-        $left = array();
+        $found = array();
         foreach ($old as $index => $others) {
-            if (!is_file("$root/$index") || !preg_match('#library/functions\.php|CommentPress Example#', (string) file_get_contents("$root/$index"))) {
-                continue;
-            }
-            // The index goes last: it is what tells the folder is ours.
-            foreach (array_merge($others, array($index)) as $file) {
-                if (is_file("$root/$file") && !@unlink("$root/$file")) {
-                    $left[] = $file;
-                }
-                @rmdir(dirname("$root/$file")); // stays when it holds anything else
+            if (is_file("$root/$index") && preg_match('#library/functions\.php|CommentPress Example#', (string) file_get_contents("$root/$index"))) {
+                $found = array_merge($found, $others, array($index));
             }
         }
-        return $left;
+        return array_values(array_filter($found, function ($file) use ($root) {
+            return is_file("$root/$file");
+        }));
+    }
+
+    /**
+     * Delete those pages, and their folders when nothing else is in them.
+     *
+     * @return string[] files that could not be deleted
+     */
+    function installer_remove_old_files($root)
+    {
+        foreach (installer_old_files($root) as $file) {
+            @unlink("$root/$file");
+            @rmdir(dirname("$root/$file"));
+        }
+        return installer_old_files($root);
     }
 }
