@@ -77,7 +77,7 @@ jobs:
             -e POSTGRES_PASSWORD=mysecretpw -e POSTGRES_DB=testcomments \
             ${{ matrix.image }}
           for i in $(seq 1 30); do
-            docker exec cpdb sh -c 'pg_isready -U postgres' && break
+            docker exec cpdb sh -c 'pg_isready -h 127.0.0.1 -U postgres' && break
             echo "waiting for db..."; sleep 2
           done
 
