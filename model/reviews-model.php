@@ -7,9 +7,9 @@ if (!defined('APP_INIT')) {
 function getUserReviews($clientId)
 {
     $db = acmeConnect();
-    $sql = 'SELECT c.* FROM comments c WHERE c.userId = :clientId';
+    $sql = 'SELECT c.*, p.slug FROM comments c JOIN pages p ON c.pageId = p.id WHERE c.userId = :clientId AND c.deleted_at IS NULL ORDER BY c.created_at DESC';
     $stmt = $db->prepare($sql);
-    $stmt->bindValue(':clientId', $clientId, PDO::PARAM_INT);
+    $stmt->bindValue(':clientId', $clientId, PDO::PARAM_STR);
     $stmt->execute();
     $prodInfo = $stmt->fetchAll(PDO::FETCH_ASSOC);
     $stmt->closeCursor();

@@ -25,7 +25,7 @@ if (!defined('APP_INIT')) {
       <form action="<?php echo cp_url('accounts/?action=forgotPassword'); ?>" method="post">
         <label>Email Address *</label>
         <br>
-        <input name="clientEmail" id="clientEmail" <?php echo (isset($clientEmail)) ? "value='$clientEmail'" : "" ?> type="email" required>
+        <input name="clientEmail" id="clientEmail" value="<?php echo htmlspecialchars(isset($clientEmail) ? (string) $clientEmail : '') ?>" type="email" required>
         <br />
         <input type="submit" class="btn red" name="submit" id="regbtn" value="Forgot Password">
         <!-- Add the action name - value pair -->

@@ -168,6 +168,20 @@ function checkPassword($clientPassword)
 }
 
 /**
+ * Check a typed password against a stored hash. Older versions escaped the
+ * special characters before hashing on the web pages, but not in the API, so
+ * both forms are accepted.
+ */
+function passwordMatches($typed, $hash)
+{
+    if (!is_string($typed) || $typed === '' || !is_string($hash)) {
+        return false;
+    }
+    return password_verify($typed, $hash)
+        || password_verify(filter_var($typed, FILTER_SANITIZE_FULL_SPECIAL_CHARS), $hash);
+}
+
+/**
  * price must support a decimal with no more than 2 decimals
  */
 function validatePrice($productPrice)

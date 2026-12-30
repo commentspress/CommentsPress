@@ -201,6 +201,7 @@ $cfg = array(
   }
 
   window.addEventListener('message', function (ev) {
+    if (ev.origin !== location.origin) { return; }
     var d = ev.data;
     if (d && d.type === 'cp-sso' && d.ok && d.token) {
       token = d.token;

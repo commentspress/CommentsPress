@@ -46,6 +46,16 @@ class reviews_modelTest extends TestCase
         $this->assertEquals($expected, $result);
     }
 
+    public function testUserReviewsAreFoundByUserId()
+    {
+        $db = acmeConnect();
+        $userId = $db->query('SELECT userId FROM comments')->fetchColumn();
+        $rows = getUserReviews($userId);
+        $this->assertNotEmpty($rows);
+        $this->assertArrayHasKey('slug', $rows[0]);
+        $this->assertSame(array(), getUserReviews('no-such-user'));
+    }
+
     public function testCalculationOfMean()
     {
         $numbers = [3, 7, 6, 1, 5];

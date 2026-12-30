@@ -31,7 +31,7 @@ if (!defined('APP_INIT')) {
         <br>
         <label>Email Address *</label>
         <br>
-        <input name="clientEmail" id="clientEmail" <?php echo (isset($clientEmail)) ? "value='$clientEmail'" : "" ?> type="email" required>
+        <input name="clientEmail" id="clientEmail" value="<?php echo htmlspecialchars(isset($clientEmail) ? (string) $clientEmail : '') ?>" type="email" required>
         <br>
         <label>Password *</label>
         <br>
@@ -39,7 +39,7 @@ if (!defined('APP_INIT')) {
         <em>Passwords must be at least 8 characters and contain at least 1 number, 1 capital letter, and 1 special character</em>
         <br>
 
-        <input type="password" name="clientPassword" id="clientPassword" <?php echo (isset($clientPassword)) ? "value='$clientPassword'" : "" ?> pattern="(?=^.{8,}$)(?=.*\d)(?=.*\W+)(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$" required>
+        <input type="password" name="clientPassword" id="clientPassword" pattern="(?=^.{8,}$)(?=.*\d)(?=.*\W+)(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$" required>
         <br>
         <!-- <button class=" btn red" type="submit">Register</button> -->
         <input type="submit" class="btn red" name="submit" id="regbtn" value="Reset Password">

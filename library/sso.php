@@ -286,21 +286,20 @@ if (!function_exists('ssoPopupResponseHtml')) {
     /**
      * HTML for the popup OAuth flow: post the result back to the window that
      * opened the popup, then close. Used by embedded widgets (see M7). The
-     * message is JSON-encoded and posted to $targetOrigin ('*' if unknown).
+     * message carries a sign-in token, so it only goes to a page on this site
+     * (the embed frame that opened the popup), never to any other opener.
      *
      * @param array  $payload      e.g. ['type'=>'cp-sso','token'=>..., 'user'=>...]
-     * @param string $targetOrigin origin to post to, or '*'
      * @return string
      */
-    function ssoPopupResponseHtml(array $payload, $targetOrigin = '*')
+    function ssoPopupResponseHtml(array $payload)
     {
-        $json = json_encode($payload, JSON_UNESCAPED_SLASHES);
-        $origin = json_encode($targetOrigin !== '' ? $targetOrigin : '*', JSON_UNESCAPED_SLASHES);
+        $json = json_encode($payload, JSON_HEX_TAG | JSON_HEX_AMP);
         return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Signing in…</title></head>'
             . '<body><script>(function(){try{'
             . 'var msg=' . $json . ';'
-            . 'if(window.opener){window.opener.postMessage(msg,' . $origin . ');}'
-            . 'else if(window.parent!==window){window.parent.postMessage(msg,' . $origin . ');}'
+            . 'if(window.opener){window.opener.postMessage(msg,location.origin);}'
+            . 'else if(window.parent!==window){window.parent.postMessage(msg,location.origin);}'
             . '}catch(e){}window.close();})();</script>'
             . 'You may close this window.</body></html>';
     }

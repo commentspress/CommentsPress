@@ -1,6 +1,6 @@
 <?php
 define('APP_INIT', true);
-session_start();
+session_start(array('cookie_httponly' => true, 'cookie_samesite' => 'Lax'));
 $GLOBALS['root'] = "../";
 require_once $GLOBALS['root'] . 'config/connections.php';
 require_once $GLOBALS['root'] . 'library/functions.php';

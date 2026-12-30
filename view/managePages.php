@@ -22,7 +22,7 @@ $rows = isset($rows) ? $rows : getPages();
         <?php if (isset($_SESSION['loggedin'])) { ?>
 
             <section class="admin-section">
-                <h1><?php echo $_SESSION['clientData']['displayName'] ?></h1>
+                <h1><?php echo htmlspecialchars($_SESSION['clientData']['displayName']) ?></h1>
                 <?php if (isset($_SESSION['message'])) {
                     echo '<div class="message">' . $_SESSION['message'] . '</div>';
                     // unset message after displaying it
@@ -51,7 +51,7 @@ $rows = isset($rows) ? $rows : getPages();
                                     <br />
                                     <label>Page slug:</label>
                                     <br />
-                                    <input name="slug" class="long" type="text" value="<?php echo $row['slug'] ?>" required>
+                                    <input name="slug" class="long" type="text" value="<?php echo htmlspecialchars($row['slug']) ?>" required>
                                     <br />
                                     <label>LockedComments:</label>
                                     <br />

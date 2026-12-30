@@ -4,7 +4,7 @@
  */
 // Create or access a Session 
 define('APP_INIT', true);
-session_start();
+session_start(array('cookie_httponly' => true, 'cookie_samesite' => 'Lax'));
 $GLOBALS['root'] = "";
 require_once __DIR__ . '/library/paths.php';
 if (!file_exists(__DIR__ . '/config/db.php')) {

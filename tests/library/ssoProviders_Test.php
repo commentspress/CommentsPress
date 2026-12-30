@@ -113,10 +113,12 @@ class ssoProviders_Test extends TestCase
 
     public function testPopupResponseHtmlPostsMessageAndCloses()
     {
-        $html = ssoPopupResponseHtml(array('type' => 'cp-sso', 'ok' => true, 'token' => 'tok'), 'https://embed.example.com');
+        $html = ssoPopupResponseHtml(array('type' => 'cp-sso', 'ok' => true, 'token' => 'tok', 'name' => '</script>'));
         $this->assertStringContainsString('postMessage', $html);
         $this->assertStringContainsString('window.close', $html);
         $this->assertStringContainsString('cp-sso', $html);
-        $this->assertStringContainsString('https://embed.example.com', $html);
+        $this->assertStringContainsString('postMessage(msg,location.origin)', $html);
+        $this->assertStringNotContainsString("'*'", $html);
+        $this->assertSame(1, substr_count($html, '</script>'), 'a name must not close the script');
     }
 }

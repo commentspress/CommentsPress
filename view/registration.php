@@ -25,16 +25,16 @@ if (!defined('APP_INIT')) {
       <form action="<?php echo cp_url('accounts/?action=registration'); ?>" method="post">
         <div class="form-block">
         <label>Display Name *</label>
-        <input name="clientDisplayName" id="clientFirstname" type="text" <?php echo htmlentities(isset($clientDisplayName) ? "value='$clientDisplayName'" : "") ?> required>
+        <input name="clientDisplayName" id="clientFirstname" type="text" value="<?php echo htmlspecialchars(isset($clientDisplayName) ? (string) $clientDisplayName : '') ?>" required>
         </div>
         <div class="form-block">
         <label>Email Address *</label>
-        <input name="clientEmail" id="clientEmail" <?php echo htmlentities(isset($clientEmail) ? "value='$clientEmail'" : "") ?> type="email" required>
+        <input name="clientEmail" id="clientEmail" value="<?php echo htmlspecialchars(isset($clientEmail) ? (string) $clientEmail : '') ?>" type="email" required>
         </div>
         <div class="form-block">
         <label>Password *</label>
         <em class="hint">Passwords must be at least 8 characters and contain at least 1 number, 1 capital letter, and 1 special character.</em>
-        <input type="password" name="clientPassword" id="clientPassword" <?php echo htmlentities(isset($clientPassword) ? "value='$clientPassword'" : "") ?> pattern="(?=^.{8,}$)(?=.*\d)(?=.*\W+)(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$" required>
+        <input type="password" name="clientPassword" id="clientPassword" pattern="(?=^.{8,}$)(?=.*\d)(?=.*\W+)(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$" required>
         </div>
         <div class="form-actions">
         <input type="submit" class="btn red" name="submit" id="regbtn" value="Register">

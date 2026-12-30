@@ -132,9 +132,7 @@ class installer_Test extends TestCase
             $admin = $db->query("SELECT password, clientLevel FROM users WHERE email = 'owner@example.com'")->fetch(PDO::FETCH_ASSOC);
             $this->assertNotFalse($admin, 'the admin account must exist');
             $this->assertSame('3', (string) $admin['clientLevel']);
-            // What the sign-in page hands to password_verify for this password.
-            $typed = filter_var('Install&Go!42', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-            $this->assertTrue(password_verify($typed, $admin['password']));
+            $this->assertTrue(passwordMatches('Install&Go!42', $admin['password']));
 
             $config = $db->query('SELECT name, data FROM configuration')->fetchAll(PDO::FETCH_KEY_PAIR);
             $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $config['app_secret']);

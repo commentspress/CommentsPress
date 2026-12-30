@@ -144,9 +144,7 @@ if (!function_exists('installer_create_admin')) {
         $existing->execute(array(':e' => $email));
         $id = $existing->fetchColumn();
         $existing->closeCursor();
-        // Sign-in runs the typed password through this filter before checking
-        // it, so the stored hash has to be made from the same form.
-        $hash = password_hash(filter_var($plainPassword, FILTER_SANITIZE_FULL_SPECIAL_CHARS), PASSWORD_DEFAULT);
+        $hash = password_hash($plainPassword, PASSWORD_DEFAULT);
         if ($id) {
             $db->prepare('UPDATE users SET password = :p, clientLevel = :c WHERE id = :id')
                ->execute(array(':p' => $hash, ':c' => '3', ':id' => $id));

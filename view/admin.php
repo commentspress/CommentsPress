@@ -109,14 +109,12 @@ if (isset($_SESSION['loggedin'])) {
                 <p class="hint">CommentsPress v<?php echo htmlspecialchars(defined('APP_VERSION') ? APP_VERSION : 'unknown'); ?></p>
 
                 <?php if (isset($reviewArray) && count($reviewArray)) { ?>
-                    <h3>Manage Your Comments</h3>
+                    <h3>Your comments</h3>
                     <div class="userReviewList">
                         <ul>
                             <?php foreach ($reviewArray as $review) { ?>
-                                <li>(Created on <?php echo date("d F, Y", strtotime($review['created_at'])) ?>):
-                                    <p><?php echo $review['commentText'] ?></p>
-                                    <a href='<?php echo cp_url('comments?action=mod&reviewId='); ?><?php echo $review['reviewId'] ?>' title='Click to modify'>Edit</a>
-                                    | <a href='<?php echo cp_url('comments?action=del&reviewId='); ?><?php echo $review['reviewId'] ?>' title='Click to Confirm Delete'>Delete</a>
+                                <li><?php echo htmlspecialchars($review['slug']) ?> (<?php echo date("d F, Y", strtotime($review['created_at'])) ?>):
+                                    <p><?php echo htmlspecialchars($review['commentText']) ?></p>
                                 </li>
 
                             <?php } ?>
