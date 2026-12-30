@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CommentsPress — Vue example (headless, /api/v1)</title>
-  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="https://unpkg.com/vue@3.5.48/dist/vue.global.prod.js" integrity="sha384-MEKlxmyEkre22xYo0/89HAPNUXQBZzPuW+vG+2gDdv9wGGt0pIVOINMTvMcZBCuy" crossorigin="anonymous"></script>
   <style>
     body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
     .comment { border-bottom: 1px solid #e5e7eb; padding: 8px 0; }
@@ -33,7 +33,7 @@
   </div>
 
   <script>
-    const HOST = '';                 // e.g. 'https://comments.example.com' ('' = same origin)
+    const HOST = '../..';          // this copy of CommentsPress; elsewhere e.g. 'https://comments.example.com'
     const CLIENT = 'default';
     const SLUG = 'example-article';
 
