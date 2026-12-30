@@ -14,7 +14,7 @@ content-type: application/json
 Accept: application/json
 
 {
-    "password": "2Manytests!",
+    "password": "Demo1234!",
     "email": "test@me.com"
 }
 ### sso facebook google?

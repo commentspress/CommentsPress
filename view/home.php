@@ -22,8 +22,8 @@ page_start('Comments for your own websites');
     <h2>Demo accounts</h2>
     <p>Use one of these or create your own. Everything is reset every three days.</p>
     <ul>
-      <li>test@me.com 2Manytests!</li>
-      <li>admin@me.com 2Manytests!</li>
+      <li>test@me.com Demo1234!</li>
+      <li>admin@me.com Demo1234!</li>
     </ul>
   </div>
 <?php } ?>
