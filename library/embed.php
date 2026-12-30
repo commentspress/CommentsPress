@@ -122,7 +122,8 @@ if (!function_exists('embed_build_css')) {
             . '.cp-comment{border-bottom:1px solid var(--cp-border);padding:8px 0;}'
             . '.cp-muted{color:var(--cp-muted);font-size:.85em;}'
             . '.cp-children{margin-left:20px;border-left:2px solid var(--cp-border);padding-left:12px;}'
-            . 'textarea.cp-input{width:100%;font-family:var(--cp-font);border:1px solid var(--cp-border);border-radius:var(--cp-radius);padding:8px;box-sizing:border-box;}';
+            . '.cp-input{max-width:100%;font-family:var(--cp-font);border:1px solid var(--cp-border);border-radius:var(--cp-radius);padding:8px;box-sizing:border-box;}'
+            . 'textarea.cp-input{width:100%;}';
 
         $dark = '';
         if ($t['mode'] === 'dark' || $t['mode'] === 'auto') {

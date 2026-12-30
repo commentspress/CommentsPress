@@ -6,6 +6,10 @@
 
 Try the [demo](http://commentspress.atwebpages.com/). It is reset every three days.
 
+![Comments under an article: a guest form, a sign-in button and nested replies](./assets/screenshots/comments.png)
+
+![The admin's list of comments to review, with approve, reject and delete](./assets/screenshots/review.png)
+
 ## Table of Contents
 
 - [Quick start](#quick-start)
@@ -369,6 +373,9 @@ Drop comments onto any page with a one-line loader (Disqus-style):
 - `data-client` — the client (tenant) **slug**; `data-slug` — the page id
   (defaults to the current pathname); `data-host` — where CommentsPress is
   installed, folder included (defaults to where the script was loaded from).
+- On a static site, put both tags in the layout for posts and leave `data-slug`
+  out. Each post then has its own thread, named after its address, so a post
+  that moves starts a new one.
 - The loader injects an **auto-resizing iframe** served by
   `/embed/comments.php`, which renders the nested thread from `/api/v1`, lets
   readers sign in or create an account in a **popup**, with a password or a
