@@ -26,8 +26,8 @@ if (!function_exists('package_exclude_patterns')) {
             // vendor/ is rebuilt in the staging tree without development packages
             'vendor/',
             // design sources, scratch scripts and maintainer tooling
-            'assets/', 'mail/', 'rest/', 'softaculous/',
-            'bin/package.php', 'bin/softaculous-sql.php', 'install/demo-reset.php', 'library/package.php',
+            'assets/', 'mail/', 'rest/',
+            'bin/package.php', 'install/demo-reset.php', 'library/package.php',
             // local/secret config — never ship
             'config/db.php', 'config/connections.php', 'config/env.php',
             'config/connections-a2.php', 'config/connections-awards.php',
@@ -146,116 +146,5 @@ if (!function_exists('package_collect_files')) {
         }
         sort($out);
         return $out;
-    }
-}
-
-if (!function_exists('package_softaculous_sql')) {
-    /**
-     * The SQL file a Softaculous install imports: the schema of a freshly
-     * migrated MySQL or MariaDB database plus the rows the installer adds, with
-     * [[name]] marks where Softaculous fills in this install's values.
-     *
-     * @param PDO $db migrated database without any content of its own
-     * @return string
-     */
-    function package_softaculous_sql($db)
-    {
-        // Parents before the tables that refer to them.
-        $tables = array(
-            'configuration', 'clients', 'users', 'user_client_roles', 'pages', 'threads', 'conversations',
-            'comments', 'commentVotes', 'flaggedComment', 'contactForms', 'schema_version',
-        );
-        $found = $db->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
-        $unknown = array_udiff($found, $tables, 'strcasecmp');
-        if ($unknown) {
-            throw new RuntimeException('Tables missing from the Softaculous SQL: ' . implode(', ', $unknown));
-        }
-
-        $sql = "-- Made by bin/softaculous-sql.php. Run it again after adding a migration.\nSET NAMES utf8mb4;\n";
-        foreach ($tables as $table) {
-            $row = $db->query('SHOW CREATE TABLE `' . $table . '`')->fetch(PDO::FETCH_NUM);
-            $create = preg_replace('/ AUTO_INCREMENT=\d+/', '', $row[1]);
-            // MySQL 8's default collation does not exist on MariaDB.
-            $create = preg_replace('/\) ENGINE=InnoDB.*$/', ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci', $create);
-            $create = str_replace(' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci', '', $create);
-            $create = str_replace(' COLLATE utf8mb4_unicode_ci', '', $create);
-            $sql .= "\n" . $create . ";\n";
-        }
-
-        $insert = function ($table, array $values) use ($db) {
-            return 'INSERT INTO `' . $table . '` (`' . implode('`, `', array_keys($values)) . '`) VALUES ('
-                . implode(', ', array_map(array($db, 'quote'), $values)) . ");\n";
-        };
-        $config = $db->query('SELECT name, data FROM configuration ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
-        $config['contactFormEmails'] = '[[cp_email]]';
-        $config['app_secret'] = '[[cp_secret]]';
-        // Web hosts have PHP's own mail set up, and the admin's address is on this domain by default.
-        $config['app_mail_method'] = 'mail';
-        $config['mail_from'] = '[[cp_email]]';
-        $config['site_url'] = '[[softurl]]';
-        $sql .= "\n";
-        foreach ($config as $name => $data) {
-            $sql .= $insert('configuration', array('name' => $name, 'data' => $data));
-        }
-        $settings = $db->query("SELECT settings FROM clients WHERE slug = 'default'")->fetchColumn();
-        $sql .= $insert('clients', array(
-            'id' => '[[cp_client_id]]', 'name' => 'Default', 'slug' => 'default', 'apiKey' => '[[cp_client_key]]',
-            'allowedOrigins' => '*', 'settings' => (string) $settings,
-        ));
-        $sql .= $insert('users', array(
-            'id' => '[[cp_admin_id]]', 'email' => '[[cp_email]]', 'displayName' => '[[cp_name]]',
-            'password' => '[[admin_pass]]', 'clientLevel' => '3',
-        ));
-        foreach ($db->query('SELECT version, name FROM schema_version ORDER BY version')->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            $sql .= $insert('schema_version', $row);
-        }
-        return $sql;
-    }
-}
-
-if (!function_exists('package_softaculous')) {
-    /**
-     * Write the Softaculous package folder: the install form and scripts from
-     * softaculous/, and the staged release as a zip without its top folder.
-     *
-     * @param string $root    project root
-     * @param string $staging staged release, vendor/ included
-     * @param string $out     folder to create
-     * @param string $version
-     */
-    function package_softaculous($root, $staging, $out, $version)
-    {
-        require_once $root . '/library/installer.php';
-        @mkdir($out . '/images', 0755, true);
-
-        $zip = new ZipArchive();
-        if ($zip->open($out . '/commentspress.zip', ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-            throw new RuntimeException('Could not create commentspress.zip');
-        }
-        $space = 0;
-        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($staging, FilesystemIterator::SKIP_DOTS));
-        foreach ($it as $f) {
-            if ($f->isFile()) {
-                $zip->addFile($f->getPathname(), substr(str_replace('\\', '/', $f->getPathname()), strlen($staging) + 1));
-                $space += $f->getSize();
-            }
-        }
-        $connections = installer_connections_php();
-        $zip->addFromString('config/connections.php', $connections);
-        $zip->close();
-
-        foreach (array('softaculous', 'softaculous/images') as $folder) {
-            foreach (array_filter(glob($root . '/' . $folder . '/*'), 'is_file') as $file) {
-                copy($file, $out . substr($folder, strlen('softaculous')) . '/' . basename($file));
-            }
-        }
-        file_put_contents($out . '/info.xml', str_replace(
-            array('@VERSION@', '@SPACE@', '@DATE@'),
-            array($version, (string) ($space + strlen($connections)), date('d-m-Y')),
-            file_get_contents($root . '/softaculous/info.xml')
-        ));
-        // What Softaculous deletes when the install is removed.
-        $top = array_values(array_diff(scandir($staging), array('.', '..')));
-        file_put_contents($out . '/fileindex.php', implode("\n", $top));
     }
 }
