@@ -1,6 +1,9 @@
 # Route all /api/* requests (that are not real files) to the API front controller.
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # Apache keeps this header from PHP running as CGI or FastCGI, as most shared hosts do.
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule ^ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^ index.php [QSA,L]

@@ -2,6 +2,9 @@
 # The patterns are relative to this folder, so they hold in a subfolder install.
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # Apache keeps this header from PHP running as CGI or FastCGI, as most shared hosts do.
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule ^ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
     RewriteRule ^(bin|common|config|library|mail|migrations|model|rest|sql|tests|vendor|view)(/|$) - [F,L]
 </IfModule>
 
