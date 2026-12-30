@@ -269,7 +269,8 @@ function deleteUserComment($id)
     return $rowsChanged;
 }
 /**
- * change a comment approved number, id, approved, reviewed at changed
+ * change a comment approved number, id, approved, reviewed at changed. This
+ * settles any reports of the comment, so they leave the list of flagged ones.
  */
 function moderateComment($input)
 {
@@ -285,6 +286,7 @@ function moderateComment($input)
     $stmt->execute();
     $rowsChanged = $stmt->rowCount();
     $stmt->closeCursor();
+    $db->prepare('DELETE FROM flaggedComment WHERE commentId = :id')->execute(array(':id' => $input['id']));
     return $rowsChanged;
 }
 /**
@@ -394,6 +396,16 @@ function flagComment($commentId, $userId, $message, $type = 'spam')
     $rowsChanged = $stmt->rowCount();
     $stmt->closeCursor();
     return $rowsChanged;
+}
+
+/** The accounts whose report of a comment nobody has dealt with yet. */
+function getCommentFlaggers($commentId)
+{
+    $stmt = acmeConnect()->prepare('SELECT userId FROM flaggedComment WHERE commentId = :cid');
+    $stmt->execute(array(':cid' => $commentId));
+    $users = $stmt->fetchAll(PDO::FETCH_COLUMN);
+    $stmt->closeCursor();
+    return $users;
 }
 
 /**

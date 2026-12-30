@@ -41,6 +41,10 @@ function getDashboardStats($clientId = null)
             'SELECT COUNT(*) FROM comments c' . $pageJoin . ' WHERE c.deleted_at IS NULL' . $clientWhere,
             $scoped
         ),
+        'flagged' => $count(
+            'SELECT COUNT(DISTINCT c.id) FROM flaggedComment f JOIN comments c ON c.id = f.commentId' . $pageJoin . ' WHERE c.deleted_at IS NULL' . $clientWhere,
+            $scoped
+        ),
         'threads' => $count(
             'SELECT COUNT(*) FROM threads t' . ($scoped ? ' WHERE t.clientId = :cid' : ''),
             $scoped

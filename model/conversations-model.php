@@ -67,7 +67,7 @@ function sendMessage($conversationId, $message, $userId = null)
 function getThread($threadId)
 {
     $db = acmeConnect();
-    $stmt = $db->prepare('SELECT * FROM threads WHERE id = :id');
+    $stmt = $db->prepare('SELECT t.*, t.clientId AS "clientId" FROM threads t WHERE t.id = :id');
     $stmt->bindValue(':id', $threadId, PDO::PARAM_STR);
     $stmt->execute();
     $row = $stmt->fetch(PDO::FETCH_ASSOC);

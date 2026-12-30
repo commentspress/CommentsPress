@@ -84,7 +84,7 @@ To keep the credentials in environment variables or `config/env.php`, copy `conf
 ## Configuration & deployment
 
 - **Database and mail** are stored in the `configuration` table (key/value) after install. You can edit them under **Admin → Settings**; keys without their own field are in the **All stored settings** list.
-- **Admin panel:** an account with `clientLevel` >= 2 lands on it after signing in. **Settings**, **Sites** and **Roles** need `clientLevel` 3. Sign-in provider credentials are under **Settings → Set up providers** (see below).
+- **Admin panel:** an account with `clientLevel` >= 2, or a moderator or admin role on a site, lands on it after signing in. **Settings**, **Sites** and **Roles** need `clientLevel` 3. Sign-in provider credentials are under **Settings → Set up providers** (see below).
 - **Mail:** the `app_mail_method` key decides how mail is sent: `disabled`, `mail` (PHP's mail function), `smtp` or `sendgrid`. The `mail_*` keys hold the server, account, From address and SendGrid key. **Save and send a test** under **Admin → Settings** sends a message to the contact form addresses. A site that needs something else can add its own `library/mailFunctions.php` defining `sendEmail($subject, $to, $msg)`; it is git-ignored and used when present.
 - **Password resets:** the sign-in page offers a reset link once mail is on and **Address of this site** (`site_url`) is set under **Admin → Settings**. New installs store the address themselves; after an upgrade, save it once.
 - **Deploy:** Copy the project to your host; exclude `assets`, `rest`, `mail` if not needed. Ensure `config/db.php` and `config/connections.php` are present and not committed (they are in `.gitignore`).
@@ -146,7 +146,9 @@ curl https://your-host/api/v1/pages/hello/comments -H "X-Client-Key: <client api
 `superadmin` (account `clientLevel = 3`) who has full access to every client.
 Roles other than superadmin are **per client**, so a person can moderate blog1
 while being a plain user on blog2. Superadmins assign roles under
-**Admin → Roles**. Authorization checks use the hierarchy (e.g. a moderator or
+**Admin → Roles**. The admin pages show people only the sites they have a role on:
+a moderator gets **Comments**, **Flagged** and **Chats**, an admin also **Messages** and
+**Pages**. Authorization checks use the hierarchy (e.g. a moderator or
 above may reach the moderation endpoints for their client).
 
 **Moderation tools:**
@@ -156,8 +158,9 @@ above may reach the moderation endpoints for their client).
   `spamThreshold` are held (`approved = 0`). An external checker can be plugged
   in via `spam_register_checker()` (Akismet-compatible), which takes precedence
   over the local score.
-- **Flagged queue** — readers flag comments (`spam`/`offensive`); moderators
-  review them under **Admin → Flagged Comments** or `GET /api/v1/moderation/flagged`.
+- **Flagged queue** — signed-in readers report comments (`spam`/`offensive`) with the link
+  under each one; moderators review them under **Admin → Flagged Comments** or `GET /api/v1/moderation/flagged`.
+  Approving or rejecting a comment settles its reports.
 - **Bulk moderation** — `POST /api/v1/moderation/bulk` with `{ "ids": [...],
   "action": "approve"|"reject" }`.
 - **Blocking** — a superadmin can block an account under **Admin → Roles**. It is
@@ -220,7 +223,7 @@ The login page shows a **Login with …** button for every configured provider. 
 
 ## Admin section
 
-- **/admin/** — the dashboard (requires login and `clientLevel` >= 2).
+- **/admin/** — the dashboard, for accounts with `clientLevel` >= 2 or a moderator or admin role on a site.
 - **Comments**, **Flagged**, **Messages**, **Chats**, **Pages** — comments waiting for review, reported comments, contact messages, chat threads, and the pages comments belong to.
 - **Sites**, **Roles**, **Settings** (`clientLevel` 3) — the sites served and their embed code, who moderates what, and mail, sign-in providers and every other key in the `configuration` table.
 

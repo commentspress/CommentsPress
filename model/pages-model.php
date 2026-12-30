@@ -81,6 +81,16 @@ function addPage($slug, $lockedComments, $clientId = null)
     return $rowsChanged;
 }
 
+/** The client a page belongs to, or null when there is none. */
+function getPageClientId($id)
+{
+    $stmt = acmeConnect()->prepare('SELECT clientId FROM pages WHERE id = :id');
+    $stmt->execute(array(':id' => $id));
+    $clientId = $stmt->fetchColumn();
+    $stmt->closeCursor();
+    return $clientId ? $clientId : null;
+}
+
 /**
  * set delete_at to date value
  */

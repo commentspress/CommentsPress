@@ -127,7 +127,8 @@ $cfg = array(
       '<div class="cp-muted">' +
         (token ? '<a href="#" data-vote="1" data-id="' + esc(c.id) + '">▲</a> ' +
                  '<a href="#" data-vote="-1" data-id="' + esc(c.id) + '">▼</a> · ' +
-                 '<a href="#" data-reply="' + esc(c.id) + '">reply</a>' : '') +
+                 '<a href="#" data-reply="' + esc(c.id) + '">reply</a> · ' +
+                 '<a href="#" data-report="' + esc(c.id) + '">report</a>' : '') +
       '</div>' +
       '<div class="cp-reply" data-replybox="' + esc(c.id) + '"></div>';
     if (c.children && c.children.length) {
@@ -149,13 +150,55 @@ $cfg = array(
       } else if (t.dataset.reply) {
         ev.preventDefault();
         showReply(t.dataset.reply);
+      } else if (t.dataset.report) {
+        ev.preventDefault();
+        showReport(t.dataset.report);
       }
     });
   }
 
+  // The box under a comment holds a reply or a report. The link that opened it
+  // closes it, unless something is written there.
+  function openBox(id, kind) {
+    var box = document.querySelector('[data-replybox="' + id + '"]');
+    if (!box) return null;
+    var written = Array.prototype.some.call(box.querySelectorAll('textarea, input[name=message]'), function (f) { return f.value.trim(); });
+    if (written) return null;
+    var same = box.dataset.kind === kind && box.firstChild;
+    box.innerHTML = '';
+    box.dataset.kind = kind;
+    postHeight();
+    return same ? null : box;
+  }
+
+  function showReport(id) {
+    var box = openBox(id, 'report');
+    if (!box) return;
+    box.innerHTML = '<form><p><label><input type="radio" name="type" value="spam" checked> Spam</label> ' +
+                    '<label><input type="radio" name="type" value="offensive"> Offensive</label></p>' +
+                    '<input class="cp-input" name="message" maxlength="255" style="width:100%;" aria-label="What is wrong with it (optional)" placeholder="What is wrong with it (optional)">' +
+                    '<div style="margin-top:6px;"><button class="cp-btn">Report</button></div></form>';
+    box.querySelector('form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var f = ev.target;
+      f.querySelector('button').disabled = true;
+      api('POST', '/v1/comments/' + encodeURIComponent(id) + '/flag', { type: f.elements.type.value, message: f.elements.message.value.trim() })
+        .then(function (res) {
+          box.innerHTML = '<p class="cp-muted" role="status"></p>';
+          box.firstChild.textContent = res.ok ? 'Thank you. A moderator will look at it.' : ((res.body && res.body.error) ? res.body.error.message : 'The report was not sent.');
+          postHeight();
+        }).catch(function () {
+          f.querySelector('button').disabled = false;
+          $('cp-status').textContent = 'The report was not sent. Try again.';
+        });
+    });
+    box.querySelector('input').focus();
+    postHeight();
+  }
+
   function showReply(parentId) {
-    var box = document.querySelector('[data-replybox="' + parentId + '"]');
-    if (!box || box.firstChild) return;
+    var box = openBox(parentId, 'reply');
+    if (!box) return;
     box.innerHTML = '<textarea class="cp-input" rows="2" placeholder="Reply…"></textarea>' +
                     '<div><button class="cp-btn">Reply</button></div>';
     box.querySelector('button').addEventListener('click', function () {

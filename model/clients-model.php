@@ -13,6 +13,9 @@ require_once __DIR__ . '/../library/db.php';
  * preserves single-tenant behavior for legacy callers.
  */
 
+/** Every column under its own name: PostgreSQL would return apiKey as apikey. */
+const CLIENT_COLUMNS = 'id, name, slug, apiKey AS "apiKey", allowedOrigins AS "allowedOrigins", settings, created_at, updated_at';
+
 /** Decode a client row's settings JSON into an array (empty on failure). */
 function clientDecodeSettings($client)
 {
@@ -47,7 +50,7 @@ function defaultClientId()
 function getClientBySlug($slug)
 {
     $db = acmeConnect();
-    $stmt = $db->prepare('SELECT * FROM clients WHERE slug = :slug');
+    $stmt = $db->prepare('SELECT ' . CLIENT_COLUMNS . ' FROM clients WHERE slug = :slug');
     $stmt->bindValue(':slug', $slug, PDO::PARAM_STR);
     $stmt->execute();
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -58,7 +61,7 @@ function getClientBySlug($slug)
 function getClientById($id)
 {
     $db = acmeConnect();
-    $stmt = $db->prepare('SELECT * FROM clients WHERE id = :id');
+    $stmt = $db->prepare('SELECT ' . CLIENT_COLUMNS . ' FROM clients WHERE id = :id');
     $stmt->bindValue(':id', $id, PDO::PARAM_STR);
     $stmt->execute();
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -72,7 +75,7 @@ function getClientByApiKey($apiKey)
         return false;
     }
     $db = acmeConnect();
-    $stmt = $db->prepare('SELECT * FROM clients WHERE apiKey = :key');
+    $stmt = $db->prepare('SELECT ' . CLIENT_COLUMNS . ' FROM clients WHERE apiKey = :key');
     $stmt->bindValue(':key', $apiKey, PDO::PARAM_STR);
     $stmt->execute();
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -93,7 +96,7 @@ function getClientByOrigin($origin)
         return false;
     }
     $db = acmeConnect();
-    $rows = $db->query('SELECT * FROM clients')->fetchAll(PDO::FETCH_ASSOC);
+    $rows = $db->query('SELECT ' . CLIENT_COLUMNS . ' FROM clients')->fetchAll(PDO::FETCH_ASSOC);
     foreach ($rows as $row) {
         $origins = array_map('trim', explode(',', (string) $row['allowedOrigins']));
         if (in_array($origin, $origins, true)) {
@@ -106,7 +109,7 @@ function getClientByOrigin($origin)
 function listClients()
 {
     $db = acmeConnect();
-    $rows = $db->query('SELECT * FROM clients ORDER BY name');
+    $rows = $db->query('SELECT ' . CLIENT_COLUMNS . ' FROM clients ORDER BY name');
     return $rows ? $rows->fetchAll(PDO::FETCH_ASSOC) : array();
 }
 

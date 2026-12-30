@@ -446,8 +446,20 @@ $router->post('/v1/comments/{id}/flag', function ($params) {
     if (!isset($comment['id'])) {
         api_comment_missing();
     }
+    if (!is_string($message) || !preg_match('/^.{0,255}$/su', $message)) {
+        api_error(400, 'bad_request', 'message can be 255 characters at most.');
+    }
+    $flaggers = getCommentFlaggers($id);
+    if (in_array($user['id'], $flaggers, true)) {
+        api_send(array('status' => 'flagged'), 200); // once per person is enough
+    }
     $result = flagComment($id, $user['id'], $message, $type);
     if ($result >= 1) {
+        // The first report is worth an email, the ones after it are not.
+        $site = getClientById((string) getCommentClientId($id));
+        if (!$flaggers && $site && should_notify_moderators($site, 'flagged')) {
+            notify_moderators($site['id'], 'CommentsPress: a comment was reported', 'A reader reported a comment as ' . ($type === 'offensive' ? 'offensive' : 'spam') . '. It is under Flagged in the admin pages.');
+        }
         api_send(array('status' => 'flagged'), 201);
     }
     api_error(500, 'server_error', 'Error flagging comment.');

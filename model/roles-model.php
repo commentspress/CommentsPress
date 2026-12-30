@@ -123,6 +123,51 @@ if (!function_exists('userCan')) {
     }
 }
 
+if (!function_exists('adminSites')) {
+    /**
+     * The sites whose admin pages this account opens because of a role there,
+     * as id, name and role. An account with rights on the whole install needs
+     * no role: it gets null, which stands for every site.
+     *
+     * @return array[]|null
+     */
+    function adminSites($user)
+    {
+        if (!is_array($user) || empty($user['id'])) {
+            return array();
+        }
+        if (userCan($user, null, 'moderator')) {
+            return null;
+        }
+        try {
+            $stmt = acmeConnect()->prepare("SELECT c.id, c.name, r.role FROM user_client_roles r JOIN clients c ON c.id = r.clientId WHERE r.userId = :uid AND r.role IN ('moderator','admin') ORDER BY c.name");
+            $stmt->execute(array(':uid' => $user['id']));
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {
+            return array(); // a database from before roles existed
+        }
+    }
+}
+
+if (!function_exists('opensAdmin')) {
+    /** Whether this account has any admin page to open. */
+    function opensAdmin($user)
+    {
+        return adminSites($user) !== array();
+    }
+}
+
+if (!function_exists('adminActionRole')) {
+    /**
+     * The role an admin action needs on the site it is about. Moderators look
+     * after comments and chats. The site's messages and pages are for admins.
+     */
+    function adminActionRole($action)
+    {
+        return in_array($action, array('contactForms', 'replyContact', 'managePages', 'addPage', 'deleteUpdatePage'), true) ? 'admin' : 'moderator';
+    }
+}
+
 if (!function_exists('userSeesVersion')) {
     /**
      * Whether someone may see which version runs: anyone with a role above plain
