@@ -90,7 +90,7 @@ sqlite-php8:
     DB_DRIVER: "sqlite"
     DB_SQLITE_PATH: "$CI_PROJECT_DIR/ci.sqlite"
   before_script:
-    - apt-get update -y && apt-get install -y git unzip
+    - bash scripts/linux/aptInstall.sh git unzip
     - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
     - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
     - composer install --prefer-dist --no-interaction --no-progress
@@ -119,7 +119,7 @@ sqlite-php8:
     paths:
       - .sonar-scanner/
   before_script:
-    - apt-get update -y && apt-get install -y git unzip
+    - bash scripts/linux/aptInstall.sh git unzip
     - pecl install pcov && docker-php-ext-enable pcov
     - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
     - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
