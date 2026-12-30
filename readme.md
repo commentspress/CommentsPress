@@ -156,6 +156,8 @@ above may reach the moderation endpoints for their client).
   review them under **Admin → Flagged Comments** or `GET /api/v1/moderation/flagged`.
 - **Bulk moderation** — `POST /api/v1/moderation/bulk` with `{ "ids": [...],
   "action": "approve"|"reject" }`.
+- **Blocking** — a superadmin can block an account under **Admin → Roles**. It is
+  signed out everywhere and cannot sign in until it is unblocked.
 - **Notifications** — moderators can be emailed about pending/flagged comments;
   toggle per client with the `notifyModerators` setting (flagged on, pending off
   by default). Delivery is best-effort and never blocks the request.

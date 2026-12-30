@@ -23,4 +23,19 @@ page_start('Roles', 'roles', true);
   ?>
   <button type="submit" class="btn">Set role</button>
 </form>
+<form class="card" action="<?php echo cp_url('admin/'); ?>" method="post">
+  <input type="hidden" name="action" value="blockAccount">
+  <h2>Block an account</h2>
+  <p>They are signed out everywhere and cannot sign in, on any site. Their comments stay. Where guests can comment, they can still do that.</p>
+  <?php cp_field('email', 'Email of their account', '', array('id' => 'block-email', 'type' => 'email', 'required' => true)); ?>
+  <button type="submit" class="btn">Block</button>
+</form>
+<?php foreach (listBlockedAccounts() as $i => $row) { ?>
+  <form class="card" action="<?php echo cp_url('admin/'); ?>" method="post">
+    <input type="hidden" name="action" value="blockAccount">
+    <input type="hidden" name="email" value="<?php echo cp_e($row['email']); ?>">
+    <p><strong><?php echo cp_e($row['displayName']); ?></strong> (<?php echo cp_e($row['email']); ?>) is blocked.</p>
+    <button type="submit" class="btn plain" name="unblock" value="1">Unblock</button>
+  </form>
+<?php } ?>
 <?php page_end();

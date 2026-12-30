@@ -123,6 +123,16 @@ switch ($action) {
         setUserClientRole($target['id'], $post('clientId'), $post('role'));
         admin_done($post('role') === 'user' ? $post('email') . ' has no role on that site now.' : $post('email') . ' is now ' . $post('role') . ' on that site.', 'roles');
         break;
+    case 'blockAccount':
+        $block = $post('unblock') === '';
+        if (DEMO) {
+            admin_done('Accounts cannot be blocked on the demo.', 'roles', true);
+        }
+        if (!setAccountBlocked($post('email'), $block)) {
+            admin_done($block ? 'Nobody was blocked. Check the email address. A superadmin cannot be blocked.' : 'That account is not blocked.', 'roles', true);
+        }
+        admin_done($post('email') . ($block ? ' is blocked and signed out everywhere.' : ' can sign in again.'), 'roles');
+        break;
     case 'conversations':
         $threadList = listThreads($adminClientId);
         $activeThreadId = (string) filter_input(INPUT_GET, 'threadId');

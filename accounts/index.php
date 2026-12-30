@@ -110,6 +110,9 @@ if ($action === 'oauth_callback') {
     if (!$clientData) {
         $ssoFail('Could not create or find your account.');
     }
+    if (accountBlocked(getClient($clientData['email']))) {
+        $ssoFail('This account is blocked.');
+    }
     if ($mode === 'popup') {
         // Hand a bearer token back to the opening window/iframe (see M7 embeds).
         $token = getJwtToken($clientData);
@@ -254,7 +257,7 @@ switch ($action) {
             exit;
         }
         $clientData = getClient($clientEmail);
-        if ($clientData && !sendEmail('Reset your password', $clientData['email'], password_reset_message($clientData, password_reset_site()))) {
+        if ($clientData && !accountBlocked($clientData) && !sendEmail('Reset your password', $clientData['email'], password_reset_message($clientData, password_reset_site()))) {
             error_log('CommentsPress: a password reset email was not sent.');
         }
         // The same answer either way, so this page does not tell who has an account.
