@@ -15,6 +15,6 @@ if (is_file($cpVersionFile)) {
 }
 define('APP_VERSION', $cpVersion);
 
-define('APP_Name','CommentsPress');
+define('APP_NAME','CommentsPress');
 // comment out this line if you don't want this meta response header
-header('x-powered-by: ' . APP_Name . '/' . APP_VERSION);
+header('x-powered-by: ' . APP_NAME . '/' . APP_VERSION);

@@ -85,7 +85,7 @@ $options = array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION);
 try {
     if ($driver === 'pgsql') {
         $admin = new PDO('pgsql:host=' . $cfg['server'] . ';port=' . ($cfg['port'] ?: '5432') . ';dbname=postgres', $cfg['username'], $cfg['password'], $options);
-        try { $admin->exec('CREATE DATABASE ' . $cfg['dbname']); } catch (PDOException $e) { /* exists */ }
+        try { $admin->exec('CREATE DATABASE "' . str_replace('"', '""', $cfg['dbname']) . '"'); } catch (PDOException $e) { /* exists */ }
     } elseif ($driver === 'mysql' || $driver === 'mariadb') {
         $admin = new PDO('mysql:host=' . $cfg['server'] . ';port=' . ($cfg['port'] ?: '3306'), $cfg['username'], $cfg['password'], $options);
         $safe = '`' . str_replace('`', '``', $cfg['dbname']) . '`';

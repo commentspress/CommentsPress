@@ -160,7 +160,13 @@ switch ($action) {
                 // Send the data to the model
                 $regOutcome = regClient($clientEmail, $clientDisplayName, $hashedPassword);
                 if ($regOutcome === 1) {
-                    setcookie('displayName', $clientDisplayName, strtotime('+1 year'), '/');
+                    setcookie('displayName', $clientDisplayName, array(
+                        'expires' => strtotime('+1 year'),
+                        'path' => '/',
+                        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+                        'httponly' => true,
+                        'samesite' => 'Lax',
+                    ));
                     $_SESSION['message'] = '<p>Thanks for registering, ' . htmlspecialchars($clientDisplayName) . '. Please sign in with your email and password.</p>';
                     header('Location: ' . cp_url('accounts/?action=login'));
                     exit;
