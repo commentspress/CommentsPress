@@ -16,11 +16,12 @@ This issue is:
 ### Screenshots
 
 
-### Logs 
-* attach export from options screen. Can replace urls and repo names used.
+### Logs
+* Remove passwords, tokens and keys first.
 
 ### Configuration
 
-- OS:
+- CommentsPress version:
+- PHP version:
+- Database type and version:
 - Browser:
-- Browser version:

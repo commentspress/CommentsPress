@@ -1,0 +1,56 @@
+name: Release Bundle
+
+# Builds the release archive and the Softaculous package.
+#   - Publishing a GitHub release attaches them to it.
+#   - Run by hand, they are only an artifact, unless it runs on a tag that has a release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write # attach the files to the release
+
+jobs:
+  bundle:
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: zip
+          tools: composer:v2
+
+      - name: Check that the tag matches VERSION
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: test "$TAG" = "$(cat VERSION)" || { echo "::error::Tag $TAG, but VERSION says $(cat VERSION)"; exit 1; }
+
+      - name: Build
+        run: |
+          php bin/package.php
+          cd release/softaculous && zip -qr "../commentspress-softaculous-v$(cat ../../VERSION).zip" commentspress
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: commentspress
+          path: |
+            release/*.zip
+            release/*.sha256
+          retention-days: 1
+
+      - name: Attach to the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" release/*.zip release/*.sha256 --clobber
+          else
+            echo "No release for tag $TAG, the files are only an artifact" >> "$GITHUB_STEP_SUMMARY"
+          fi

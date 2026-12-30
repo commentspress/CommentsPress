@@ -33,6 +33,7 @@ class package_Test extends TestCase
             'library/mailFunctions.php',
             'library/package.php',
             'bin/package.php',
+            'install/demo-reset.php',
             'config/connections-ci.php',
             'assets/logoRaw.afdesign',
             'mail/testSmtp.php',

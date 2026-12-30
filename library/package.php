@@ -27,7 +27,7 @@ if (!function_exists('package_exclude_patterns')) {
             'vendor/',
             // design sources, scratch scripts and maintainer tooling
             'assets/', 'mail/', 'rest/', 'softaculous/',
-            'bin/package.php', 'bin/softaculous-sql.php', 'library/package.php',
+            'bin/package.php', 'bin/softaculous-sql.php', 'install/demo-reset.php', 'library/package.php',
             // local/secret config — never ship
             'config/db.php', 'config/connections.php', 'config/env.php',
             'config/connections-a2.php', 'config/connections-awards.php',

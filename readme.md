@@ -4,6 +4,8 @@
 
 > A lightweight, open-source PHP application for managing comments. Jamstack-friendly and easy to self-host.
 
+Try the [demo](http://commentspress.atwebpages.com/). It is reset every three days.
+
 ## Table of Contents
 
 - [Quick start](#quick-start)

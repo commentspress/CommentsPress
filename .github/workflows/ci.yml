@@ -1,7 +1,6 @@
 name: CI
 
-# Automated on pull requests; manual-only on main (workflow_dispatch).
-# main does NOT build automatically.
+# The same jobs as .gitlab-ci.yml: on every pull request, and by hand on a branch.
 on:
   pull_request:
   workflow_dispatch: {}
@@ -10,7 +9,6 @@ permissions:
   checks: write
   contents: read
   pull-requests: write
-  security-events: write
   actions: read
 
 # Cancel superseded runs for the same ref (prevents duplicate parallel builds).
@@ -20,13 +18,18 @@ concurrency:
 
 jobs:
   tests:
-    name: tests (${{ matrix.db }})
-    runs-on: ubuntu-latest
+    name: tests (${{ matrix.name || matrix.db }})
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
           - db: sqlite
+          # 7.4 is the oldest supported PHP, this is closer to what hosts install today
+          - db: sqlite
+            name: sqlite-php8
+            php: '8.3'
           - db: mysql
             image: mysql:5.7
           - db: mariadb
@@ -44,7 +47,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '7.4'
+          php-version: ${{ matrix.php || '7.4' }}
           extensions: mbstring, pdo, pdo_mysql, pdo_pgsql, sqlite, json
           tools: composer:v2
 
@@ -102,7 +105,7 @@ jobs:
         uses: EnricoMi/publish-unit-test-result-action@v2
         if: (!cancelled())
         with:
-          check_name: Test Results (${{ matrix.db }})
+          check_name: Test Results (${{ matrix.name || matrix.db }})
           files: |
             test-results/**/*.xml
 
@@ -111,12 +114,28 @@ jobs:
         if: always()
         continue-on-error: true
         with:
-          name: test-results-${{ matrix.db }}
+          name: test-results-${{ matrix.name || matrix.db }}
           path: test-results/
           retention-days: 1
 
+  dependencies:
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          tools: composer:v2
+      - name: Lock file matches composer.json
+        run: composer validate --no-interaction --no-check-publish
+      - name: Known vulnerabilities in what a release ships
+        run: composer audit --locked --no-dev
+
   static_analysis:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Setup PHP

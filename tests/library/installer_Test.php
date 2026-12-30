@@ -27,6 +27,15 @@ class installer_Test extends TestCase
     {
         $cfg = eval('?>' . installer_db_config_php(array('server' => 'x', 'dbname' => 'y')));
         $this->assertSame('mysql', $cfg['driver']);
+        $this->assertArrayNotHasKey('demo', $cfg, 'a normal install is never a demo');
+    }
+
+    public function testDbConfigMarksADemo()
+    {
+        $cfg = eval('?>' . installer_db_config_php(array('dbname' => 'y', 'demo' => true)));
+        $this->assertTrue($cfg['demo']);
+        $cfg = eval('?>' . installer_db_config_php(array('dbname' => 'y', 'demo' => 'a-token')));
+        $this->assertSame('a-token', $cfg['demo']);
     }
 
     public function testConnectionsPhpIsValidAndDriverAgnostic()

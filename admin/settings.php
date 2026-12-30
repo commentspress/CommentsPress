@@ -2,6 +2,9 @@
 /**
  * Superadmin settings: email, sign-in providers and the stored configuration.
  */
+if (DEMO && !in_array($action, array('updateConfig', 'sso'), true)) {
+    admin_done('Nothing was saved. Settings cannot be changed on the demo.', $action === 'saveSsoSettings' ? 'sso' : 'updateConfig', true);
+}
 switch ($action) {
     case 'saveMail':
         require_once __DIR__ . '/../library/installer.php';

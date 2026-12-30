@@ -288,6 +288,11 @@ switch ($action) {
             cp_redirect(cp_url(LOGIN_PAGE));
             exit;
         }
+        if (DEMO) {
+            $_SESSION['message'] = '<p class="error">Accounts cannot be changed on the demo.</p>';
+            include '../view/client-update.php';
+            exit;
+        }
         // only allow display name update
         $clientDisplayName = trim((string) filter_input(INPUT_POST, 'clientDisplayName'));
         $clientId = $_SESSION['clientData']['id'];
@@ -326,6 +331,11 @@ switch ($action) {
     case 'updatePassword':
         if (!IsLoggedInAndHasAccess()) {
             cp_redirect(cp_url(LOGIN_PAGE));
+            exit;
+        }
+        if (DEMO) {
+            $_SESSION['message'] = '<p class="error">Accounts cannot be changed on the demo.</p>';
+            include '../view/client-update.php';
             exit;
         }
         $clientPassword = (string) filter_input(INPUT_POST, 'clientPassword');
