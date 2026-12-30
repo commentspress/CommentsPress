@@ -25,6 +25,6 @@
 		<english-err_name>Enter a display name</english-err_name>
 		<english-err_ademail>The admin email address is not valid</english-err_ademail>
 		<english-err_pass>The admin password needs at least 8 characters with an upper-case letter, a lower-case letter, a number and a symbol, and no spaces</english-err_pass>
-		<english-err_upgrade>The files are updated but the database is not. Sign in to CommentsPress as the admin and choose Upgrade Database, or open this address: </english-err_upgrade>
+		<english-err_upgrade>The files are updated but the database is not. Sign in to CommentsPress as the admin and choose Upgrade Database, or open this address:</english-err_upgrade>
 	</languages>
 </soft>
