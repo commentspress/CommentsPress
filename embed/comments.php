@@ -56,7 +56,8 @@ $cfg = array(
     'client'    => $clientSlug,
     'slug'      => $pageSlug,
     'api'       => cp_url('api'),
-    'login'     => cp_url('accounts/?action=oauth_start&mode=popup&provider='),
+    'login'     => cp_url('accounts/?action=login&popup=1'),
+    'sso'       => cp_url('accounts/?action=oauth_start&mode=popup&provider='),
     'providers' => $providers,
     'anonymous' => function_exists('clientSettingBool') ? clientSettingBool($client, 'anonymousComments', false) : false,
 );
@@ -109,7 +110,10 @@ $cfg = array(
     var sep = path.indexOf('?') !== -1 ? '&' : '?';
     return fetch(CFG.api + path + sep + 'client=' + encodeURIComponent(CFG.client), {
       method: method, headers: headers, body: body ? JSON.stringify(body) : undefined
-    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); });
+    }).then(function (r) {
+      if (r.status === 401 && token) { signOut(); }
+      return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; });
+    });
   }
 
   function renderComment(c) {
@@ -164,28 +168,31 @@ $cfg = array(
     postHeight();
   }
 
+  function signOut() {
+    token = null;
+    try { localStorage.removeItem(TOKEN_KEY); } catch (x) {}
+    renderAuth();
+  }
+
   function renderAuth() {
     var a = $('cp-auth');
     if (token) {
       a.innerHTML = '<a href="#" id="cp-logout" class="cp-muted">Sign out</a>';
       $('cp-form').style.display = 'block';
       $('cp-logout').addEventListener('click', function (e) {
-        e.preventDefault(); token = null;
-        try { localStorage.removeItem(TOKEN_KEY); } catch (x) {}
-        renderAuth();
+        e.preventDefault(); signOut();
       });
     } else {
       // Not signed in: offer the guest form when the client allows anonymous
-      // comments, plus any configured SSO providers.
+      // comments, and signing in with a password or a configured provider.
       $('cp-form').style.display = CFG.anonymous ? 'block' : 'none';
       $('cp-anon-fields').style.display = CFG.anonymous ? 'block' : 'none';
       var html = '';
       if (CFG.anonymous) { html += '<span class="cp-muted">Comment as a guest, or sign in:</span> '; }
-      else if (CFG.providers.length) { html += '<span class="cp-muted">Sign in to comment:</span> '; }
+      html += '<button class="cp-btn cp-login" data-provider="">' + (CFG.anonymous ? 'Sign in' : 'Sign in to comment') + '</button> ';
       CFG.providers.forEach(function (p) {
         html += '<button class="cp-btn cp-login" data-provider="' + esc(p.id) + '">' + esc(p.label) + '</button> ';
       });
-      if (!CFG.providers.length && !CFG.anonymous) { html += '<span class="cp-muted">(commenting is disabled)</span>'; }
       a.innerHTML = html;
       Array.prototype.forEach.call(a.querySelectorAll('.cp-login'), function (btn) {
         btn.addEventListener('click', function () { openLogin(btn.dataset.provider); });
@@ -195,8 +202,9 @@ $cfg = array(
   }
 
   function openLogin(provider) {
-    var url = CFG.login + encodeURIComponent(provider) +
-              '&client=' + encodeURIComponent(CFG.client);
+    var url = provider
+      ? CFG.sso + encodeURIComponent(provider) + '&client=' + encodeURIComponent(CFG.client)
+      : CFG.login;
     window.open(url, 'cp_login', 'width=520,height=640');
   }
 
@@ -239,6 +247,7 @@ $cfg = array(
 
   bindActions();
   renderAuth();
+  if (token) { api('GET', '/v1/me'); }  // signs out here when the sign-in has run out
   load();
   window.addEventListener('resize', postHeight);
   setInterval(postHeight, 1500);
