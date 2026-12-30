@@ -371,7 +371,8 @@ Drop comments onto any page with a one-line loader (Disqus-style):
 ```
 
 - `data-client` — the client (tenant) **slug**; `data-slug` — the page id
-  (defaults to the current pathname); `data-host` — where CommentsPress is
+  (defaults to the path and query of the page, without tracking parameters such
+  as `utm_source`); `data-host` — where CommentsPress is
   installed, folder included (defaults to where the script was loaded from).
 - On a static site, put both tags in the layout for posts and leave `data-slug`
   out. Each post then has its own thread, named after its address, so a post

@@ -8,7 +8,8 @@
  *           data-slug="my-article"
  *           data-host="https://YOURHOST"></script>
  *
- * data-slug is optional; it defaults to the current page's pathname.
+ * data-slug is optional; it defaults to the path and query of the current page,
+ * without tracking parameters such as utm_source.
  * data-host is optional; it defaults to where the script was loaded from,
  * including the folder when CommentsPress is installed in one.
  * The script injects an auto-resizing iframe pointing at /embed/comments.php.
@@ -26,7 +27,10 @@
   var host = (data.host || script.src.replace(/[?#].*$/, '').replace(/\/public\/[^/]*$/, '')).replace(/\/+$/, '');
   var hostOrigin = new URL(host, location.href).origin;
   var client = data.client || 'default';
-  var slug = data.slug || (location.pathname + location.search) || '/';
+  // A link shared with a tracking parameter must open the page's own thread.
+  var tracking = /^(utm_[^=]*|fbclid|gclid|gbraid|wbraid|dclid|msclkid|ttclid|twclid|yclid|igshid|mc_cid|mc_eid|_ga|_gl)(=|$)/i;
+  var query = location.search.slice(1).split('&').filter(function (p) { return p && !tracking.test(p); }).join('&');
+  var slug = data.slug || location.pathname + (query && '?' + query);
   var widget = (data.widget || 'comments').toLowerCase(); // 'comments' | 'chat'
   var targetId = data.target || (widget === 'chat' ? 'commentspress-chat' : 'commentspress');
 
