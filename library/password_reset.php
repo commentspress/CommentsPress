@@ -48,7 +48,7 @@ function password_reset_client($token)
         return null;
     }
     $client = getClient($payload['email']);
-    return $client && passwordStampMatches($payload['pv'], $client['password']) ? $client : null;
+    return $client && !accountBlocked($client) && passwordStampMatches($payload['pv'], $client['password']) ? $client : null;
 }
 
 /**

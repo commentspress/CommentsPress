@@ -70,6 +70,39 @@ class session_token_Test extends TestCase
         $this->assertNull(password_reset_client($token), 'already used');
     }
 
+    public function testBlockingEndsEverySignInAndCanBeUndone()
+    {
+        $before = getClient('pat@example.com');
+        $reset = password_reset_token($before);
+        $this->signedIn();
+
+        $this->assertTrue(setAccountBlocked('pat@example.com', true));
+        refreshUserSession();
+        $blocked = getClient('pat@example.com');
+        $this->assertArrayNotHasKey('loggedin', $_SESSION, 'open session');
+        $this->assertTrue(accountBlocked($blocked));
+        $this->assertFalse(passwordMatches('First&Pass1', $blocked['password']), 'password');
+        $this->assertFalse(passwordStampMatches(passwordStamp($before['password']), $blocked['password']), 'tokens');
+        $this->assertNull(password_reset_client($reset), 'reset link from before');
+        $this->assertNull(password_reset_client(password_reset_token($blocked)), 'reset link made while blocked');
+        $this->assertFalse(setAccountBlocked('pat@example.com', true), 'blocked twice');
+        $this->assertSame(array('pat@example.com'), array_column(listBlockedAccounts(), 'email'));
+
+        $this->assertTrue(setAccountBlocked('pat@example.com', false));
+        $this->assertSame($before['password'], getClient('pat@example.com')['password']);
+        $this->assertFalse(setAccountBlocked('pat@example.com', false), 'not blocked');
+        $this->assertSame(array(), listBlockedAccounts());
+    }
+
+    public function testSuperadminsAndGuestsAreNotBlocked()
+    {
+        $this->db->exec("UPDATE users SET clientLevel = 3 WHERE email = 'pat@example.com'");
+        findOrCreateGuest('guest@example.com', 'Gast');
+        $this->assertFalse(setAccountBlocked('pat@example.com', true), 'superadmin');
+        $this->assertFalse(setAccountBlocked('nobody@example.com', true), 'no account');
+        $this->assertSame(array(), listBlockedAccounts(), 'guests');
+    }
+
     public function testOnlyAResetTokenResetsAPassword()
     {
         $client = getClient('pat@example.com');

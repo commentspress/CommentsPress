@@ -55,6 +55,34 @@ function refreshUserSession()
     $_SESSION['clientData'] = $client;
 }
 
+/** @param array|false|null $client row from getClient() */
+function accountBlocked($client)
+{
+    return isset($client['password'][0]) && $client['password'][0] === '!';
+}
+
+/**
+ * Block or unblock an account. A ! before the stored hash makes every password
+ * wrong, and ends the sessions and tokens that carry a mark of the hash.
+ *
+ * @return bool false for superadmins, who cannot be blocked, and when nothing had to change
+ */
+function setAccountBlocked($email, $blocked)
+{
+    $client = getClient($email);
+    if (!$client || (int) $client['clientLevel'] >= 3 || accountBlocked($client) === $blocked) {
+        return false;
+    }
+    return updatePassword($blocked ? '!' . $client['password'] : substr($client['password'], 1), $client['id']) === 1;
+}
+
+/** Blocked accounts by name. Guests have a lone ! and are left out. */
+function listBlockedAccounts()
+{
+    return acmeConnect()->query("SELECT email, displayName AS \"displayName\" FROM users WHERE password LIKE '!_%' ORDER BY displayName, email")
+        ->fetchAll(PDO::FETCH_ASSOC);
+}
+
 /**
  * get images related to a product
  */
