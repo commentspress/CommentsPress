@@ -94,14 +94,20 @@ if (!function_exists('ssoNormalizeConfig')) {
         $idKey = $def['configKeys']['client_id'];
         $secretKey = $def['configKeys']['client_secret'];
         $scopes = isset($raw['scopes']) && $raw['scopes'] !== '' ? $raw['scopes'] : $def['defaultScopes'];
+        $url = function ($fixed, $key) use ($raw) {
+            if ($fixed !== null) {
+                return $fixed;
+            }
+            return isset($raw[$key]) ? $raw[$key] : '';
+        };
         return array(
             'client_id'     => isset($raw[$idKey]) ? $raw[$idKey] : '',
             'client_secret' => isset($raw[$secretKey]) ? $raw[$secretKey] : '',
             'redirect_uri'  => isset($raw['redirect_uri']) ? $raw['redirect_uri'] : '',
             'scopes'        => $scopes,
-            'auth_url'      => $def['authUrl'] !== null ? $def['authUrl'] : (isset($raw['auth_url']) ? $raw['auth_url'] : ''),
-            'token_url'     => $def['tokenUrl'] !== null ? $def['tokenUrl'] : (isset($raw['token_url']) ? $raw['token_url'] : ''),
-            'userinfo_url'  => $def['userInfoUrl'] !== null ? $def['userInfoUrl'] : (isset($raw['userinfo_url']) ? $raw['userinfo_url'] : ''),
+            'auth_url'      => $url($def['authUrl'], 'auth_url'),
+            'token_url'     => $url($def['tokenUrl'], 'token_url'),
+            'userinfo_url'  => $url($def['userInfoUrl'], 'userinfo_url'),
         );
     }
 }
