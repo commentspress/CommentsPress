@@ -54,6 +54,17 @@ class roles_model_Test extends TestCase
         $GLOBALS['acme_test_db'] = $this->db;
     }
 
+    public function testEditingAsksForANewReviewButKeepsARejection()
+    {
+        $id = 'cmtA00000000000000000000000000aa';
+        foreach (array(array(1, null), array(0, 0), array(null, null)) as $case) {
+            moderateComment(array('id' => $id, 'approved' => $case[0]));
+            updateUserComment($id, 'edited');
+            $approved = getComment($id)['approved'];
+            $this->assertSame($case[1], $approved === null ? null : (int) $approved);
+        }
+    }
+
     protected function tearDown(): void
     {
         if ($this->previous !== null) {
