@@ -11,8 +11,8 @@ if (!function_exists('cp_base_from')) {
      * Work out the URL folder the app is served from.
      *
      * The running script's URL ends with its path inside the app, so whatever
-     * comes before that is the folder: /comments/admin/index.php for
-     * admin/index.php gives /comments/.
+     * comes before that is the folder: /comments/cp-manage/index.php for
+     * cp-manage/index.php gives /comments/.
      *
      * @param string $appRoot    absolute path of the app
      * @param string $scriptFile absolute path of the running script

@@ -15,7 +15,7 @@ foreach ($contactForms as $row) { ?>
     <p class="said"><?php echo cp_e($row['message']); ?></p>
     <details>
       <summary>Reply</summary>
-      <form action="<?php echo cp_url('admin/'); ?>" method="post">
+      <form action="<?php echo cp_url('cp-manage/'); ?>" method="post">
         <input type="hidden" name="action" value="replyContact">
         <input type="hidden" name="id" value="<?php echo cp_e($row['id']); ?>">
         <div class="form-block">

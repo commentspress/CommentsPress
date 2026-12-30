@@ -170,6 +170,32 @@ class installer_Test extends TestCase
         }
     }
 
+    public function testUpgradeDeletesOnlyItsOwnOldPages()
+    {
+        $dir = $this->scratchDir();
+        try {
+            mkdir($dir . '/admin');
+            file_put_contents($dir . '/admin/index.php', '<?php // a page of someone else');
+            file_put_contents($dir . '/admin/accounts.php', '<?php');
+            $this->assertSame(array(), installer_remove_old_files($dir));
+            $this->assertFileExists($dir . '/admin/accounts.php');
+
+            file_put_contents($dir . '/admin/index.php', "<?php require_once '../library/functions.php';");
+            file_put_contents($dir . '/admin/notes.txt', 'mine');
+            $this->assertSame(array(), installer_remove_old_files($dir));
+            $this->assertFileDoesNotExist($dir . '/admin/index.php');
+            $this->assertFileDoesNotExist($dir . '/admin/accounts.php');
+            $this->assertFileExists($dir . '/admin/notes.txt');
+
+            unlink($dir . '/admin/notes.txt');
+            file_put_contents($dir . '/admin/index.php', "<?php require_once '../library/functions.php';");
+            installer_remove_old_files($dir);
+            $this->assertDirectoryDoesNotExist($dir . '/admin');
+        } finally {
+            $this->removeDir($dir);
+        }
+    }
+
     public function testRefreshRewritesOnlyAGeneratedConnectionsFile()
     {
         $dir = $this->scratchDir();

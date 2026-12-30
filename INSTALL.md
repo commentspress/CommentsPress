@@ -60,6 +60,9 @@ php install/upgrade.php        # CLI
 ```
 
 Upgrades are idempotent and only advance the schema — they never drop data.
+The first two also delete pages of earlier releases that are gone in this one,
+such as the `admin/` folder, which is now `cp-manage/`. If you use the button on
+the dashboard instead, delete `admin/` yourself.
 Installs that predate the migrator have their existing schema adopted as the
 baseline automatically.
 

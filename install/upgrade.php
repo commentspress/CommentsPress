@@ -2,7 +2,8 @@
 /**
  * Upgrade hook — applies pending database migrations after new files are
  * deployed (e.g. by Softaculous or a manual upgrade). Idempotent and safe to
- * re-run: it only advances the schema, never drops data.
+ * re-run: it only advances the schema, never drops data. It also deletes pages
+ * of earlier releases that this one no longer has.
  *
  * CLI:  php install/upgrade.php
  * Web:  GET /install/upgrade.php   (JSON result; requires the app to be configured)
@@ -29,6 +30,11 @@ if (!file_exists($root . '/config/connections.php')) {
 
 require_once $root . '/library/installer.php';
 installer_refresh_connections($root . '/config');
+$oldFiles = installer_remove_old_files($root);
+if ($oldFiles) {
+    $note = 'Delete these files of an earlier release by hand: ' . implode(', ', $oldFiles);
+    if ($isCli) { echo $note . "\n"; } else { error_log('CommentsPress upgrade: ' . $note); }
+}
 require_once $root . '/config/connections.php';
 require_once $root . '/library/functions.php';
 

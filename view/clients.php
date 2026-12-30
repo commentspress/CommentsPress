@@ -51,7 +51,7 @@ page_start('Sites', 'clients');
     <pre tabindex="0"><?php echo cp_e('<div id="commentspress"></div>' . "\n" . '<script src="' . $host . 'public/embed.js" data-client="' . $row['slug'] . '" data-slug="my-article"></script>'); ?></pre>
     <details>
       <summary>Settings</summary>
-      <form action="<?php echo cp_url('admin/'); ?>" method="post">
+      <form action="<?php echo cp_url('cp-manage/'); ?>" method="post">
         <input type="hidden" name="action" value="saveClient">
         <input type="hidden" name="id" value="<?php echo cp_e($row['id']); ?>">
         <?php
@@ -67,7 +67,7 @@ page_start('Sites', 'clients');
     </details>
   </section>
 <?php } ?>
-<form class="card" action="<?php echo cp_url('admin/'); ?>" method="post">
+<form class="card" action="<?php echo cp_url('cp-manage/'); ?>" method="post">
   <input type="hidden" name="action" value="createClient">
   <h2>Add a site</h2>
   <?php

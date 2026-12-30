@@ -37,7 +37,7 @@ refreshUserSession();
 /** Where a signed-in user starts. */
 function account_home()
 {
-    return cp_url(opensAdmin($_SESSION['clientData']) ? 'admin/' : 'accounts/');
+    return cp_url(opensAdmin($_SESSION['clientData']) ? 'cp-manage/' : 'accounts/');
 }
 
 /** Hand the sign-in to the embedded comments that opened this window, and end. */

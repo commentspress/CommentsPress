@@ -13,7 +13,7 @@ class paths_Test extends TestCase
     {
         $cases = array(
             array('/home/me/public_html', '/home/me/public_html/index.php', '/index.php', '/'),
-            array('/home/me/public_html', '/home/me/public_html/admin/index.php', '/admin/index.php', '/'),
+            array('/home/me/public_html', '/home/me/public_html/cp-manage/index.php', '/cp-manage/index.php', '/'),
             array('/home/me/public_html/comments', '/home/me/public_html/comments/index.php', '/comments/index.php', '/comments/'),
             // the folder has the same name as one of the app's own
             array('/srv/comments', '/srv/comments/comments/index.php', '/comments/comments/index.php', '/comments/'),
@@ -33,7 +33,7 @@ class paths_Test extends TestCase
     public function testUrlJoinsWithoutDoublingTheSlash()
     {
         $this->assertSame(cp_base() . 'accounts/?action=login', cp_url('accounts/?action=login'));
-        $this->assertSame(cp_url('admin/'), cp_url('/admin/'));
+        $this->assertSame(cp_url('cp-manage/'), cp_url('/cp-manage/'));
         $this->assertSame(cp_base(), cp_url());
     }
 

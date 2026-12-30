@@ -14,7 +14,7 @@ $mail = function ($key) use ($saved) {
 };
 page_start('Settings', 'updateConfig');
 ?>
-<form class="card" action="<?php echo cp_url('admin/'); ?>" method="post">
+<form class="card" action="<?php echo cp_url('cp-manage/'); ?>" method="post">
   <input type="hidden" name="action" value="saveMail">
   <h2>Email</h2>
   <?php
@@ -48,13 +48,13 @@ page_start('Settings', 'updateConfig');
 <div class="card">
   <h2>Sign-in providers</h2>
   <p>Let people sign in with Google, Facebook, GitHub, Microsoft or your own OpenID Connect server.</p>
-  <a class="btn plain" href="<?php echo cp_url('admin/?action=sso'); ?>">Set up providers</a>
+  <a class="btn plain" href="<?php echo cp_url('cp-manage/?action=sso'); ?>">Set up providers</a>
 </div>
 <details class="card">
   <summary>All stored settings</summary>
   <p>Every setting as it is stored. Change one here only when the documentation asks for it.</p>
   <?php foreach ($rows as $row) { ?>
-    <form class="inline form-block" action="<?php echo cp_url('admin/'); ?>" method="post">
+    <form class="inline form-block" action="<?php echo cp_url('cp-manage/'); ?>" method="post">
       <input type="hidden" name="action" value="updateConfigData">
       <input type="hidden" name="id" value="<?php echo cp_e($row['id']); ?>">
       <input type="hidden" name="name" value="<?php echo cp_e($row['name']); ?>">
@@ -66,7 +66,7 @@ page_start('Settings', 'updateConfig');
       <button type="submit" class="btn plain">Save</button>
     </form>
   <?php } ?>
-  <form class="inline" action="<?php echo cp_url('admin/'); ?>" method="post">
+  <form class="inline" action="<?php echo cp_url('cp-manage/'); ?>" method="post">
     <input type="hidden" name="action" value="addConfigData">
     <?php cp_field('name', 'New setting', '', array('id' => 'config-new-name', 'required' => true)); cp_field('data', 'Value', '', array('id' => 'config-new-data')); ?>
     <button type="submit" class="btn plain">Add</button>

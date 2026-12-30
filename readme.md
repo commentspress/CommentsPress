@@ -223,7 +223,7 @@ The login page shows a **Login with …** button for every configured provider. 
 
 ## Admin section
 
-- **/admin/** — the dashboard, for accounts with `clientLevel` >= 2 or a moderator or admin role on a site.
+- **/cp-manage/** — the dashboard, for accounts with `clientLevel` >= 2 or a moderator or admin role on a site.
 - **Comments**, **Flagged**, **Messages**, **Chats**, **Pages** — comments waiting for review, reported comments, contact messages, chat threads, and the pages comments belong to.
 - **Sites**, **Roles**, **Settings** (`clientLevel` 3) — the sites served and their embed code, who moderates what, and mail, sign-in providers and every other key in the `configuration` table.
 
