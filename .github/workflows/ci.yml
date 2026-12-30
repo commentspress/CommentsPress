@@ -34,7 +34,8 @@ jobs:
             image: mysql:5.7
           - db: mariadb
             image: mariadb:11
-          - db: postgres
+          - db: pgsql
+            name: postgres
             image: postgres:16
     env:
       # Consumed by config/connections-ci.php + tests/initialize.php.
@@ -71,7 +72,7 @@ jobs:
           done
 
       - name: Start PostgreSQL
-        if: matrix.db == 'postgres'
+        if: matrix.db == 'pgsql'
         run: |
           docker run -d --name cpdb -p 5432:5432 \
             -e POSTGRES_PASSWORD=mysecretpw -e POSTGRES_DB=testcomments \
@@ -85,8 +86,8 @@ jobs:
         env:
           DB_DRIVER: ${{ matrix.db }}
           DB_SQLITE_PATH: ${{ github.workspace }}/ci.sqlite
-          DB_PORT: ${{ (matrix.db == 'postgres' && '5432') || (matrix.db == 'sqlite' && '') || '3306' }}
-          DB_USERNAME: ${{ (matrix.db == 'postgres' && 'postgres') || 'root' }}
+          DB_PORT: ${{ (matrix.db == 'pgsql' && '5432') || (matrix.db == 'sqlite' && '') || '3306' }}
+          DB_USERNAME: ${{ (matrix.db == 'pgsql' && 'postgres') || 'root' }}
           DB_PASSWORD: ${{ (matrix.db == 'sqlite' && '') || 'mysecretpw' }}
         run: php tests/initialize.php
 
@@ -94,8 +95,8 @@ jobs:
         env:
           DB_DRIVER: ${{ matrix.db }}
           DB_SQLITE_PATH: ${{ github.workspace }}/ci.sqlite
-          DB_PORT: ${{ (matrix.db == 'postgres' && '5432') || (matrix.db == 'sqlite' && '') || '3306' }}
-          DB_USERNAME: ${{ (matrix.db == 'postgres' && 'postgres') || 'root' }}
+          DB_PORT: ${{ (matrix.db == 'pgsql' && '5432') || (matrix.db == 'sqlite' && '') || '3306' }}
+          DB_USERNAME: ${{ (matrix.db == 'pgsql' && 'postgres') || 'root' }}
           DB_PASSWORD: ${{ (matrix.db == 'sqlite' && '') || 'mysecretpw' }}
         run: |
           mkdir -p test-results
