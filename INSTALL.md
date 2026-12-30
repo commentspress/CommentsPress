@@ -56,13 +56,12 @@ Deploy the new files over the old, then apply any pending migrations:
 
 ```bash
 php install/upgrade.php        # CLI
-# or visit /install/upgrade.php (returns JSON), or press Update the database on the admin dashboard
+# or visit /install/upgrade.php (returns JSON), or press Finish the upgrade on the admin dashboard
 ```
 
 Upgrades are idempotent and only advance the schema — they never drop data.
-The first two also delete pages of earlier releases that are gone in this one,
-such as the `admin/` folder, which is now `cp-manage/`. If you use the button on
-the dashboard instead, delete `admin/` yourself.
+They also delete pages of earlier releases that are gone in this one, such as the
+`admin/` folder, which is now `cp-manage/`.
 Installs that predate the migrator have their existing schema adopted as the
 baseline automatically.
 

@@ -113,7 +113,7 @@ function getPageComments($slug, $moderatedComments, $userId, $isAdmin, $clientId
 function getComment($reviewId)
 {
     $db = acmeConnect();
-    $sql = 'SELECT c.* FROM comments c WHERE c.id = :reviewId';
+    $sql = 'SELECT c.*, c.commentText AS "commentText", c.userId AS "userId", c.pageId AS "pageId", c.parentId AS "parentId" FROM comments c WHERE c.id = :reviewId';
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':reviewId', $reviewId, PDO::PARAM_STR);
     $stmt->execute();
@@ -169,7 +169,7 @@ function getUnapprovedReviews($clientId = null)
 {
     $db = acmeConnect();
     $clientClause = $clientId !== null ? ' AND p.clientId = :cid' : '';
-    $sql = 'SELECT c.*, c.commentText AS "commentText", c.parentId AS "parentId", p.slug, u.displayName AS "displayName", u.guestEmail AS "guestEmail", parent.commentText AS "parentText"
+    $sql = 'SELECT c.*, c.commentText AS "commentText", c.parentId AS "parentId", c.userId AS "userId", p.slug, u.displayName AS "displayName", u.guestEmail AS "guestEmail", parent.commentText AS "parentText"
         FROM comments as c join pages as p on c.pageId = p.id LEFT JOIN users u ON u.id = c.userId LEFT JOIN comments parent ON parent.id = c.parentId WHERE (c.approved is null or c.approved != 1) and c.deleted_at is null' . $clientClause . ' ORDER BY c.created_at asc';
     $stmt = $db->prepare($sql);
     if ($clientId !== null) {
@@ -210,7 +210,7 @@ function getFlaggedComments($clientId = null)
 function getReview($reviewId)
 {
     $db = acmeConnect();
-    $sql = 'SELECT c.id, c.commentText, c.parentId, u.displayName, c.created_at, c.updated_at, c.reviewed_at FROM comments c join pages p on c.pageId = p.id join users u on u.id = c.userId WHERE p.deleted_at  is null and c.deleted_at is null AND c.id = :reviewId';
+    $sql = 'SELECT c.id, c.commentText AS "commentText", c.parentId AS "parentId", c.userId AS "userId", u.displayName AS "displayName", c.created_at, c.updated_at, c.reviewed_at FROM comments c join pages p on c.pageId = p.id join users u on u.id = c.userId WHERE p.deleted_at  is null and c.deleted_at is null AND c.id = :reviewId';
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':reviewId', $reviewId, PDO::PARAM_STR);
     $stmt->execute();
@@ -238,9 +238,9 @@ function updateUserComment($id, $body)
 {
     $db = acmeConnect();
     // The SQL statement to be used with the database
-    // reset approved if it's been updated
+    // An approved comment waits for review again. A rejected one stays rejected.
     $sql = '
-    UPDATE comments SET commentText=:reviewText, approved=0 WHERE id = :reviewId';
+    UPDATE comments SET commentText=:reviewText, approved=CASE WHEN approved = 1 THEN NULL ELSE approved END WHERE id = :reviewId';
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':reviewId', $id, PDO::PARAM_STR);
     $stmt->bindValue(':reviewText', $body, PDO::PARAM_STR);

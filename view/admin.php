@@ -5,6 +5,7 @@ if (!defined('APP_INIT')) {
 require_once __DIR__ . '/../common/page.php';
 $stats = getDashboardStats($adminClientId);
 $pending = array();
+$oldFiles = $mySites === null ? installer_old_files(dirname(__DIR__)) : array();
 try {
     $pending = $mySites === null ? migrator_pending(acmeConnect(), migrator_dir()) : array();
 } catch (\Throwable $e) {
@@ -26,12 +27,16 @@ foreach (array_keys($cards) as $action) {
     }
 }
 page_start('Dashboard', 'dashboard');
-if (count($pending)) { ?>
+if ($pending || $oldFiles) { ?>
   <form class="card" action="<?php echo cp_url('cp-manage/'); ?>" method="post">
     <input type="hidden" name="action" value="upgradeDb">
-    <h2>The database needs an update</h2>
+    <h2>Finish the upgrade</h2>
+    <?php if ($pending) { ?>
     <p>This version of CommentsPress brings <?php echo count($pending); ?> database change<?php echo count($pending) === 1 ? '' : 's'; ?>. Back up the database first.</p>
-    <button type="submit" class="btn">Update the database</button>
+    <?php } if ($oldFiles) { ?>
+    <p>Pages of the version before are still on the server and are no longer needed. They will be deleted: <?php echo htmlspecialchars(implode(', ', $oldFiles)); ?>.</p>
+    <?php } ?>
+    <button type="submit" class="btn">Finish the upgrade</button>
   </form>
 <?php } ?>
 <ul class="stats">

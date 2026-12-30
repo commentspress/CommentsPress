@@ -187,6 +187,16 @@ class installer_Test extends TestCase
             $this->assertFileDoesNotExist($dir . '/admin/accounts.php');
             $this->assertFileExists($dir . '/admin/notes.txt');
 
+            foreach (array('css', 'js', 'vue') as $folder) {
+                mkdir("$dir/examples/$folder", 0755, true);
+            }
+            file_put_contents($dir . '/examples/index.html', '<title>CommentPress Example</title>');
+            file_put_contents($dir . '/examples/js/vue.js', '');
+            file_put_contents($dir . '/examples/vue/index.html', '');
+            installer_remove_old_files($dir);
+            $this->assertDirectoryDoesNotExist($dir . '/examples/js');
+            $this->assertFileExists($dir . '/examples/vue/index.html');
+
             unlink($dir . '/admin/notes.txt');
             file_put_contents($dir . '/admin/index.php', "<?php require_once '../library/functions.php';");
             installer_remove_old_files($dir);

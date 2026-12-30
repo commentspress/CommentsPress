@@ -17,6 +17,7 @@ if (!$action) {
 require_once '../config/connections.php';
 require_once '../library/functions.php';
 require_once '../library/migrator.php';
+require_once '../library/installer.php';
 require_once '../model/form-model.php';
 require_once '../model/accounts-model.php';
 require_once '../model/pages-model.php';

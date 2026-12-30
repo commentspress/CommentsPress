@@ -26,7 +26,7 @@ if (!function_exists('package_exclude_patterns')) {
             // vendor/ is rebuilt in the staging tree without development packages
             'vendor/',
             // design sources, scratch scripts and maintainer tooling
-            'assets/', 'mail/', 'rest/',
+            'assets/', 'mail/',
             'bin/package.php', 'install/demo-reset.php', 'library/package.php',
             // local/secret config — never ship
             'config/db.php', 'config/connections.php', 'config/env.php',

@@ -161,7 +161,7 @@ class session_token_Test extends TestCase
         $client = getClient('pat@example.com');
         $hash = $client['password'];
         unset($client['password']);
-        $payload = getJwtPayload(getJwtToken($client));
+        $payload = (new \Ahc\Jwt\JWT(SECRET))->decode(getJwtToken($client));
         $this->assertSame('access', $payload['typ']);
         $this->assertTrue(passwordStampMatches($payload['pv'], $hash));
         $this->assertStringNotContainsString($payload['pv'], $hash);

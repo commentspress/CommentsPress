@@ -121,9 +121,9 @@ $cfg = array(
     el.className = 'cp-comment';
     var voted = '';
     el.innerHTML =
-      '<div><strong>' + esc(c.displayName || 'User') + '</strong> ' +
+      '<div><strong>' + esc(c.display_name || 'User') + '</strong> ' +
       '<span class="cp-muted">' + esc(c.created_at || '') + '</span></div>' +
-      '<div>' + esc(c.commentText) + '</div>' +
+      '<div>' + esc(c.body) + '</div>' +
       '<div class="cp-muted">' +
         (token ? '<a href="#" data-vote="1" data-id="' + esc(c.id) + '">▲</a> ' +
                  '<a href="#" data-vote="-1" data-id="' + esc(c.id) + '">▼</a> · ' +
@@ -204,7 +204,7 @@ $cfg = array(
     box.querySelector('button').addEventListener('click', function () {
       var txt = box.querySelector('textarea').value.trim();
       if (!txt) return;
-      api('POST', '/v1/pages/comments?slug=' + encodeURIComponent(CFG.slug), { body: txt, parentId: parentId }).then(function () {
+      api('POST', '/v1/pages/comments?slug=' + encodeURIComponent(CFG.slug), { body: txt, parent_id: parentId }).then(function () {
         box.innerHTML = ''; load();
       });
     });

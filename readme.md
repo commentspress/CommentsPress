@@ -98,7 +98,7 @@ and the current app version lives in the `VERSION` file at the project root.
 - **Fresh install:** the install page creates the schema and records the version
   automatically — nothing extra to do.
 - **Upgrading an existing install:** after deploying new files, either run the
-  CLI or press **Update the database** on the admin dashboard:
+  CLI or press **Finish the upgrade** on the admin dashboard:
 
 ```bash
 php bin/migrate.php status   # show current / applied / pending migrations
@@ -329,8 +329,8 @@ select mixed-case columns.
 ## REST API v1
 
 A path-based, versioned JSON API is available under **`/api/v1`** (Apache
-rewrite via `api/.htaccess`; keep the legacy `?action=` endpoints for backward
-compatibility). Authentication uses JWT **Bearer** tokens.
+rewrite via `api/.htaccess`). Authentication uses JWT **Bearer** tokens. Names
+are snake_case in requests and answers, and a comment's text is `body` in both.
 
 | Method & path | Auth | Purpose |
 |---|---|---|
@@ -339,7 +339,7 @@ compatibility). Authentication uses JWT **Bearer** tokens.
 | `POST /api/v1/auth/refresh` | – | Exchange a refresh token for new tokens |
 | `GET /api/v1/me` | Bearer | Current user |
 | `GET /api/v1/pages/{slug}/comments` | optional | Nested comments; `?page=&per_page=&sort=oldest\|newest&max_depth=` |
-| `POST /api/v1/pages/{slug}/comments` | Bearer | Create a comment/reply (`body`, optional `parentId`) |
+| `POST /api/v1/pages/{slug}/comments` | Bearer | Create a comment/reply (`body`, optional `parent_id`) |
 | `GET`, `POST /api/v1/pages/comments?slug=` | as above | The same two, for page names with a slash in them |
 | `PATCH /api/v1/comments/{id}` | Bearer | Edit your comment |
 | `DELETE /api/v1/comments/{id}` | Bearer | Soft-delete (author or moderator) |
@@ -358,7 +358,7 @@ compatibility). Authentication uses JWT **Bearer** tokens.
 Interactive API docs are available at **/docs/** (e.g. `http://localhost:8000/docs/`).
 
 - **OpenAPI spec:** `docs/openapi.php` (OpenAPI 3.x).
-- **How to access:** Sign in, then open `/docs/` in your browser. The page loads Swagger UI from a CDN and displays the spec. All API endpoints (comments, users, form, conversations) are documented there, including paths, methods, request bodies, and JWT Bearer authentication.
+- **How to access:** Sign in, then open `/docs/` in your browser. The page loads Swagger UI from a CDN and displays the spec. All endpoints of `/api/v1` are documented there, including paths, methods, request bodies, and JWT Bearer authentication.
 - You can also use `/?action=docs` to redirect to `/docs/`.
 
 ## Embedding comments
@@ -408,10 +408,6 @@ and emailed to that client's `contactFormEmails`.
 `X-Client-Slug` header (or `?client=`), so a SPA can call `/api/v1` directly.
 See `examples/react/` and `examples/vue/` (headless, CDN, no build step) and
 `examples/iframe.html` (the loader).
-
-## Documentation
-
-See the `rest/` folder for example HTTP requests (comments, registration, contact forms).
 
 ## Requirements
 

@@ -56,9 +56,13 @@ class reviews_modelTest extends TestCase
         $this->assertSame(array(), getUserReviews('no-such-user'));
     }
 
-    public function testCalculationOfMean()
+    public function testACommentHasTheSameKeysOnEveryDatabase()
     {
-        $numbers = [3, 7, 6, 1, 5];
-        $this->assertEquals(4.4, 1.1 * 4);
+        $id = acmeConnect()->query('SELECT id FROM comments WHERE deleted_at IS NULL')->fetchColumn();
+        foreach (array('commentText', 'userId', 'parentId') as $key) {
+            $this->assertArrayHasKey($key, getComment($id));
+            $this->assertArrayHasKey($key, getReview($id));
+        }
+        $this->assertArrayHasKey('pageId', getComment($id));
     }
 }
