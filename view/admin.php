@@ -51,5 +51,7 @@ if ($pending || $oldFiles) { ?>
     <a class="btn" href="<?php echo cp_url('cp-manage/?action=clients'); ?>">Open Sites</a>
   </div>
 <?php } ?>
+<?php if (apiDocsOn()) { ?>
 <p><a href="<?php echo cp_url('docs/swagger.php'); ?>">API documentation</a></p>
-<?php page_end();
+<?php }
+page_end();

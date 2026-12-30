@@ -50,6 +50,13 @@ page_start('Settings', 'updateConfig');
   <p>Let people sign in with Google, Facebook, GitHub, Microsoft or your own OpenID Connect server.</p>
   <a class="btn plain" href="<?php echo cp_url('cp-manage/?action=sso'); ?>">Set up providers</a>
 </div>
+<form class="card" action="<?php echo cp_url('cp-manage/'); ?>" method="post">
+  <input type="hidden" name="action" value="saveApiDocs">
+  <h2>API documentation</h2>
+  <p>A page at <a href="<?php echo cp_url('docs/'); ?>"><?php echo cp_e(cp_url('docs/')); ?></a> where people with an account can read about the API and try it. The API itself works either way.</p>
+  <?php cp_check('apiDocs', 'Show the API documentation', apiDocsOn()); ?>
+  <div class="actions"><button type="submit" class="btn">Save</button></div>
+</form>
 <details class="card">
   <summary>All stored settings</summary>
   <p>Every setting as it is stored. Change one here only when the documentation asks for it.</p>
