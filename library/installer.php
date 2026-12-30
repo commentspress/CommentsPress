@@ -251,15 +251,26 @@ if (!function_exists('installer_db_config')) {
     {
         $get = function ($k) use ($in) { return isset($in[$k]) ? trim((string) $in[$k]) : ''; };
         $driver = $get('db_driver') ?: 'mysql';
-        $sqlite = $driver === 'sqlite';
+        if ($driver === 'sqlite') {
+            return array(
+                'driver'      => $driver,
+                'server'      => '',
+                'port'        => '',
+                'dbname'      => '',
+                'sqlite_path' => $get('db_sqlite_path'),
+                'username'    => '',
+                'password'    => '',
+            );
+        }
+        $defaultPort = $driver === 'pgsql' ? '5432' : '3306';
         return array(
             'driver'      => $driver,
-            'server'      => $sqlite ? '' : ($get('db_server') ?: 'localhost'),
-            'port'        => $sqlite ? '' : ($get('db_port') ?: ($driver === 'pgsql' ? '5432' : '3306')),
-            'dbname'      => $sqlite ? '' : $get('db_name'),
-            'sqlite_path' => $sqlite ? $get('db_sqlite_path') : '',
-            'username'    => $sqlite ? '' : $get('db_username'),
-            'password'    => $sqlite ? '' : (isset($in['db_password']) ? (string) $in['db_password'] : ''),
+            'server'      => $get('db_server') ?: 'localhost',
+            'port'        => $get('db_port') ?: $defaultPort,
+            'dbname'      => $get('db_name'),
+            'sqlite_path' => '',
+            'username'    => $get('db_username'),
+            'password'    => isset($in['db_password']) ? (string) $in['db_password'] : '',
         );
     }
 }

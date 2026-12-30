@@ -46,7 +46,8 @@ if (!function_exists('api_page_slug')) {
      */
     function api_page_slug(array $params)
     {
-        $slug = isset($params['slug']) ? $params['slug'] : (isset($_GET['slug']) ? $_GET['slug'] : '');
+        $asked = isset($_GET['slug']) ? $_GET['slug'] : '';
+        $slug = isset($params['slug']) ? $params['slug'] : $asked;
         if (!is_string($slug) || $slug === '') {
             api_error(400, 'bad_request', 'A page name (slug) is required.');
         }
