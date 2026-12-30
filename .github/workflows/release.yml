@@ -1,8 +1,8 @@
 name: Release Bundle
 
-# Builds the release archive and the Softaculous package.
-#   - Publishing a GitHub release attaches them to it.
-#   - Run by hand, they are only an artifact, unless it runs on a tag that has a release.
+# Builds the release archive.
+#   - Publishing a GitHub release attaches it.
+#   - Run by hand, it is only an artifact, unless it runs on a tag that has a release.
 on:
   release:
     types: [published]
@@ -31,9 +31,7 @@ jobs:
         run: test "$TAG" = "$(cat VERSION)" || { echo "::error::Tag $TAG, but VERSION says $(cat VERSION)"; exit 1; }
 
       - name: Build
-        run: |
-          php bin/package.php
-          cd release/softaculous && zip -qr "../commentspress-softaculous-v$(cat ../../VERSION).zip" commentspress
+        run: php bin/package.php
 
       - uses: actions/upload-artifact@v4
         with:

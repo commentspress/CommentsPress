@@ -38,7 +38,6 @@ class package_Test extends TestCase
             'assets/logoRaw.afdesign',
             'mail/testSmtp.php',
             'rest/users.rest',
-            'softaculous/info.xml',
             'scripts/sonar/scan.sh',
             'sonar-project.properties',
         ) as $rel) {
