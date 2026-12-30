@@ -103,6 +103,27 @@ class clients_model_Test extends TestCase
         $this->assertSame('hello from B', $bComments[0]['commentText']);
     }
 
+    public function testRejectedCommentsAreHiddenWithoutModeration()
+    {
+        $id = getPageComments('shared', false, null, false, $this->clientB['id'])[0]['id'];
+        moderateComment(array('id' => $id, 'approved' => 0));
+        $this->assertCount(0, getPageComments('shared', false, null, false, $this->clientB['id']));
+        $this->assertCount(1, getPageComments('shared', false, null, true, $this->clientB['id']), 'moderators still see it');
+    }
+
+    public function testReviewQueueNamesTheAuthorAndTheCommentAnswered()
+    {
+        $page = getPageStatus('shared', $this->clientA['id']);
+        $first = getUnapprovedReviews($this->clientA['id'])[0];
+        createComment('u1', $page['id'], $first['id'], 'a reply');
+        $replies = array_values(array_filter(getUnapprovedReviews($this->clientA['id']), function ($c) {
+            return $c['commentText'] === 'a reply';
+        }));
+        $this->assertSame('U1', $replies[0]['displayName']);
+        $this->assertSame('hello from A', $replies[0]['parentText']);
+        $this->assertNull($first['parentText']);
+    }
+
     public function testUnscopedQuerySeesAllTenants()
     {
         // clientId=null (legacy) is not tenant-filtered: both 'shared' comments surface.

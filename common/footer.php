@@ -3,9 +3,4 @@ if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
 ?>
-&copy; CommentsPress, All rights reserved. <?php
-$startYear = 2022;
-$currentYear = date('Y');
-echo $startYear . ($currentYear > $startYear ? ' - ' . $currentYear : '');
-?><br>
-All images used are believed to be in "Fair Use". Please notify the author if any are not and they will be removed.
+<footer class="cp-footer"><div class="wrap"><p>CommentsPress<?php echo isset($_SESSION['loggedin']) && defined('APP_VERSION') ? ' ' . htmlspecialchars(APP_VERSION) : ''; ?></p></div></footer>

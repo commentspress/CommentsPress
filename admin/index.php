@@ -29,6 +29,17 @@ require_once '../model/dashboard-model.php';
 require_once '../library/sso.php';
 
 refreshUserSession();
+/**
+ * Finish a form: keep the result for the next page and go there, so a reload
+ * does not send the form again.
+ */
+function admin_done($text, $action, $failed = false)
+{
+    $_SESSION['message'] = '<p class="' . ($failed ? 'error' : 'notice') . '">' . htmlspecialchars($text) . '</p>';
+    header('Location: ' . cp_url('admin/' . ($action !== '' ? '?action=' . $action : '')));
+    exit;
+}
+
 if (!IsLoggedInAndHasAccess(2)) {
     header('Location: ' . cp_url('accounts/'));
     exit;
@@ -43,13 +54,13 @@ $adminClientId = isset($_SESSION['adminClientId']) ? $_SESSION['adminClientId'] 
 
 // Settings hold the signing secret and sign-in credentials, and the client list
 // holds API keys, so they are for superadmins only.
-$ownerActions = array('updateConfig', 'updateConfigData', 'addConfigData', 'sso', 'saveSsoSettings', 'clients', 'createClient', 'roles', 'assignRole');
+$settingsActions = array('updateConfig', 'updateConfigData', 'addConfigData', 'saveMail', 'testEmail', 'sso', 'saveSsoSettings');
+$ownerActions = array_merge($settingsActions, array('clients', 'createClient', 'saveClient', 'roles', 'assignRole'));
 if (in_array($action, $ownerActions, true) && !IsLoggedInAndHasAccess(3)) {
     header('Location: ' . cp_url('admin/'));
     exit;
 }
 
-$settingsActions = array('updateConfig', 'updateConfigData', 'addConfigData', 'testEmail', 'sso', 'saveSsoSettings');
 if (in_array($action, $settingsActions)) {
     require_once __DIR__ . '/settings.php';
     exit;

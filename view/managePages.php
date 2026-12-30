@@ -2,92 +2,30 @@
 if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
-if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 2) {
-    header('Location: ' . cp_url('accounts/'));
-    exit;
-}
-$rows = isset($rows) ? $rows : getPages();
+require_once __DIR__ . '/../common/page.php';
+$rows = getPages($adminClientId);
+page_start('Pages', 'managePages');
 ?>
-<!DOCTYPE html>
-<html lang="en">
-
-<?php include '../common/head.php'; ?>
-
-<body class="admin-page">
-    <header>
-        <?php include '../common/header.php'; ?>
-    </header>
-
-    <main>
-        <?php if (isset($_SESSION['loggedin'])) { ?>
-
-            <section class="admin-section">
-                <h1><?php echo htmlspecialchars($_SESSION['clientData']['displayName']) ?></h1>
-                <?php if (isset($_SESSION['message'])) {
-                    echo '<div class="message">' . $_SESSION['message'] . '</div>';
-                    // unset message after displaying it
-                    unset($_SESSION['message']);
-                } ?>
-
-                <?php if (isset($rows) && count($rows)) { ?>
-                    <h3>Pages</h3>
-                    <p>Edit, add pages, lock comments or update slug name.</p>
-                    <div class="userReviewList">
-                        <?php foreach ($rows as $row) { ?>
-                            <div>
-                                <form action="<?php echo cp_url('admin/'); ?>" method="post">
-
-                                    <strong><?= $row['id'] ?></strong> (Created on <?php echo date("d F, Y", strtotime($row['created_at'])) ?>) Comments=<?= $row['TotalComments'] ?>
-                                    <?php
-                                    if (isset($row['deleted_at'])) {
-                                        echo "<br/>(Deleted on ";
-                                        echo date("d F, Y", strtotime($row['deleted_at']));
-                                        echo ")";
-                                    }
-                                    ?>
-                                    :
-
-                                    <input type="hidden" name="id" value="<?= $row['id'] ?>" />
-                                    <br />
-                                    <label>Page slug:</label>
-                                    <br />
-                                    <input name="slug" class="long" type="text" value="<?php echo htmlspecialchars($row['slug']) ?>" required>
-                                    <br />
-                                    <label>LockedComments:</label>
-                                    <br />
-                                    <input name="lockedComments" class="long" type="checkbox" <?php echo $row['lockedComments'] == 1 ? 'checked' : '' ?> value="1">
-                                    <input type="hidden" name="action" value="deleteUpdatePage">
-                                    <input type="submit" name="update" class="btn red" name="submit" id="updatebtn" value="Update Page">
-                                    <input type="submit" name="delete" class="btn red" name="submit" id="updatebtn" value="Delete Page">
-
-                                </form>
-
-                            </div>
-                        <?php } ?>
-                        <form action="<?php echo cp_url('admin/'); ?>" method="post">
-                            <div>
-                                <label>Page slug:</label>
-                                <br />
-                                <input name="slug" class="long" type="text" value="" required>
-                                <br />
-                                <label>LockedComments:</label>
-                                <br />
-                                <input name="lockedComments" class="long" type="checkbox" value="1">
-                                <input type="hidden" name="action" value="addPage">
-                                <input type="submit" class="btn red" name="submit" id="updatebtn" value="New Page">
-                            </div>
-                        </form>
-                    </div>
-                <?php } ?>
-                <hr>
-            </section>
-        <?php } ?>
-    </main>
-
-    <footer class="text-center">
-        <!-- Footer Text  -->
-        <?php include '../common/footer.php'; ?>
-    </footer>
-</body>
-
-</html>
+<p>A page is added by itself when it gets its first comment. Add one here to lock it before that.</p>
+<form class="card inline" action="<?php echo cp_url('admin/'); ?>" method="post">
+  <input type="hidden" name="action" value="addPage">
+  <?php cp_field('slug', 'New page', '', array('required' => true, 'placeholder' => 'my-article', 'id' => 'new-page')); cp_check('lockedComments', 'Lock comments', false); ?>
+  <button type="submit" class="btn">Add page</button>
+</form>
+<?php foreach ($rows as $i => $row) {
+    $locked = (int) (isset($row['lockedComments']) ? $row['lockedComments'] : 0) === 1; ?>
+  <form class="card" action="<?php echo cp_url('admin/'); ?>" method="post">
+    <input type="hidden" name="action" value="deleteUpdatePage">
+    <input type="hidden" name="id" value="<?php echo cp_e($row['id']); ?>">
+    <p class="meta"><?php echo (int) $row['TotalComments']; ?> comment<?php echo (int) $row['TotalComments'] === 1 ? '' : 's'; ?>, added <?php echo cp_date($row['created_at']); ?>
+      <?php echo !empty($row['deleted_at']) ? '<span class="pill">Deleted ' . cp_date($row['deleted_at']) . '</span>' : ''; ?></p>
+    <div class="inline">
+      <?php cp_field('slug', 'Page', $row['slug'], array('required' => true, 'id' => 'page-' . $i)); cp_check('lockedComments', 'Lock comments', $locked); ?>
+      <div class="actions">
+        <button type="submit" name="update" value="1" class="btn plain"><?php echo !empty($row['deleted_at']) ? 'Restore' : 'Save'; ?></button>
+        <?php if (empty($row['deleted_at'])) { ?><button type="submit" name="delete" value="1" class="btn danger">Delete</button><?php } ?>
+      </div>
+    </div>
+  </form>
+<?php }
+page_end();

@@ -56,7 +56,7 @@ Deploy the new files over the old, then apply any pending migrations:
 
 ```bash
 php install/upgrade.php        # CLI
-# or visit /install/upgrade.php (returns JSON), or click Admin → Upgrade Database
+# or visit /install/upgrade.php (returns JSON), or press Update the database on the admin dashboard
 ```
 
 Upgrades are idempotent and only advance the schema — they never drop data.

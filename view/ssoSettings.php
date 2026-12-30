@@ -2,78 +2,42 @@
 if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
-if (!isset($_SESSION['loggedin']) || $_SESSION['clientData']['clientLevel'] < 3) {
-    header('Location: ' . cp_url('admin/'));
-    exit;
-}
-$ssoVal = function ($name) use ($rows) {
-    foreach (isset($rows) && is_array($rows) ? $rows : array() as $r) {
-        if (isset($r['name']) && $r['name'] === $name && isset($r['data'])) {
-            return htmlspecialchars($r['data']);
-        }
-    }
-    return '';
+require_once __DIR__ . '/../common/page.php';
+$labels = array(
+    'app_id' => 'App ID', 'app_secret' => 'App secret', 'client_id' => 'Client ID', 'client_secret' => 'Client secret',
+    'redirect_uri' => 'Redirect address', 'scopes' => 'Scopes', 'auth_url' => 'Authorization URL', 'token_url' => 'Token URL', 'userinfo_url' => 'User info URL',
+);
+$saved = function ($name) {
+    $row = getConfigData($name);
+    return $row && isset($row['data']) ? $row['data'] : '';
 };
-$row = function ($name) { return getConfigData($name); };
-$val = function ($name) use ($row) {
-    $r = $row($name);
-    return ($r && isset($r['data'])) ? htmlspecialchars($r['data']) : '';
-};
+$redirect = 'https://' . (isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'YOURHOST') . cp_url('accounts/?action=oauth_callback');
+page_start('Sign-in providers', 'updateConfig');
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<?php include '../common/head.php'; ?>
-<body class="admin-page">
-    <header>
-        <?php include '../common/header.php'; ?>
-    </header>
-    <main>
-        <section class="admin-section">
-            <h1>SSO Settings (Facebook &amp; Google)</h1>
-            <?php
-            if (isset($_SESSION['message'])) {
-                echo '<div class="message">' . $_SESSION['message'] . '</div>';
-                unset($_SESSION['message']);
-            }
-            ?>
-            <p>Configure OAuth2 credentials. Leave the ID empty to disable a provider. Redirect URI must match the URL configured in the provider dashboard (e.g. <code><?php echo isset($_SERVER['HTTP_HOST']) ? 'https://' . htmlspecialchars($_SERVER['HTTP_HOST']) : ''; ?><?php echo cp_url('accounts/?action=oauth_callback'); ?></code>).</p>
-            <form action="<?php echo cp_url('admin/'); ?>" method="post">
-                <input type="hidden" name="action" value="saveSsoSettings">
-                <?php
-                // Registry-driven: render a section per provider with its stored keys.
-                $labelFor = function ($storedKey) {
-                    $map = array(
-                        'app_id' => 'App ID', 'app_secret' => 'App Secret',
-                        'client_id' => 'Client ID', 'client_secret' => 'Client Secret',
-                        'redirect_uri' => 'Redirect URI', 'scopes' => 'Scopes',
-                        'auth_url' => 'Authorization URL', 'token_url' => 'Token URL',
-                        'userinfo_url' => 'Userinfo URL',
-                    );
-                    return isset($map[$storedKey]) ? $map[$storedKey] : ucwords(str_replace('_', ' ', $storedKey));
-                };
-                foreach (sso_providers() as $providerId => $def) {
-                    echo '<h2>' . htmlspecialchars($def['label']) . '</h2>';
-                    foreach (ssoStoredKeys($providerId) as $storedKey) {
-                        $name = 'sso_' . $providerId . '_' . $storedKey;
-                        echo '<div class="form-block"><label>' . htmlspecialchars($labelFor($storedKey)) . '</label>';
-                        if (isSecretConfig($name)) {
-                            $hint = $val($name) !== '' ? 'Saved. Leave empty to keep it.' : 'Not set';
-                            echo '<input type="password" autocomplete="new-password" name="' . $name . '" value="" placeholder="' . $hint . '"></div>';
-                        } else {
-                            echo '<input type="text" name="' . $name . '" value="' . $val($name) . '"></div>';
-                        }
-                    }
-                }
-                ?>
-                <div class="form-actions">
-                <input type="submit" class="btn red" value="Save SSO Settings">
-                </div>
-            </form>
-            <p><a href="<?php echo cp_url('admin/?action=updateConfig'); ?>">Back to Configuration</a></p>
-        </section>
-    </main>
-    <footer class="text-center">
-        <?php include '../common/footer.php'; ?>
-    </footer>
-</body>
-</html>
+<p>Register CommentsPress with the provider first, then copy the ID and secret here. A provider without an ID is not offered. Give the provider this redirect address:</p>
+<pre tabindex="0"><?php echo cp_e($redirect); ?></pre>
+<form action="<?php echo cp_url('admin/'); ?>" method="post">
+  <input type="hidden" name="action" value="saveSsoSettings">
+  <?php foreach (sso_providers() as $providerId => $def) {
+      $keys = ssoStoredKeys($providerId);
+      $on = $saved('sso_' . $providerId . '_' . $keys[0]) !== ''; ?>
+    <details class="card"<?php echo $on ? ' open' : ''; ?>>
+      <summary><?php echo cp_e($def['label']); ?> <?php echo $on ? '<span class="pill">On</span>' : ''; ?></summary>
+      <?php
+      if ($providerId === 'microsoft') {
+          echo '<p>In the app registration, add the optional claims <code>email</code> and <code>xms_edov</code> to the ID token. Without them nobody can sign in with Microsoft.</p>';
+      }
+      foreach ($keys as $key) {
+          $name = 'sso_' . $providerId . '_' . $key;
+          $label = isset($labels[$key]) ? $labels[$key] : $key;
+          if (isSecretConfig($name)) {
+              cp_secret_field($name, $label, $saved($name));
+          } else {
+              cp_field($name, $label, $saved($name), $key === 'redirect_uri' ? array('placeholder' => $redirect) : array());
+          }
+      } ?>
+    </details>
+  <?php } ?>
+  <button type="submit" class="btn">Save providers</button>
+</form>
+<?php page_end();
