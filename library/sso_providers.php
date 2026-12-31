@@ -18,6 +18,8 @@
  *   authExtra      extra query params on the authorize URL
  *   configKeys     map of common key => stored key
  *                    ('client_id','client_secret' — Facebook stores app_id/app_secret)
+ *   emailsUrl      list of the person's addresses, for a provider whose userinfo
+ *                    leaves out a private one
  *   fields         userinfo field paths: email/name/picture. A value may be a
  *                    dotted path ('picture.data.url') or an array of candidate
  *                    paths tried in order.
@@ -64,6 +66,7 @@ if (!function_exists('sso_providers')) {
                 'authUrl'       => 'https://github.com/login/oauth/authorize',
                 'tokenUrl'      => 'https://github.com/login/oauth/access_token',
                 'userInfoUrl'   => 'https://api.github.com/user',
+                'emailsUrl'     => 'https://api.github.com/user/emails',
                 'tokenMethod'   => 'POST',
                 'userInfoAuth'  => 'header',
                 'defaultScopes' => 'read:user user:email',

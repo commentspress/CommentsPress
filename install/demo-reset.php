@@ -127,6 +127,11 @@ try {
     installer_upsert_config($db, 'contactFormEmails', '');
     installer_upsert_config($db, 'installed', '1');
     installer_upsert_config($db, 'allowedOrigins', 'https://commentspress.github.io');
+    // Settings that do not belong in the repository, such as the sign-in with GitHub.
+    $own = $root . '/config/demo-settings.php';
+    foreach (is_file($own) ? require $own : array() as $name => $value) {
+        installer_upsert_config($db, $name, $value);
+    }
     demo_seed($db);
 } catch (Throwable $e) {
     http_response_code(500);

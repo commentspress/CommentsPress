@@ -194,6 +194,10 @@ and an embedded popup flow (`&mode=popup`) posts the token back to the opener vi
 
 Leave a provider’s credentials empty to hide that button on the login page.
 
+An ID and secret are entered once. After that the page shows only that they are
+saved and how the ID ends. To use others, remove them first. The ID itself is no
+secret: it is in the address of the provider's sign-in page.
+
 ### How to get Facebook OAuth credentials
 
 1. Go to [Facebook for Developers](https://developers.facebook.com/) and create or select an app.

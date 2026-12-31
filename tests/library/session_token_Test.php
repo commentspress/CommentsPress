@@ -243,6 +243,42 @@ class session_token_Test extends TestCase
         }
     }
 
+    public function testProviderIdsAndSecretsAreCredentials()
+    {
+        foreach (array('sso_google_client_id', 'sso_github_client_secret', 'sso_facebook_app_id') as $name) {
+            $this->assertTrue(isSsoCredential($name), $name);
+        }
+        foreach (array('sso_google_redirect_uri', 'sso_generic_token_url', 'client_id', 'app_secret') as $name) {
+            $this->assertFalse(isSsoCredential($name), $name);
+        }
+    }
+
+    public function testOnlyTheEndOfAClientIdIsShown()
+    {
+        $this->assertSame('wxyz', ssoIdEnding('1019-abcdefwxyz.apps.googleusercontent.com'));
+        $this->assertSame('9fGh', ssoIdEnding('Ov23liAbCdEf12349fGh'));
+        $this->assertSame('', ssoIdEnding('short'));
+    }
+
+    public function testMainEmailHasToBeVerified()
+    {
+        $other = array('email' => 'old@b.c', 'primary' => false, 'verified' => true);
+        $this->assertSame('a@b.c', ssoMainEmail(array($other, array('email' => 'a@b.c', 'primary' => true, 'verified' => true))));
+        $this->assertSame('', ssoMainEmail(array($other, array('email' => 'a@b.c', 'primary' => true, 'verified' => false))));
+        $this->assertSame('', ssoMainEmail(array('message' => 'Bad credentials')));
+        $this->assertSame('', ssoMainEmail(null));
+    }
+
+    public function testRedirectAddressIsComparedByHost()
+    {
+        $before = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : null;
+        $_SERVER['HTTP_HOST'] = 'Example.com:8080';
+        $this->assertTrue(ssoRedirectIsHere('https://example.com:8080/accounts/?action=oauth_callback'));
+        $this->assertFalse(ssoRedirectIsHere('https://www.example.com:8080/accounts/'));
+        $this->assertFalse(ssoRedirectIsHere(''));
+        $_SERVER['HTTP_HOST'] = $before;
+    }
+
     public function testUnverifiedProviderAddressIsNotTrusted()
     {
         $google = sso_provider_def('google');

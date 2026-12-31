@@ -44,6 +44,9 @@ $providers = array();
 if (function_exists('ssoEnabledProviders')) {
     $defs = sso_providers();
     foreach (ssoEnabledProviders($client) as $pid) {
+        if (!ssoRedirectIsHere(ssoConfigValue('sso_' . $pid . '_redirect_uri', $client))) {
+            continue;
+        }
         $providers[] = array('id' => $pid, 'label' => isset($defs[$pid]['label']) ? $defs[$pid]['label'] : ucfirst($pid));
     }
 }
