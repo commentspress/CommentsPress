@@ -194,6 +194,16 @@ function updateClient(
  * update client password
  */
 /**
+ * Create an account nobody knows the password of, and return its row, or null
+ * when it could not be saved.
+ */
+function createUserWithRandomPassword($email, $displayName)
+{
+    $hashedPassword = password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT);
+    return regClient($email, $displayName, $hashedPassword) === 1 ? getClient($email) : null;
+}
+
+/**
  * Find user by email or create one (e.g. for SSO). New users get a random password and clientLevel 1.
  * @param string $email
  * @param string $displayName
@@ -206,25 +216,15 @@ function findOrCreateUserByEmail($email, $displayName, $displayImageUrl = null)
     if (empty($email) || empty($displayName)) {
         return null;
     }
-    $client = getClient($email);
-    if ($client) {
-        array_pop($client);
-        if ($displayImageUrl !== null && isset($client['displayImageUrl'])) {
-            $client['displayImageUrl'] = $displayImageUrl;
-        }
-        return $client;
-    }
-    $randomPassword = bin2hex(random_bytes(16));
-    $hashedPassword = password_hash($randomPassword, PASSWORD_DEFAULT);
-    $rows = regClient($email, $displayName, $hashedPassword);
-    if ($rows !== 1) {
-        return null;
-    }
-    $client = getClient($email);
+    $existing = getClient($email);
+    $client = $existing ?: createUserWithRandomPassword($email, $displayName);
     if (!$client) {
         return null;
     }
     array_pop($client);
+    if ($existing && $displayImageUrl !== null && isset($client['displayImageUrl'])) {
+        $client['displayImageUrl'] = $displayImageUrl;
+    }
     return $client;
 }
 

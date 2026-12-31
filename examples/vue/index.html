@@ -48,7 +48,10 @@
       const sep = path.includes('?') ? '&' : '?';
       return fetch(HOST + '/api/v1' + path + sep + 'client=' + encodeURIComponent(CLIENT), {
         method, headers, body: body ? JSON.stringify(body) : undefined
-      }).then(r => r.json()).then(j => { if (j.error) throw new Error(j.error.message); return j; });
+      }).then(r => r.json()).then(j => {
+        if (j.error) { throw new Error(j.error.message); }
+        return j;
+      });
     };
 
     const WriteBox = {

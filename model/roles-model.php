@@ -120,6 +120,20 @@ if (!function_exists('userCan')) {
     }
 }
 
+if (!function_exists('sitesWithAdminRole')) {
+    /** The sites this account moderates or administers; none on a database from before roles existed. */
+    function sitesWithAdminRole($userId)
+    {
+        try {
+            $stmt = acmeConnect()->prepare("SELECT c.id, c.name, r.role FROM user_client_roles r JOIN clients c ON c.id = r.clientId WHERE r.userId = :uid AND r.role IN ('moderator','admin') ORDER BY c.name");
+            $stmt->execute(array(':uid' => $userId));
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {
+            return array();
+        }
+    }
+}
+
 if (!function_exists('adminSites')) {
     /**
      * The sites whose admin pages this account opens because of a role there,
@@ -133,16 +147,7 @@ if (!function_exists('adminSites')) {
         if (!is_array($user) || empty($user['id'])) {
             return array();
         }
-        if (userCan($user, null, 'moderator')) {
-            return null;
-        }
-        try {
-            $stmt = acmeConnect()->prepare("SELECT c.id, c.name, r.role FROM user_client_roles r JOIN clients c ON c.id = r.clientId WHERE r.userId = :uid AND r.role IN ('moderator','admin') ORDER BY c.name");
-            $stmt->execute(array(':uid' => $user['id']));
-            return $stmt->fetchAll(PDO::FETCH_ASSOC);
-        } catch (Exception $e) {
-            return array(); // a database from before roles existed
-        }
+        return userCan($user, null, 'moderator') ? null : sitesWithAdminRole($user['id']);
     }
 }
 
@@ -165,6 +170,20 @@ if (!function_exists('adminActionRole')) {
     }
 }
 
+if (!function_exists('hasRoleAboveUser')) {
+    /** Whether this account has a role above plain user on any site. */
+    function hasRoleAboveUser($userId)
+    {
+        try {
+            $stmt = acmeConnect()->prepare("SELECT COUNT(*) FROM user_client_roles WHERE userId = :uid AND role <> 'user'");
+            $stmt->execute(array(':uid' => $userId));
+            return (int) $stmt->fetchColumn() > 0;
+        } catch (Exception $e) {
+            return false;
+        }
+    }
+}
+
 if (!function_exists('userSeesVersion')) {
     /**
      * Whether someone may see which version runs: anyone with a role above plain
@@ -175,16 +194,7 @@ if (!function_exists('userSeesVersion')) {
         if (!is_array($user) || empty($user['id'])) {
             return false;
         }
-        if (userCan($user, null, 'author')) {
-            return true;
-        }
-        try {
-            $stmt = acmeConnect()->prepare("SELECT COUNT(*) FROM user_client_roles WHERE userId = :uid AND role <> 'user'");
-            $stmt->execute(array(':uid' => $user['id']));
-            return (int) $stmt->fetchColumn() > 0;
-        } catch (Exception $e) {
-            return false;
-        }
+        return userCan($user, null, 'author') || hasRoleAboveUser($user['id']);
     }
 }
 

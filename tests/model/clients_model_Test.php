@@ -158,4 +158,24 @@ class clients_model_Test extends TestCase
 
         $this->assertSame('default', resolveClientFromRequest()['slug']);
     }
+
+    /** The key wins over the slug, the slug header over ?client=, and both over the origin. */
+    public function testResolveClientBySlugAndOrder()
+    {
+        $_SERVER['HTTP_ORIGIN'] = 'https://b.example';
+        $_GET['client'] = ' ' . $this->clientA['slug'] . '! ';
+        try {
+            $this->assertSame($this->clientA['id'], resolveClientFromRequest()['id']);
+            $_SERVER['HTTP_X_CLIENT_SLUG'] = $this->clientB['slug'];
+            $this->assertSame($this->clientB['id'], resolveClientFromRequest()['id']);
+            $_SERVER['HTTP_X_CLIENT_KEY'] = $this->clientA['apiKey'];
+            $this->assertSame($this->clientA['id'], resolveClientFromRequest()['id']);
+            $_SERVER['HTTP_X_CLIENT_KEY'] = 'no such key';
+            $_SERVER['HTTP_X_CLIENT_SLUG'] = 'no-such-slug';
+            $_SERVER['HTTP_ORIGIN'] = 'https://a.example.invalid';
+            $this->assertSame('default', resolveClientFromRequest()['slug']);
+        } finally {
+            unset($_SERVER['HTTP_ORIGIN'], $_SERVER['HTTP_X_CLIENT_SLUG'], $_SERVER['HTTP_X_CLIENT_KEY'], $_GET['client']);
+        }
+    }
 }
