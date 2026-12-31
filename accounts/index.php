@@ -134,6 +134,9 @@ if ($action === 'oauth_callback') {
     if (empty($userInfo['email'])) {
         $ssoFail($label . ' did not give a verified email address.');
     }
+    if (recordsFull() && !getClient($userInfo['email'])) {
+        $ssoFail(recordsFullMessage());
+    }
     $clientData = findOrCreateUserByEmail(
         $userInfo['email'],
         $userInfo['name'],
@@ -180,6 +183,11 @@ switch ($action) {
             http_response_code(429);
             header('Retry-After: ' . $hit['retry_after']);
             $_SESSION['message'] = '<p class="error">Too many new accounts from your network. Try again later.</p>';
+            include '../view/registration.php';
+            exit;
+        }
+        if ($complete && recordsFull()) {
+            $_SESSION['message'] = '<p class="error">' . recordsFullMessage() . '</p>';
             include '../view/registration.php';
             exit;
         }

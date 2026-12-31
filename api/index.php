@@ -733,6 +733,10 @@ if ($matched['handler'] === null) {
     }
     api_error(405, 'method_not_allowed', 'Method not allowed for this endpoint.');
 }
+// Signing in and moderating add nothing, so they go on when the site is full.
+if ($method === 'POST' && !preg_match('#^/v1/(auth/(login|refresh)|moderation/bulk|comments/[^/]+/(approve|reject))/?$#', $path) && recordsFull()) {
+    api_error(403, 'site_full', recordsFullMessage());
+}
 try {
     call_user_func($matched['handler'], $matched['params']);
 } catch (\Throwable $e) {

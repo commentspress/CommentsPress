@@ -38,6 +38,25 @@ class configuration_modelTest extends TestCase
         $this->assertFalse(getConfigData('no_such_setting'));
     }
 
+    public function testRecordsFull()
+    {
+        $db = acmeConnect();
+        $this->assertFalse(recordsFull());
+        $total = 0;
+        foreach (array('users', 'pages', 'comments', 'commentVotes', 'flaggedComment', 'contactForms', 'threads', 'conversations', 'clients', 'user_client_roles') as $table) {
+            $total += (int) $db->query('SELECT COUNT(*) FROM ' . $table)->fetchColumn();
+        }
+        // One request can add three.
+        setConfigValue('max_records', (string) ($total + 3));
+        $room = recordsFull();
+        setConfigValue('max_records', (string) ($total + 2));
+        $full = recordsFull();
+        $db->exec("DELETE FROM configuration WHERE name = 'max_records'");
+        settingsChanged();
+        $this->assertFalse($room);
+        $this->assertTrue($full);
+    }
+
     public function testEveryChangeOfACommentIsMarked()
     {
         $page = getPageStatus('test');

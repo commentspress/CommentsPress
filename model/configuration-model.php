@@ -83,6 +83,31 @@ function settingsChanged()
 }
 
 /**
+ * Whether the site holds as many records as the setting max_records allows. The
+ * public demo has one, so visitors cannot fill its database. Everything they can
+ * add counts. Without the setting there is no limit.
+ */
+function recordsFull()
+{
+    $row = getConfigData('max_records');
+    $max = $row && ctype_digit((string) $row['data']) ? (int) $row['data'] : 0;
+    if ($max === 0) {
+        return false;
+    }
+    $counts = array_map(function ($table) {
+        return '(SELECT COUNT(*) FROM ' . $table . ')';
+    }, array('users', 'pages', 'comments', 'commentVotes', 'flaggedComment', 'contactForms', 'threads', 'conversations', 'clients', 'user_client_roles'));
+    // A guest's first comment on a new page adds three: the guest, the page and the comment.
+    return (int) acmeConnect()->query('SELECT ' . implode(' + ', $counts))->fetchColumn() > $max - 3;
+}
+
+/** What to tell someone when recordsFull(). */
+function recordsFullMessage()
+{
+    return 'This site is full, so nothing can be added.' . (defined('DEMO') && DEMO ? ' The demo is emptied every night.' : '');
+}
+
+/**
  * Call this after changing anything a list of comments shows. Lists are stored
  * under this mark. It is in the database, so it counts for every server and
  * whether or not the cache can be reached.
