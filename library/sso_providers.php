@@ -166,11 +166,7 @@ if (!function_exists('sso_extract_field')) {
         }
         $node = $data;
         foreach (explode('.', (string) $path) as $seg) {
-            if (is_array($node) && array_key_exists($seg, $node)) {
-                $node = $node[$seg];
-            } else {
-                return '';
-            }
+            $node = is_array($node) && array_key_exists($seg, $node) ? $node[$seg] : '';
         }
         return is_string($node) ? trim($node) : '';
     }

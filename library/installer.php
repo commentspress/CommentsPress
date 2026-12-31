@@ -193,6 +193,27 @@ if (!function_exists('installer_password_ok')) {
     }
 }
 
+if (!function_exists('installer_validate_server')) {
+    /** The MySQL and Postgres part of installer_validate(); $get gives a trimmed form value by name. */
+    function installer_validate_server(callable $get)
+    {
+        $errors = array();
+        if ($get('db_name') === '' || strpbrk($get('db_name'), ";'\"` ") !== false) {
+            $errors['db_name'] = 'Enter the database name, without spaces, quotes or semicolons.';
+        }
+        if ($get('db_username') === '') {
+            $errors['db_username'] = 'Enter the database username.';
+        }
+        if ($get('db_server') !== '' && strpbrk($get('db_server'), "; ") !== false) {
+            $errors['db_server'] = 'The database host cannot contain spaces or semicolons.';
+        }
+        if ($get('db_port') !== '' && !ctype_digit($get('db_port'))) {
+            $errors['db_port'] = 'The database port is a number.';
+        }
+        return $errors;
+    }
+}
+
 if (!function_exists('installer_validate_database')) {
     /** The database part of installer_validate(). */
     function installer_validate_database(array $in)
@@ -207,18 +228,7 @@ if (!function_exists('installer_validate_database')) {
                 $errors['db_sqlite_path'] = 'Enter where the SQLite file should be kept.';
             }
         } else {
-            if ($get('db_name') === '' || strpbrk($get('db_name'), ";'\"` ") !== false) {
-                $errors['db_name'] = 'Enter the database name, without spaces, quotes or semicolons.';
-            }
-            if ($get('db_username') === '') {
-                $errors['db_username'] = 'Enter the database username.';
-            }
-            if ($get('db_server') !== '' && strpbrk($get('db_server'), "; ") !== false) {
-                $errors['db_server'] = 'The database host cannot contain spaces or semicolons.';
-            }
-            if ($get('db_port') !== '' && !ctype_digit($get('db_port'))) {
-                $errors['db_port'] = 'The database port is a number.';
-            }
+            $errors = installer_validate_server($get);
         }
         return $errors;
     }

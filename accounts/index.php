@@ -307,7 +307,7 @@ switch ($action) {
         }
         if (DEMO) {
             $_SESSION['message'] = '<p class="error">Accounts cannot be changed on the demo.</p>';
-            include '../view/client-update.php';
+            include_once '../view/client-update.php';
             exit;
         }
         // only allow display name update
@@ -352,7 +352,7 @@ switch ($action) {
         }
         if (DEMO) {
             $_SESSION['message'] = '<p class="error">Accounts cannot be changed on the demo.</p>';
-            include '../view/client-update.php';
+            include_once '../view/client-update.php';
             exit;
         }
         $clientPassword = (string) filter_input(INPUT_POST, 'clientPassword');

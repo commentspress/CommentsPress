@@ -95,10 +95,7 @@ if (!function_exists('chatbot_webhook_reply')) {
             $httpFn = 'chatbot_http_post_json';
         }
         $raw = $httpFn($url, $body);
-        if (!is_string($raw) || $raw === '') {
-            return null;
-        }
-        $data = json_decode($raw, true);
+        $data = is_string($raw) ? json_decode($raw, true) : null;
         if (is_array($data) && isset($data['reply']) && is_string($data['reply']) && $data['reply'] !== '') {
             return $data['reply'];
         }

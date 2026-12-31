@@ -34,10 +34,7 @@ if (!function_exists('cp_base_from')) {
             return '/';
         }
         $folder = trim(substr($scriptName, 0, -strlen($inside)), '/');
-        if ($folder === '') {
-            return '/';
-        }
-        return '/' . implode('/', array_map('rawurlencode', explode('/', $folder))) . '/';
+        return $folder === '' ? '/' : '/' . implode('/', array_map('rawurlencode', explode('/', $folder))) . '/';
     }
 }
 

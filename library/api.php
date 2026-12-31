@@ -282,9 +282,6 @@ if (!function_exists('cp_decode_refresh')) {
         } catch (\Throwable $e) {
             return null;
         }
-        if (!isset($payload['typ']) || $payload['typ'] !== 'refresh') {
-            return null;
-        }
-        return $payload;
+        return isset($payload['typ']) && $payload['typ'] === 'refresh' ? $payload : null;
     }
 }
