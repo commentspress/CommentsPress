@@ -57,7 +57,7 @@ if (!function_exists('embed_theme_from_client')) {
 if (!function_exists('embed_sanitize_custom_css')) {
     /**
      * Neutralize anything that could break out of a <style> element or inject
-     * script/behavior. We keep it conservative: no angle brackets, no
+     * script/behavior. We keep it conservative: no < (> is a child selector), no
      * javascript:/expression()/@import/behaviors, no CSS comments hiding those.
      * Repeats until nothing changes, because removing one match can join the text
      * around it into another (@im@importport).
@@ -68,7 +68,7 @@ if (!function_exists('embed_sanitize_custom_css')) {
         do {
             $before = $css;
             $css = preg_replace('#/\*.*?\*/#s', '', $css);
-            $css = str_replace(array('<', '>'), '', $css);
+            $css = str_replace('<', '', $css);
             $css = str_ireplace('@import', '', $css);
             $css = preg_replace(array('/javascript\s*:/i', '/expression\s*\(/i', '/behaviou?r\s*:/i'), '', $css);
         } while ($css !== $before);
@@ -96,11 +96,13 @@ if (!function_exists('embed_build_css')) {
     /**
      * Render a theme array into CSS: custom properties on :root, an avatar-shape
      * rule, an optional dark-mode block, and the sanitized custom CSS appended.
+     * What the site chose comes after the CSS for all sites, so it wins.
      *
-     * @param array $theme
+     * @param array  $theme
+     * @param string $global CSS for all sites
      * @return string
      */
-    function embed_build_css(array $theme)
+    function embed_build_css(array $theme, $global = '')
     {
         $t = array_merge(embed_default_theme(), $theme);
         $v = 'embed_css_safe_value';
@@ -137,7 +139,68 @@ if (!function_exists('embed_build_css')) {
         }
 
         $custom = embed_sanitize_custom_css($t['customCss']);
+        $global = embed_sanitize_custom_css($global);
+        if ($global !== '') {
+            $own = '';
+            foreach (array('colorBg' => 'bg', 'colorText' => 'text', 'colorAccent' => 'accent') as $token => $name) {
+                if ($t[$token] !== embed_default_theme()[$token]) {
+                    $own .= '--cp-' . $name . ':' . $v($t[$token]) . ';';
+                }
+            }
+            $base .= "\n/* all sites */\n" . $global . "\n" . ($own !== '' ? ':root{' . $own . '}' : '');
+        }
         return $vars . $base . $dark . ($custom !== '' ? "\n/* custom */\n" . $custom : '');
+    }
+}
+
+if (!function_exists('embed_client_css')) {
+    /** All the CSS of one site's comments and chat. */
+    function embed_client_css($client)
+    {
+        $row = getConfigData('customCss');
+        return embed_build_css(embed_theme_from_client($client), $row ? $row['data'] : '');
+    }
+}
+
+if (!function_exists('embed_page_css')) {
+    /**
+     * The stylesheet a website gives its own comments, or ''. A page's CSS does
+     * not reach into the frame, so data-css names a file to load there. It has
+     * to come from the website the frame is on, and that has to be allowed.
+     *
+     * @param string      $url      absolute address
+     * @param string      $referrer address of the page around the frame
+     * @param array|false $client
+     * @param string      $global
+     * @return string
+     */
+    function embed_page_css($url, $referrer, $client, $global = '*')
+    {
+        $origin = function ($address) {
+            return preg_match('#^https?://[a-z0-9.-]+(:\d+)?(?=/|$)#i', (string) $address, $found) ? strtolower($found[0]) : '';
+        };
+        $from = $origin($url);
+        return $from !== '' && $from === $origin($referrer) && embed_origin_allowed($client, $from, $global) ? $url : '';
+    }
+}
+
+if (!function_exists('embed_stylesheets')) {
+    /** The link tags of a widget page. The mark in the address makes a changed style show at once. */
+    function embed_stylesheets($client, $slug)
+    {
+        $files = array(cp_url('embed/theme.css.php?client=') . urlencode($slug) . '&v=' . substr(md5(embed_client_css($client)), 0, 8));
+        $own = embed_page_css(
+            isset($_GET['css']) && is_string($_GET['css']) ? $_GET['css'] : '',
+            isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : '',
+            $client,
+            allowedWebsites()
+        );
+        if ($own !== '') {
+            $files[] = $own;
+        }
+        foreach ($files as $file) {
+            echo '<link rel="stylesheet" href="' . htmlspecialchars($file, ENT_QUOTES) . '">' . "\n";
+        }
     }
 }
 

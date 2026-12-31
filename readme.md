@@ -397,7 +397,12 @@ Drop comments onto any page with a one-line loader (Disqus-style):
 custom properties built from the client's theme settings (accent/background/text
 colors, light/dark/auto mode, avatar shape) plus a sanitized **custom CSS**
 field. Configure these under **Admin → Sites**; each site has
-its embed code and a **Preview** link.
+its embed code and a **Preview** link. CSS for all sites together is under
+**Admin → Settings**, **Look of the comments**. What one site chose wins over it.
+
+The comments are in a frame, so the CSS of your page does not reach them. Add
+`data-css="/comments.css"` to the script to load a stylesheet of your website
+inside the frame. It has to be on the same website as the page.
 
 **Chat widget:** add `data-widget="chat"` to the loader script to embed a chat
 box (served by `/embed/chat.php`) instead of comments. Configure the bot per

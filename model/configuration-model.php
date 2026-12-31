@@ -18,7 +18,7 @@ function isSecretConfig($name)
 /** Whether a setting has its own form, with checks the list of all settings does not make. */
 function isManagedConfig($name)
 {
-    return $name === 'comments_version' || strpos((string) $name, 'cache_') === 0;
+    return $name === 'comments_version' || $name === 'customCss' || strpos((string) $name, 'cache_') === 0;
 }
 
 function updateConfig($input)

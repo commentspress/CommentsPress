@@ -58,6 +58,17 @@ page_start('Settings', 'updateConfig');
   <div class="actions"><button type="submit" class="btn">Save</button></div>
 </form>
 <form class="card" action="<?php echo cp_url('cp-manage/'); ?>" method="post">
+  <input type="hidden" name="action" value="saveCss">
+  <h2>Look of the comments</h2>
+  <p>CSS for the comments and chat of all sites. The colours and CSS of one site, under <a href="<?php echo cp_url('cp-manage/?action=clients'); ?>">Sites</a>, win over it.</p>
+  <div class="form-block">
+    <label for="all-css">CSS for all sites</label>
+    <textarea id="all-css" name="customCss" rows="6" spellcheck="false" aria-describedby="all-css-hint" placeholder=":root { --cp-accent: #b91c1c; }"><?php echo cp_e($mail('customCss')); ?></textarea>
+    <p class="hint" id="all-css-hint">Classes: .cp-comment, .cp-children, .cp-btn, .cp-input, .cp-muted, .cp-msg. Variables: --cp-accent, --cp-bg, --cp-text, --cp-muted, --cp-border, --cp-font, --cp-radius.</p>
+  </div>
+  <div class="actions"><button type="submit" class="btn">Save</button></div>
+</form>
+<form class="card" action="<?php echo cp_url('cp-manage/'); ?>" method="post">
   <input type="hidden" name="action" value="saveApiDocs">
   <h2>API documentation</h2>
   <p>A page at <a href="<?php echo cp_url('docs/'); ?>"><?php echo cp_e(cp_url('docs/')); ?></a> where people with an account can read about the API and try it. The API itself works either way.</p>

@@ -70,7 +70,7 @@ $cfg = array(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Comments</title>
-<link rel="stylesheet" href="<?php echo cp_url('embed/theme.css.php?client='); ?><?php echo htmlspecialchars(urlencode($clientSlug)); ?>">
+<?php embed_stylesheets($client, $clientSlug); ?>
 </head>
 <body>
 <div id="cp-root">
@@ -237,7 +237,7 @@ $cfg = array(
       if (CFG.anonymous) { html += '<span class="cp-muted">Comment as a guest, or sign in:</span> '; }
       html += '<button class="cp-btn cp-login" data-provider="">' + (CFG.anonymous ? 'Sign in' : 'Sign in to comment') + '</button> ';
       CFG.providers.forEach(function (p) {
-        html += '<button class="cp-btn cp-login" data-provider="' + esc(p.id) + '">' + esc(p.label) + '</button> ';
+        html += '<button class="cp-btn cp-login" data-provider="' + esc(p.id) + '">Sign in with ' + esc(p.label) + '</button> ';
       });
       a.innerHTML = html;
       Array.prototype.forEach.call(a.querySelectorAll('.cp-login'), function (btn) {

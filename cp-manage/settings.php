@@ -68,6 +68,10 @@ switch ($action) {
         setConfigValue('allowedOrigins', $websites);
         admin_done($websites === '*' ? 'Any website may use CommentsPress, unless its site has its own list.' : 'Only these websites may use CommentsPress: ' . $websites . '.', 'updateConfig');
         break;
+    case 'saveCss':
+        setConfigValue('customCss', trim((string) filter_input(INPUT_POST, 'customCss')));
+        admin_done('The CSS for all sites is saved.', 'updateConfig');
+        break;
     case 'saveLimits':
         $proxies = clean_proxies(filter_input(INPUT_POST, 'trusted_proxies'));
         if ($proxies === false) {

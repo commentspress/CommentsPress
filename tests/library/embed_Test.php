@@ -64,10 +64,9 @@ class embed_Test extends TestCase
     {
         $evil = '</style><script>alert(1)</script> .ok{color:green}';
         $out = embed_sanitize_custom_css($evil);
-        // Removing angle brackets is the key defense: nothing can break out of
+        // Removing < is the key defense: nothing can break out of
         // the <style> element or form a <script> tag. Residual inert text is fine.
         $this->assertStringNotContainsString('<', $out);
-        $this->assertStringNotContainsString('>', $out);
         $this->assertStringContainsString('.ok{color:green}', $out);
     }
 
@@ -99,6 +98,34 @@ class embed_Test extends TestCase
         $css = embed_build_css(array('customCss' => '</style>.hax{}'));
         $this->assertStringNotContainsString('</style>', $css);
         $this->assertStringContainsString('.hax{}', $css);
+    }
+
+    public function testChildSelectorsStayWhole()
+    {
+        $this->assertSame('.cp-comment > div{color:red}', embed_sanitize_custom_css('.cp-comment > div{color:red}'));
+    }
+
+    public function testOneSiteWinsOverTheCssForAll()
+    {
+        $css = embed_build_css(array('colorAccent' => '#123456', 'customCss' => '.own{}'), ':root{--cp-accent:red}</style>');
+        $this->assertStringNotContainsString('<', $css);
+        $this->assertGreaterThan(strpos($css, '--cp-accent:red'), strrpos($css, '--cp-accent:#123456'));
+        $this->assertGreaterThan(strpos($css, '--cp-accent:red'), strpos($css, '.own{}'));
+        $this->assertSame(1, substr_count(embed_build_css(array(), '.x{}'), '--cp-accent:'), 'a site that chose nothing does not undo it');
+    }
+
+    public function testAWebsiteCanOnlyStyleItsOwnFrame()
+    {
+        $any = array('allowedOrigins' => '*');
+        $css = 'https://a.com/comments.css';
+        $this->assertSame($css, embed_page_css($css, 'https://a.com/', $any));
+        $this->assertSame($css, embed_page_css($css, 'https://A.com', $any));
+        $this->assertSame('', embed_page_css($css, 'https://evil.com/', $any));
+        $this->assertSame('', embed_page_css($css, '', $any));
+        $this->assertSame('', embed_page_css($css, 'https://a.com/', $any, 'https://b.com'));
+        $this->assertSame('', embed_page_css('javascript:alert(1)', 'https://a.com/', $any));
+        $this->assertSame('', embed_page_css('https://a.com@evil.com/x.css', 'https://a.com/', $any));
+        $this->assertSame('', embed_page_css('https://a.com.evil.com/x.css', 'https://a.com/', $any));
     }
 
     public function testCssSafeValueStripsBracesAndSemicolons()
