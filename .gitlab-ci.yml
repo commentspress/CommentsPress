@@ -97,7 +97,7 @@ sqlite-php8:
     DB_SQLITE_PATH: "$CI_PROJECT_DIR/ci.sqlite"
   before_script:
     - bash scripts/linux/aptInstall.sh git unzip libmemcached-dev zlib1g-dev libssl-dev
-    - pecl install redis apcu && yes '' | pecl install memcached
+    - pecl install redis apcu && printf '\n%.0s' $(seq 12) | pecl install memcached
     - docker-php-ext-enable redis apcu memcached && echo 'apc.enable_cli=1' > /usr/local/etc/php/conf.d/apcu-cli.ini
     - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
     - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
