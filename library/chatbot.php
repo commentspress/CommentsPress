@@ -117,7 +117,6 @@ if (!function_exists('chatbot_http_post_json')) {
         curl_setopt($ch, CURLOPT_USERAGENT, 'CommentsPress');
         $res = curl_exec($ch);
         $err = curl_error($ch);
-        curl_close($ch);
         if ($err || !is_string($res)) {
             return null;
         }

@@ -6,7 +6,7 @@ install method fits your environment.
 
 ## Requirements
 
-- **PHP ≥ 7.4** (tested through 8.2)
+- **PHP ≥ 7.4** (tested through 8.5)
 - A database: **MySQL/MariaDB**, **PostgreSQL**, or **SQLite**
 - The matching PDO extension (`pdo_mysql`, `pdo_pgsql`, or `pdo_sqlite`)
 - About 2 MB of disk space, plus the database
