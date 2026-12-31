@@ -33,7 +33,8 @@ if ($pending || $oldFiles) { ?>
     <h2>Finish the upgrade</h2>
     <?php if ($pending) { ?>
     <p>This version of CommentsPress brings <?php echo count($pending); ?> database change<?php echo count($pending) === 1 ? '' : 's'; ?>. Back up the database first.</p>
-    <?php } if ($oldFiles) { ?>
+    <?php }
+    if ($oldFiles) { ?>
     <p>Pages of the version before are still on the server and are no longer needed. They will be deleted: <?php echo htmlspecialchars(implode(', ', $oldFiles)); ?>.</p>
     <?php } ?>
     <button type="submit" class="btn">Finish the upgrade</button>

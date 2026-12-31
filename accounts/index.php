@@ -64,6 +64,16 @@ if ($action === 'oauth_start') {
     $ssoClient = ($clientSlug && function_exists('getClientBySlug')) ? getClientBySlug($clientSlug) : null;
     $popup = filter_input(INPUT_GET, 'mode', FILTER_SANITIZE_SPECIAL_CHARS) === 'popup';
 
+    // An install can have two addresses. Start on the one the provider returns to, once.
+    $ssoConfig = ssoNormalizeConfig($provider, ssoGetConfig($provider, null, $ssoClient));
+    if ($ssoConfig['client_id'] !== '' && !ssoRedirectIsHere($ssoConfig['redirect_uri']) && filter_input(INPUT_GET, 'moved') === null) {
+        $start = strtok($ssoConfig['redirect_uri'], '?');
+        if ($start) {
+            cp_redirect($start . '?' . http_build_query(array('action' => 'oauth_start', 'provider' => $provider, 'client' => (string) $clientSlug, 'mode' => $popup ? 'popup' : '', 'moved' => 1)));
+            exit;
+        }
+    }
+
     $state = bin2hex(random_bytes(16));
     $_SESSION['oauth_state'] = $state;
     $_SESSION['oauth_provider'] = $provider;
@@ -98,6 +108,9 @@ if ($action === 'oauth_callback') {
         exit;
     };
 
+    if (filter_input(INPUT_GET, 'error') === 'access_denied') {
+        $ssoFail('The sign-in was cancelled.');
+    }
     if (!sso_provider_exists($provider) || $state === null || $state === '' || $code === null || $code === '') {
         $ssoFail('Invalid OAuth callback.');
     }
@@ -105,13 +118,24 @@ if ($action === 'oauth_callback') {
         $ssoFail('Invalid state. Please try again.');
     }
     unset($_SESSION['oauth_state'], $_SESSION['oauth_provider'], $_SESSION['oauth_mode'], $_SESSION['oauth_client_slug']);
+    $label = sso_provider_def($provider)['label'];
     $tokenResult = ssoExchangeCodeForToken($provider, $code, $state, null, $ssoClient);
     if (!is_array($tokenResult) || !isset($tokenResult['access_token'])) {
-        $ssoFail(isset($tokenResult['error']) ? $tokenResult['error'] : 'Token exchange failed');
+        error_log('CommentsPress sign-in with ' . $provider . ': ' . $tokenResult['error']);
+        $ssoFail(!empty($tokenResult['unreachable'])
+            ? 'This site cannot connect to ' . $label . ', so signing in with it does not work. Please sign in another way.'
+            : $label . ' did not accept the sign-in. Please try again or sign in another way.');
     }
     $userInfo = ssoGetUserInfo($provider, $tokenResult['access_token'], null, $ssoClient, $tokenResult['id_token']);
-    if (!$userInfo || empty($userInfo['email'])) {
-        $ssoFail('The provider did not give a verified email address.');
+    if (!$userInfo) {
+        error_log('CommentsPress sign-in with ' . $provider . ': no user info');
+        $ssoFail($label . ' did not send your details. Please try again or sign in another way.');
+    }
+    if (empty($userInfo['email'])) {
+        $ssoFail($label . ' did not give a verified email address.');
+    }
+    if (recordsFull() && !getClient($userInfo['email'])) {
+        $ssoFail(recordsFullMessage());
     }
     $clientData = findOrCreateUserByEmail(
         $userInfo['email'],
@@ -152,7 +176,22 @@ switch ($action) {
         $clientEmail = checkEmail($clientEmail);
         $checkPassword = checkPassword($clientPassword);
 
-        $existingEmail = checkExistingEmail($clientEmail);
+        $complete = !empty($clientDisplayName) && !empty($clientEmail) && !empty($checkPassword);
+        // Before the address is looked up, or this form would tell who has an account.
+        $hit = $complete ? rate_limit_hit('register') : null;
+        if ($hit && !$hit['allowed']) {
+            http_response_code(429);
+            header('Retry-After: ' . $hit['retry_after']);
+            $_SESSION['message'] = '<p class="error">Too many new accounts from your network. Try again later.</p>';
+            include '../view/registration.php';
+            exit;
+        }
+        if ($complete && recordsFull()) {
+            $_SESSION['message'] = '<p class="error">' . recordsFullMessage() . '</p>';
+            include '../view/registration.php';
+            exit;
+        }
+        $existingEmail = $complete && checkExistingEmail($clientEmail);
 
         // Check for existing email address in the table
         if ($existingEmail) {
@@ -160,7 +199,7 @@ switch ($action) {
             include '../view/login.php';
             exit;
         }
-        if (empty($clientDisplayName) || empty($clientEmail) || empty($checkPassword)) {
+        if (!$complete) {
             $_SESSION['message'] = '<p class="error">Fill in every field. The password needs 8 characters with an upper-case letter, a lower-case letter, a number and a symbol.</p>';
             include '../view/registration.php';
             exit;
@@ -215,9 +254,9 @@ switch ($action) {
             exit;
         }
         // A valid password exists, proceed with the login process
-        $attempts = rate_limit_default_store();
-        $ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '';
-        $wait = login_wait($attempts, $clientEmail, $ip);
+        $attempts = cache_store();
+        $ip = visitor_address();
+        $wait = login_attempt($attempts, $clientEmail, $ip);
         if ($wait > 0) {
             http_response_code(429);
             header('Retry-After: ' . $wait);
@@ -233,7 +272,6 @@ switch ($action) {
         // If the hashes don't match create an error
         // and return to the login view
         if (!$hashCheck) {
-            login_failed($attempts, $clientEmail, $ip);
             $_SESSION['message'] = '<p class="error">That email and password do not match an account.</p>';
             include '../view/login.php';
             exit;
@@ -264,7 +302,7 @@ switch ($action) {
             include '../view/password-reset.php';
             exit;
         }
-        if (!password_reset_allowed(rate_limit_default_store(), $clientEmail, isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '')) {
+        if (!password_reset_allowed(cache_store(), $clientEmail, visitor_address())) {
             http_response_code(429);
             $_SESSION['message'] = '<p class="error">Too many requests. Try again in an hour.</p>';
             include '../view/password-reset.php';
@@ -291,7 +329,7 @@ switch ($action) {
             $clientPassword = (string) filter_input(INPUT_POST, 'clientPassword');
             if (checkPassword($clientPassword)) {
                 updatePassword(password_hash($clientPassword, PASSWORD_DEFAULT), $clientData['id']);
-                login_succeeded(rate_limit_default_store(), $clientData['email'], isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '');
+                login_forget(cache_store(), $clientData['email'], visitor_address());
                 $_SESSION['message'] = '<p class="notice">Your password is changed. Sign in with the new one.</p>';
                 cp_redirect(cp_url(LOGIN_PAGE));
                 exit;
@@ -307,7 +345,7 @@ switch ($action) {
         }
         if (DEMO) {
             $_SESSION['message'] = '<p class="error">Accounts cannot be changed on the demo.</p>';
-            include '../view/client-update.php';
+            include_once '../view/client-update.php';
             exit;
         }
         // only allow display name update
@@ -352,28 +390,26 @@ switch ($action) {
         }
         if (DEMO) {
             $_SESSION['message'] = '<p class="error">Accounts cannot be changed on the demo.</p>';
-            include '../view/client-update.php';
+            include_once '../view/client-update.php';
             exit;
         }
         $clientPassword = (string) filter_input(INPUT_POST, 'clientPassword');
 
         // An account made through a sign-in provider has no password its owner knows.
         if (empty($_SESSION['viaSso'])) {
-            $attempts = rate_limit_default_store();
-            $ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '';
+            $attempts = cache_store();
+            $ip = visitor_address();
             $clientEmail = $_SESSION['clientData']['email'];
             $stored = getClient($clientEmail);
-            $wait = login_wait($attempts, $clientEmail, $ip);
+            $wait = login_attempt($attempts, $clientEmail, $ip);
             if ($wait > 0 || !passwordMatches((string) filter_input(INPUT_POST, 'currentPassword'), $stored['password'])) {
-                if ($wait === 0) {
-                    login_failed($attempts, $clientEmail, $ip);
-                }
                 $_SESSION['message'] = $wait > 0
                     ? '<p class="error">' . login_wait_message($wait) . '</p>'
                     : '<p class="error">Your current password is not right. The password was not changed.</p>';
                 include '../view/client-update.php';
                 exit;
             }
+            login_succeeded($attempts, $clientEmail, $ip);
         }
 
         // validate

@@ -78,19 +78,27 @@ sqlite:
   coverage: '/Lines:\s*([0-9]+\.[0-9]+)%/'
 
 # The same suite on a current PHP. 7.4 above is the supported floor, and this
-# is what hosts install today.
+# is what hosts install today. It also has Redis, Memcached and APCu, which are
+# optional for the app.
 sqlite-php8:
   <<: *mr_rules
   stage: test
-  image: php:8.3
+  image: php:8.5
   interruptible: true
   resource_group: ci-sqlite-php8
+  services:
+    - redis:7-alpine
+    - memcached:1.6-alpine
   variables:
+    REDIS_SERVER: "redis"
+    MEMCACHED_SERVER: "memcached"
     APP_ENV: "testing"
     DB_DRIVER: "sqlite"
     DB_SQLITE_PATH: "$CI_PROJECT_DIR/ci.sqlite"
   before_script:
-    - bash scripts/linux/aptInstall.sh git unzip
+    - bash scripts/linux/aptInstall.sh git unzip libmemcached-dev zlib1g-dev libssl-dev
+    - pecl install redis apcu && printf '\n%.0s' $(seq 12) | pecl install memcached
+    - docker-php-ext-enable redis apcu memcached && echo 'apc.enable_cli=1' > /usr/local/etc/php/conf.d/apcu-cli.ini
     - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
     - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
     - composer install --prefer-dist --no-interaction --no-progress

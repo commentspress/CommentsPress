@@ -64,13 +64,17 @@ function acmeConnect() {
     if (getenv(\'APP_ENV\') === \'testing\' && isset($GLOBALS[\'acme_test_db\'])) {
         return $GLOBALS[\'acme_test_db\'];
     }
+    static $db = null;
+    if ($db) {
+        return $db;
+    }
     $config = getConnConfig();
     $password = isset($config[\'password\']) ? $config[\'password\'] : \'\';
     $username = isset($config[\'username\']) ? $config[\'username\'] : \'\';
     $dsn = db_build_dsn($config);
     $options = array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION);
     try {
-        return new PDO($dsn, $username, $password, $options);
+        return $db = new PDO($dsn, $username, $password, $options);
     } catch (PDOException $e) {
         if (isset($GLOBALS[\'root\'])) {
             include $GLOBALS[\'root\'] . \'view/500.php\';
@@ -193,14 +197,30 @@ if (!function_exists('installer_password_ok')) {
     }
 }
 
-if (!function_exists('installer_validate')) {
-    /**
-     * Check the install form before anything is touched.
-     *
-     * @param array $in see installer_install()
-     * @return array<string,string> field name => what is wrong
-     */
-    function installer_validate(array $in)
+if (!function_exists('installer_validate_server')) {
+    /** The MySQL and Postgres part of installer_validate(); $get gives a trimmed form value by name. */
+    function installer_validate_server(callable $get)
+    {
+        $errors = array();
+        if ($get('db_name') === '' || strpbrk($get('db_name'), ";'\"` ") !== false) {
+            $errors['db_name'] = 'Enter the database name, without spaces, quotes or semicolons.';
+        }
+        if ($get('db_username') === '') {
+            $errors['db_username'] = 'Enter the database username.';
+        }
+        if ($get('db_server') !== '' && strpbrk($get('db_server'), "; ") !== false) {
+            $errors['db_server'] = 'The database host cannot contain spaces or semicolons.';
+        }
+        if ($get('db_port') !== '' && !ctype_digit($get('db_port'))) {
+            $errors['db_port'] = 'The database port is a number.';
+        }
+        return $errors;
+    }
+}
+
+if (!function_exists('installer_validate_database')) {
+    /** The database part of installer_validate(). */
+    function installer_validate_database(array $in)
     {
         $get = function ($k) use ($in) { return isset($in[$k]) ? trim((string) $in[$k]) : ''; };
         $errors = array();
@@ -212,25 +232,18 @@ if (!function_exists('installer_validate')) {
                 $errors['db_sqlite_path'] = 'Enter where the SQLite file should be kept.';
             }
         } else {
-            if ($get('db_name') === '' || strpbrk($get('db_name'), ";'\"` ") !== false) {
-                $errors['db_name'] = 'Enter the database name, without spaces, quotes or semicolons.';
-            }
-            if ($get('db_username') === '') {
-                $errors['db_username'] = 'Enter the database username.';
-            }
-            if ($get('db_server') !== '' && strpbrk($get('db_server'), "; ") !== false) {
-                $errors['db_server'] = 'The database host cannot contain spaces or semicolons.';
-            }
-            if ($get('db_port') !== '' && !ctype_digit($get('db_port'))) {
-                $errors['db_port'] = 'The database port is a number.';
-            }
+            $errors = installer_validate_server($get);
         }
-        if (!filter_var($get('admin_email'), FILTER_VALIDATE_EMAIL)) {
-            $errors['admin_email'] = 'Enter the email address you will sign in with.';
-        }
-        if (!installer_password_ok(isset($in['admin_password']) ? $in['admin_password'] : '')) {
-            $errors['admin_password'] = 'Use at least 8 characters with an upper-case letter, a lower-case letter, a number and a symbol, and no spaces.';
-        }
+        return $errors;
+    }
+}
+
+if (!function_exists('installer_validate_mail')) {
+    /** The email part of installer_validate(). */
+    function installer_validate_mail(array $in)
+    {
+        $get = function ($k) use ($in) { return isset($in[$k]) ? trim((string) $in[$k]) : ''; };
+        $errors = array();
         $method = $get('mail_method');
         if ($method === 'smtp' && $get('mail_host') === '') {
             $errors['mail_host'] = 'Enter the SMTP server, or turn email off.';
@@ -245,21 +258,53 @@ if (!function_exists('installer_validate')) {
     }
 }
 
+if (!function_exists('installer_validate')) {
+    /**
+     * Check the install form before anything is touched.
+     *
+     * @param array $in see installer_install()
+     * @return array<string,string> field name => what is wrong
+     */
+    function installer_validate(array $in)
+    {
+        $get = function ($k) use ($in) { return isset($in[$k]) ? trim((string) $in[$k]) : ''; };
+        $errors = installer_validate_database($in);
+        if (!filter_var($get('admin_email'), FILTER_VALIDATE_EMAIL)) {
+            $errors['admin_email'] = 'Enter the email address you will sign in with.';
+        }
+        if (!installer_password_ok(isset($in['admin_password']) ? $in['admin_password'] : '')) {
+            $errors['admin_password'] = 'Use at least 8 characters with an upper-case letter, a lower-case letter, a number and a symbol, and no spaces.';
+        }
+        return $errors + installer_validate_mail($in);
+    }
+}
+
 if (!function_exists('installer_db_config')) {
     /** The config/db.php array for a submitted install form. */
     function installer_db_config(array $in)
     {
         $get = function ($k) use ($in) { return isset($in[$k]) ? trim((string) $in[$k]) : ''; };
         $driver = $get('db_driver') ?: 'mysql';
-        $sqlite = $driver === 'sqlite';
+        if ($driver === 'sqlite') {
+            return array(
+                'driver'      => $driver,
+                'server'      => '',
+                'port'        => '',
+                'dbname'      => '',
+                'sqlite_path' => $get('db_sqlite_path'),
+                'username'    => '',
+                'password'    => '',
+            );
+        }
+        $defaultPort = $driver === 'pgsql' ? '5432' : '3306';
         return array(
             'driver'      => $driver,
-            'server'      => $sqlite ? '' : ($get('db_server') ?: 'localhost'),
-            'port'        => $sqlite ? '' : ($get('db_port') ?: ($driver === 'pgsql' ? '5432' : '3306')),
-            'dbname'      => $sqlite ? '' : $get('db_name'),
-            'sqlite_path' => $sqlite ? $get('db_sqlite_path') : '',
-            'username'    => $sqlite ? '' : $get('db_username'),
-            'password'    => $sqlite ? '' : (isset($in['db_password']) ? (string) $in['db_password'] : ''),
+            'server'      => $get('db_server') ?: 'localhost',
+            'port'        => $get('db_port') ?: $defaultPort,
+            'dbname'      => $get('db_name'),
+            'sqlite_path' => '',
+            'username'    => $get('db_username'),
+            'password'    => isset($in['db_password']) ? (string) $in['db_password'] : '',
         );
     }
 }
@@ -366,6 +411,40 @@ if (!function_exists('installer_claim_contact_address')) {
     }
 }
 
+if (!function_exists('installer_save_settings')) {
+    /** Create the admin and store the settings of the install form, with a random secret. */
+    function installer_save_settings($db, array $in)
+    {
+        $get = function ($k) use ($in) { return isset($in[$k]) ? trim((string) $in[$k]) : ''; };
+        installer_create_admin($db, $get('admin_email'), (string) $in['admin_password']);
+        $settings = array(
+            'app_secret'        => bin2hex(random_bytes(32)),
+            'app_mail_method'   => array_key_exists($get('mail_method'), installer_mail_methods()) ? $get('mail_method') : 'disabled',
+            'mail_host'         => $get('mail_host'),
+            'mail_port'         => $get('mail_port') ?: '587',
+            'mail_encryption'   => in_array($get('mail_encryption'), array('tls', 'ssl', 'none'), true) ? $get('mail_encryption') : 'tls',
+            'mail_username'     => $get('mail_username'),
+            'mail_password'     => isset($in['mail_password']) ? (string) $in['mail_password'] : '',
+            'mail_from'         => $get('mail_from'),
+            'mail_reply_to'     => $get('mail_reply_to'),
+            'mail_sendgrid_key' => $get('mail_sendgrid_key'),
+            'installed'         => '1',
+        );
+        foreach ($settings as $name => $value) {
+            installer_upsert_config($db, $name, $value);
+        }
+        installer_seed_defaults($db, array(
+            'manualPages'       => 'false',
+            'moderateComments'  => 'false',
+            'contactFormEmails' => $get('admin_email'),
+            'unlimitedReplies'  => 'false',
+            'facebookToken'     => '',
+            'site_url'          => $get('site_url'),
+        ));
+        installer_claim_contact_address($db, $get('admin_email'));
+    }
+}
+
 if (!function_exists('installer_install')) {
     /**
      * Run a whole install from the web form's values: connect (creating the
@@ -393,7 +472,6 @@ if (!function_exists('installer_install')) {
         if (!is_writable($configDir)) {
             return $fail('config', 'The config folder is not writable by the web server, so the settings cannot be saved.');
         }
-        $get = function ($k) use ($in) { return isset($in[$k]) ? trim((string) $in[$k]) : ''; };
         $cfg = installer_db_config($in);
         try {
             $db = installer_connect($cfg, true);
@@ -415,32 +493,7 @@ if (!function_exists('installer_install')) {
         }
 
         try {
-            installer_create_admin($db, $get('admin_email'), (string) $in['admin_password']);
-            $settings = array(
-                'app_secret'        => bin2hex(random_bytes(32)),
-                'app_mail_method'   => array_key_exists($get('mail_method'), installer_mail_methods()) ? $get('mail_method') : 'disabled',
-                'mail_host'         => $get('mail_host'),
-                'mail_port'         => $get('mail_port') ?: '587',
-                'mail_encryption'   => in_array($get('mail_encryption'), array('tls', 'ssl', 'none'), true) ? $get('mail_encryption') : 'tls',
-                'mail_username'     => $get('mail_username'),
-                'mail_password'     => isset($in['mail_password']) ? (string) $in['mail_password'] : '',
-                'mail_from'         => $get('mail_from'),
-                'mail_reply_to'     => $get('mail_reply_to'),
-                'mail_sendgrid_key' => $get('mail_sendgrid_key'),
-                'installed'         => '1',
-            );
-            foreach ($settings as $name => $value) {
-                installer_upsert_config($db, $name, $value);
-            }
-            installer_seed_defaults($db, array(
-                'manualPages'       => 'false',
-                'moderateComments'  => 'false',
-                'contactFormEmails' => $get('admin_email'),
-                'unlimitedReplies'  => 'false',
-                'facebookToken'     => '',
-                'site_url'          => $get('site_url'),
-            ));
-            installer_claim_contact_address($db, $get('admin_email'));
+            installer_save_settings($db, $in);
         } catch (PDOException $e) {
             return $fail('database', 'Saving the settings failed: ' . $e->getMessage());
         }

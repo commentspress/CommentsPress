@@ -31,6 +31,7 @@ require_once $appRoot . '/library/spam.php';
 require_once $appRoot . '/library/notifications.php';
 require_once $appRoot . '/library/chatbot.php';
 require_once $appRoot . '/library/contact.php';
+require_once $appRoot . '/library/embed.php';
 require_once $appRoot . '/model/reviews-model.php';
 require_once $appRoot . '/model/pages-model.php';
 require_once $appRoot . '/model/accounts-model.php';
@@ -48,15 +49,17 @@ $cpClientId = ($cpClient && isset($cpClient['id'])) ? $cpClient['id'] : null;
 
 // ---- Per-client CORS ----
 $cpOrigin = isset($_SERVER['HTTP_ORIGIN']) ? trim($_SERVER['HTTP_ORIGIN']) : '';
-$cpAllowed = $cpClient && isset($cpClient['allowedOrigins']) ? (string) $cpClient['allowedOrigins'] : Allowed_Origins;
-$cpAllowedList = array_map('trim', explode(',', $cpAllowed));
-if (in_array('*', $cpAllowedList, true)) {
+$cpAllowed = embed_allowed_origins($cpClient ?: array('allowedOrigins' => Allowed_Origins), allowedWebsites());
+if ($cpAllowed === array('*')) {
     header('Access-Control-Allow-Origin: *');
-} elseif ($cpOrigin !== '' && in_array($cpOrigin, $cpAllowedList, true)) {
-    header('Access-Control-Allow-Origin: ' . $cpOrigin);
+} else {
     header('Vary: Origin');
+    if ($cpOrigin !== '' && in_array($cpOrigin, $cpAllowed, true)) {
+        header('Access-Control-Allow-Origin: ' . $cpOrigin);
+    }
 }
 header('Access-Control-Allow-Methods: GET,POST,PATCH,DELETE,OPTIONS');
+header('Access-Control-Expose-Headers: ETag, Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset');
 header('Access-Control-Allow-Headers: Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Client-Key, X-Client-Slug');
 header('Content-type: application/json');
 
@@ -161,6 +164,39 @@ function api_comment_missing()
     api_error(404, 'not_found', "Comment doesn't exist.");
 }
 
+/**
+ * Name this answer for the browser, and end with 304 when the browser already
+ * has it. It has to ask each time, so a new comment shows at once.
+ */
+function api_not_changed(array $answer)
+{
+    $mark = md5(json_encode($answer));
+    header('Cache-Control: private, no-cache');
+    header('Vary: Authorization, X-Client-Key, X-Client-Slug', false);
+    header('ETag: "' . $mark . '"');
+    // Apache adds -gzip to the name when it compresses.
+    if (isset($_SERVER['HTTP_IF_NONE_MATCH']) && strpos($_SERVER['HTTP_IF_NONE_MATCH'], $mark) !== false) {
+        http_response_code(304);
+        exit;
+    }
+}
+
+/** Count one action of the visitor or account, and answer 429 when there were too many. */
+function api_limit($name, $who = null)
+{
+    $hit = rate_limit_hit($name, $who);
+    if ($hit === null) {
+        return;
+    }
+    header('X-RateLimit-Limit: ' . $hit['limit']);
+    header('X-RateLimit-Remaining: ' . $hit['remaining']);
+    header('X-RateLimit-Reset: ' . $hit['reset']);
+    if (!$hit['allowed']) {
+        header('Retry-After: ' . $hit['retry_after']);
+        api_error(429, 'rate_limited', 'Too many requests. Try again in ' . ($hit['retry_after'] > 90 ? ceil($hit['retry_after'] / 60) . ' minutes.' : 'a minute.'));
+    }
+}
+
 $router = new Router();
 
 // ---------------------------------------------------------------------------
@@ -173,16 +209,15 @@ $router->post('/v1/auth/login', function ($params) {
     if (empty($email) || $password === '') {
         api_error(400, 'bad_request', 'Valid email and password are required.');
     }
-    $attempts = rate_limit_default_store();
-    $ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : 'cli';
-    $wait = login_wait($attempts, $email, $ip);
+    $attempts = cache_store();
+    $ip = visitor_address();
+    $wait = login_attempt($attempts, $email, $ip);
     if ($wait > 0) {
         header('Retry-After: ' . $wait);
         api_error(429, 'rate_limited', 'Too many wrong passwords. Try again later.');
     }
     $client = getClient($email);
     if (!$client || !isset($client['id']) || !passwordMatches($password, $client['password'])) {
-        login_failed($attempts, $email, $ip);
         api_error(400, 'invalid_credentials', 'Invalid user or password.');
     }
     login_succeeded($attempts, $email, $ip);
@@ -200,6 +235,7 @@ $router->post('/v1/auth/register', function ($params) {
     if (empty($displayName) || empty($email) || !checkPassword($password)) {
         api_error(400, 'bad_request', 'Valid email, password (8+ chars, mixed case, number, symbol) and display_name are required.');
     }
+    api_limit('register');
     if (checkExistingEmail($email)) {
         api_error(409, 'email_exists', 'That email address already exists.');
     }
@@ -256,9 +292,21 @@ $listComments = function ($params) use ($pageRules, $cpClientId) {
     $userId = $user ? $user['id'] : null;
     $isAdmin = api_is_moderator($user, $cpClientId);
 
-    $pageData = getPageStatus($slug, $cpClientId);
-    $rules = $pageRules($pageData);
-    $tree = getPageComments($slug, $rules['moderateComments'], $userId, $isAdmin, $cpClientId);
+    // Visitors who are not signed in all see the same, so what the database gave is
+    // kept for a minute, or until something in it changes.
+    $stored = 'comments:' . commentsVersion() . ':' . $cpClientId . ':' . $slug;
+    $found = $user ? null : json_decode((string) cache_store()->get($stored), true);
+    if ($found) {
+        list($pageData, $rules, $tree) = $found;
+    } else {
+        $pageData = getPageStatus($slug, $cpClientId);
+        $rules = $pageRules($pageData);
+        $tree = getPageComments($slug, $rules['moderateComments'], $userId, $isAdmin, $cpClientId);
+        // Not for a page nobody commented on: a caller could make up any number of those.
+        if (!$user && isset($pageData['id'])) {
+            cache_store()->set($stored, json_encode(array($pageData, $rules, $tree)), 60);
+        }
+    }
 
     $page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
     $perPage = isset($_GET['per_page']) ? (int) $_GET['per_page'] : 20;
@@ -279,6 +327,9 @@ $listComments = function ($params) use ($pageRules, $cpClientId) {
         'moderate_comments' => $rules['moderateComments'],
         'unlimited_replies' => $rules['unlimitedReplies'],
     );
+    if (!$user) {
+        api_not_changed($envelope);
+    }
     api_send($envelope, 200);
 };
 $router->get('/v1/pages/comments', $listComments);
@@ -299,6 +350,7 @@ $createComment = function ($params) use ($pageRules, $cpClient, $cpClientId) {
     $user = api_current_user(true);
     if ($user) {
         $userId = $user['id'];
+        api_limit('account', $userId);
     } else {
         if (!clientSettingBool($cpClient, 'anonymousComments', false)) {
             api_error(401, 'unauthorized', 'Authentication required to comment.');
@@ -308,6 +360,8 @@ $createComment = function ($params) use ($pageRules, $cpClient, $cpClientId) {
         if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             api_error(400, 'bad_request', 'Anonymous comments require a name and a valid email.');
         }
+        api_limit('guest');
+        api_limit('guest_hour');
         // A guest only types an address, so it never makes them its owner. The
         // site decides whether an account's address may be typed at all; one of
         // an author or above may not.
@@ -554,6 +608,7 @@ $router->get('/v1/chat/config', function () use ($cpClient) {
 });
 
 $router->post('/v1/chat/threads', function () use ($cpClientId) {
+    api_limit('chat');
     $body = api_read_json_body();
     $email = isset($body['email']) ? trim((string) $body['email']) : null;
     $outcome = startThread($cpClientId, $email ?: null);
@@ -585,6 +640,9 @@ $router->post('/v1/chat/threads/{id}/messages', function ($params) use ($cpClien
     // Authenticated moderators posting are recorded as agents.
     $user = api_current_user(true);
     $userId = ($user && api_is_moderator($user, $cpClientId)) ? $user['id'] : null;
+    if ($userId === null) {
+        api_limit('chat');
+    }
 
     $sent = sendMessage($threadId, $message, $userId);
     if (!isset($sent['rowsChanged']) || $sent['rowsChanged'] !== 1) {
@@ -638,6 +696,7 @@ $router->post('/v1/contact', function () use ($cpClient, $cpClientId) {
     if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $message === '') {
         api_error(400, 'bad_request', 'A valid email and a message are required.');
     }
+    api_limit('contact');
     $rows = submitForm($subject, $message, $email, $cpClientId);
     if ($rows >= 1) {
         contact_notify($cpClient, $subject !== '' ? $subject : 'Contact form', $message, $email);
@@ -660,18 +719,9 @@ $router->get('/', $apiRoot);
 $router->get('/v1', $apiRoot);
 
 // ---------------------------------------------------------------------------
-// Rate limiting for writes, then dispatch
+// The limits for everyone, then dispatch
 // ---------------------------------------------------------------------------
-if (in_array($method, array('POST', 'PATCH', 'PUT', 'DELETE'), true)) {
-    $ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : 'cli';
-    $rl = rate_limit_check(rate_limit_default_store(), 'ip:' . $ip, 60, 60);
-    header('X-RateLimit-Limit: ' . $rl['limit']);
-    header('X-RateLimit-Remaining: ' . $rl['remaining']);
-    if (!$rl['allowed']) {
-        header('Retry-After: ' . $rl['retry_after']);
-        api_error(429, 'rate_limited', 'Too many requests. Slow down.');
-    }
-}
+api_limit(in_array($method, array('POST', 'PATCH', 'PUT', 'DELETE'), true) ? 'write' : 'read');
 
 $matched = $router->match($method, $path);
 if ($matched === null) {
@@ -682,6 +732,10 @@ if ($matched['handler'] === null) {
         header('Allow: ' . implode(', ', $matched['allowed']));
     }
     api_error(405, 'method_not_allowed', 'Method not allowed for this endpoint.');
+}
+// Signing in and moderating add nothing, so they go on when the site is full.
+if ($method === 'POST' && !preg_match('#^/v1/(auth/(login|refresh)|moderation/bulk|comments/[^/]+/(approve|reject))/?$#', $path) && recordsFull()) {
+    api_error(403, 'site_full', recordsFullMessage());
 }
 try {
     call_user_func($matched['handler'], $matched['params']);

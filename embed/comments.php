@@ -44,6 +44,9 @@ $providers = array();
 if (function_exists('ssoEnabledProviders')) {
     $defs = sso_providers();
     foreach (ssoEnabledProviders($client) as $pid) {
+        if (!ssoRedirectIsHere(ssoConfigValue('sso_' . $pid . '_redirect_uri', $client))) {
+            continue;
+        }
         $providers[] = array('id' => $pid, 'label' => isset($defs[$pid]['label']) ? $defs[$pid]['label'] : ucfirst($pid));
     }
 }
@@ -67,7 +70,7 @@ $cfg = array(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Comments</title>
-<link rel="stylesheet" href="<?php echo cp_url('embed/theme.css.php?client='); ?><?php echo htmlspecialchars(urlencode($clientSlug)); ?>">
+<?php embed_stylesheets($client, $clientSlug); ?>
 </head>
 <body>
 <div id="cp-root">
@@ -80,7 +83,7 @@ $cfg = array(
     <textarea class="cp-input" id="cp-text" rows="3" placeholder="Add a comment…"></textarea>
     <div style="margin-top:6px;"><button class="cp-btn" id="cp-post">Post comment</button></div>
   </div>
-  <div id="cp-status" class="cp-muted"></div>
+  <div id="cp-status" class="cp-muted" role="status"></div>
   <div id="cp-threads"></div>
 </div>
 <script>
@@ -234,7 +237,7 @@ $cfg = array(
       if (CFG.anonymous) { html += '<span class="cp-muted">Comment as a guest, or sign in:</span> '; }
       html += '<button class="cp-btn cp-login" data-provider="">' + (CFG.anonymous ? 'Sign in' : 'Sign in to comment') + '</button> ';
       CFG.providers.forEach(function (p) {
-        html += '<button class="cp-btn cp-login" data-provider="' + esc(p.id) + '">' + esc(p.label) + '</button> ';
+        html += '<button class="cp-btn cp-login" data-provider="' + esc(p.id) + '">Sign in with ' + esc(p.label) + '</button> ';
       });
       a.innerHTML = html;
       Array.prototype.forEach.call(a.querySelectorAll('.cp-login'), function (btn) {
@@ -248,12 +251,17 @@ $cfg = array(
     var url = provider
       ? CFG.sso + encodeURIComponent(provider) + '&client=' + encodeURIComponent(CFG.client)
       : CFG.login;
-    window.open(url, 'cp_login', 'width=520,height=640');
+    var opened = window.open(url, 'cp_login', 'width=520,height=640');
+    $('cp-status').textContent = opened ? '' : 'Your browser blocked the sign-in window. Allow it for this page and try again.';
   }
 
   window.addEventListener('message', function (ev) {
     if (ev.origin !== location.origin) { return; }
     var d = ev.data;
+    if (d && d.type === 'cp-sso' && !d.ok) {
+      $('cp-status').textContent = d.error || 'The sign-in failed.';
+      postHeight();
+    }
     if (d && d.type === 'cp-sso' && d.ok && d.token) {
       token = d.token;
       try { localStorage.setItem(TOKEN_KEY, token); } catch (x) {}

@@ -2,10 +2,14 @@
 /**
  * Tests for /docs route and OpenAPI spec. No network; file and content checks only.
  */
+require_once __DIR__ . '/AssertMultipleTrait.php';
+
 use PHPUnit\Framework\TestCase;
 
 class DocsRoute_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     private $basePath;
 
     protected function setUp(): void
@@ -25,8 +29,10 @@ class DocsRoute_Test extends TestCase
         ob_start();
         include $specPath;
         $content = ob_get_clean();
-        $this->assertStringContainsString('openapi:', $content);
-        $this->assertStringContainsString('3.0', $content);
+        $this->assertMultiple(
+            fn () => $this->assertStringContainsString('openapi:', $content),
+            fn () => $this->assertStringContainsString('3.0', $content)
+        );
     }
 
     public function testOpenApiSpecContainsPaths()
@@ -35,10 +41,12 @@ class DocsRoute_Test extends TestCase
         ob_start();
         include $specPath;
         $content = ob_get_clean();
-        $this->assertStringContainsString('paths:', $content);
-        $this->assertStringContainsString("\n  /api/v1/pages/{slug}/comments:", $content);
-        $this->assertStringContainsString("\n  /api/v1/auth/login:", $content);
-        $this->assertStringNotContainsString("\n  /comments/:", $content);
+        $this->assertMultiple(
+            fn () => $this->assertStringContainsString('paths:', $content),
+            fn () => $this->assertStringContainsString("\n  /api/v1/pages/{slug}/comments:", $content),
+            fn () => $this->assertStringContainsString("\n  /api/v1/auth/login:", $content),
+            fn () => $this->assertStringNotContainsString("\n  /comments/:", $content)
+        );
     }
 
     public function testDocsIndexFileExists()
@@ -50,7 +58,9 @@ class DocsRoute_Test extends TestCase
     {
         $this->assertStringContainsString('Location: swagger.php', file_get_contents($this->basePath . '/docs/index.php'));
         $content = file_get_contents($this->basePath . '/docs/swagger.php');
-        $this->assertStringContainsString('swagger-ui', $content);
-        $this->assertStringContainsString("url: 'openapi.php'", $content);
+        $this->assertMultiple(
+            fn () => $this->assertStringContainsString('swagger-ui', $content),
+            fn () => $this->assertStringContainsString("url: 'openapi.php'", $content)
+        );
     }
 }

@@ -1,6 +1,7 @@
 <?php
 if (!defined('APP_INIT')) { define('APP_INIT', true); }
 require_once __DIR__ . '/../../library/installer.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -9,6 +10,8 @@ use PHPUnit\Framework\TestCase;
  */
 class installer_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     public function testDbConfigPhpReturnsExpectedArray()
     {
         $php = installer_db_config_php(array(
@@ -17,17 +20,21 @@ class installer_Test extends TestCase
         ));
         $this->assertStringStartsWith('<?php', $php);
         $cfg = eval('?>' . $php);
-        $this->assertSame('pgsql', $cfg['driver']);
-        $this->assertSame('db', $cfg['server']);
-        $this->assertSame('cp', $cfg['dbname']);
-        $this->assertArrayHasKey('sqlite_path', $cfg);
+        $this->assertMultiple(
+            fn () => $this->assertSame('pgsql', $cfg['driver']),
+            fn () => $this->assertSame('db', $cfg['server']),
+            fn () => $this->assertSame('cp', $cfg['dbname']),
+            fn () => $this->assertArrayHasKey('sqlite_path', $cfg)
+        );
     }
 
     public function testDbConfigDefaultsDriverToMysql()
     {
         $cfg = eval('?>' . installer_db_config_php(array('server' => 'x', 'dbname' => 'y')));
-        $this->assertSame('mysql', $cfg['driver']);
-        $this->assertArrayNotHasKey('demo', $cfg, 'a normal install is never a demo');
+        $this->assertMultiple(
+            fn () => $this->assertSame('mysql', $cfg['driver']),
+            fn () => $this->assertArrayNotHasKey('demo', $cfg, 'a normal install is never a demo')
+        );
     }
 
     public function testDbConfigMarksADemo()
@@ -48,16 +55,17 @@ class installer_Test extends TestCase
         $code = 0;
         exec(PHP_BINARY . ' -l ' . escapeshellarg($tmp) . ' 2>&1', $out, $code);
         @unlink($tmp);
-        $this->assertSame(0, $code, 'generated connections.php should be lint-clean: ' . implode("\n", $out));
-
-        $this->assertStringContainsString('db_build_dsn(', $php);        // multi-driver
-        $this->assertStringContainsString('function acmeConnect()', $php);
-        $this->assertStringContainsString('acme_test_db', $php);          // honors test hook
-        $this->assertStringContainsString('function getMailConfig()', $php);
-        $this->assertStringContainsString("library/Core.php", $php, 'the version has to be loaded');
-        $this->assertStringContainsString("'mail_encryption'", $php);
-        $this->assertStringNotContainsString('define(\'SECRET\', ($row', $php, 'no shared fallback secret');
-        $this->assertStringContainsString('random_bytes(32)', $php);
+        $this->assertMultiple(
+            fn () => $this->assertSame(0, $code, 'generated connections.php should be lint-clean: ' . implode("\n", $out)),
+            fn () => $this->assertStringContainsString('db_build_dsn(', $php),        // multi-driver
+            fn () => $this->assertStringContainsString('function acmeConnect()', $php),
+            fn () => $this->assertStringContainsString('acme_test_db', $php),          // honors test hook
+            fn () => $this->assertStringContainsString('function getMailConfig()', $php),
+            fn () => $this->assertStringContainsString("library/Core.php", $php, 'the version has to be loaded'),
+            fn () => $this->assertStringContainsString("'mail_encryption'", $php),
+            fn () => $this->assertStringNotContainsString('define(\'SECRET\', ($row', $php, 'no shared fallback secret'),
+            fn () => $this->assertStringContainsString('random_bytes(32)', $php)
+        );
     }
 
     /** A complete, valid form for a SQLite install into a scratch folder. */
@@ -101,17 +109,21 @@ class installer_Test extends TestCase
         foreach (array('db_name', 'db_username', 'db_port', 'admin_email', 'admin_password', 'mail_host', 'mail_from') as $field) {
             $this->assertArrayHasKey($field, $errors);
         }
-        $this->assertArrayHasKey('mail_sendgrid_key', installer_validate(array('mail_method' => 'sendgrid')));
-        $this->assertArrayHasKey('db_sqlite_path', installer_validate(array('db_driver' => 'sqlite')));
+        $this->assertMultiple(
+            fn () => $this->assertArrayHasKey('mail_sendgrid_key', installer_validate(array('mail_method' => 'sendgrid'))),
+            fn () => $this->assertArrayHasKey('db_sqlite_path', installer_validate(array('db_driver' => 'sqlite')))
+        );
     }
 
     public function testValidateAcceptsAnInstallWithMailOff()
     {
-        $this->assertSame(array(), installer_validate($this->sqliteInput('/tmp')));
-        $this->assertSame(array(), installer_validate(array(
-            'db_driver' => 'mysql', 'db_name' => 'cp', 'db_username' => 'cp', 'db_password' => 'p&ss"word',
-            'admin_email' => 'owner@example.com', 'admin_password' => 'Install&Go!42',
-        )));
+        $this->assertMultiple(
+            fn () => $this->assertSame(array(), installer_validate($this->sqliteInput('/tmp'))),
+            fn () => $this->assertSame(array(), installer_validate(array(
+                'db_driver' => 'mysql', 'db_name' => 'cp', 'db_username' => 'cp', 'db_password' => 'p&ss"word',
+                'admin_email' => 'owner@example.com', 'admin_password' => 'Install&Go!42',
+            )))
+        );
     }
 
     public function testDbConfigKeepsThePasswordAsTyped()
@@ -119,11 +131,13 @@ class installer_Test extends TestCase
         $cfg = installer_db_config(array(
             'db_driver' => 'mysql', 'db_name' => ' cp ', 'db_username' => 'cp', 'db_password' => ' p&ss"<word> ',
         ));
-        $this->assertSame(' p&ss"<word> ', $cfg['password']);
-        $this->assertSame('cp', $cfg['dbname']);
-        $this->assertSame('localhost', $cfg['server']);
-        $this->assertSame('3306', $cfg['port']);
-        $this->assertSame('5432', installer_db_config(array('db_driver' => 'pgsql'))['port']);
+        $this->assertMultiple(
+            fn () => $this->assertSame(' p&ss"<word> ', $cfg['password']),
+            fn () => $this->assertSame('cp', $cfg['dbname']),
+            fn () => $this->assertSame('localhost', $cfg['server']),
+            fn () => $this->assertSame('3306', $cfg['port']),
+            fn () => $this->assertSame('5432', installer_db_config(array('db_driver' => 'pgsql'))['port'])
+        );
     }
 
     public function testInstallCreatesTheSchemaTheAdminAndASecret()
@@ -132,22 +146,28 @@ class installer_Test extends TestCase
         $db = null;
         try {
             $result = installer_install($this->sqliteInput($dir), $dir . '/config');
-            $this->assertSame(array(), $result['errors']);
-            $this->assertTrue($result['ok']);
-            $this->assertFileExists($dir . '/config/db.php');
-            $this->assertFileExists($dir . '/config/connections.php');
+            $this->assertMultiple(
+                fn () => $this->assertSame(array(), $result['errors']),
+                fn () => $this->assertTrue($result['ok']),
+                fn () => $this->assertFileExists($dir . '/config/db.php'),
+                fn () => $this->assertFileExists($dir . '/config/connections.php')
+            );
 
             $db = new PDO('sqlite:' . $dir . '/cp.sqlite');
             $admin = $db->query("SELECT password, clientLevel FROM users WHERE email = 'owner@example.com'")->fetch(PDO::FETCH_ASSOC);
             $this->assertNotFalse($admin, 'the admin account must exist');
-            $this->assertSame('3', (string) $admin['clientLevel']);
-            $this->assertTrue(passwordMatches('Install&Go!42', $admin['password']));
+            $this->assertMultiple(
+                fn () => $this->assertSame('3', (string) $admin['clientLevel']),
+                fn () => $this->assertTrue(passwordMatches('Install&Go!42', $admin['password']))
+            );
 
             $config = $db->query('SELECT name, data FROM configuration')->fetchAll(PDO::FETCH_KEY_PAIR);
-            $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $config['app_secret']);
-            $this->assertSame('disabled', $config['app_mail_method']);
-            $this->assertSame('owner@example.com', $config['contactFormEmails']);
-            $this->assertNotEmpty(migrator_current_version($db));
+            $this->assertMultiple(
+                fn () => $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $config['app_secret']),
+                fn () => $this->assertSame('disabled', $config['app_mail_method']),
+                fn () => $this->assertSame('owner@example.com', $config['contactFormEmails']),
+                fn () => $this->assertNotEmpty(migrator_current_version($db))
+            );
         } finally {
             $db = null;
             $this->removeDir($dir);
@@ -161,10 +181,12 @@ class installer_Test extends TestCase
             $input = $this->sqliteInput($dir);
             $input['admin_password'] = 'weak';
             $result = installer_install($input, $dir . '/config');
-            $this->assertFalse($result['ok']);
-            $this->assertArrayHasKey('admin_password', $result['errors']);
-            $this->assertFileDoesNotExist($dir . '/config/db.php');
-            $this->assertFileDoesNotExist($dir . '/cp.sqlite');
+            $this->assertMultiple(
+                fn () => $this->assertFalse($result['ok']),
+                fn () => $this->assertArrayHasKey('admin_password', $result['errors']),
+                fn () => $this->assertFileDoesNotExist($dir . '/config/db.php'),
+                fn () => $this->assertFileDoesNotExist($dir . '/cp.sqlite')
+            );
         } finally {
             $this->removeDir($dir);
         }
@@ -177,15 +199,19 @@ class installer_Test extends TestCase
             mkdir($dir . '/admin');
             file_put_contents($dir . '/admin/index.php', '<?php // a page of someone else');
             file_put_contents($dir . '/admin/accounts.php', '<?php');
-            $this->assertSame(array(), installer_remove_old_files($dir));
-            $this->assertFileExists($dir . '/admin/accounts.php');
+            $this->assertMultiple(
+                fn () => $this->assertSame(array(), installer_remove_old_files($dir)),
+                fn () => $this->assertFileExists($dir . '/admin/accounts.php')
+            );
 
             file_put_contents($dir . '/admin/index.php', "<?php require_once '../library/functions.php';");
             file_put_contents($dir . '/admin/notes.txt', 'mine');
-            $this->assertSame(array(), installer_remove_old_files($dir));
-            $this->assertFileDoesNotExist($dir . '/admin/index.php');
-            $this->assertFileDoesNotExist($dir . '/admin/accounts.php');
-            $this->assertFileExists($dir . '/admin/notes.txt');
+            $this->assertMultiple(
+                fn () => $this->assertSame(array(), installer_remove_old_files($dir)),
+                fn () => $this->assertFileDoesNotExist($dir . '/admin/index.php'),
+                fn () => $this->assertFileDoesNotExist($dir . '/admin/accounts.php'),
+                fn () => $this->assertFileExists($dir . '/admin/notes.txt')
+            );
 
             foreach (array('css', 'js', 'vue') as $folder) {
                 mkdir("$dir/examples/$folder", 0755, true);
@@ -194,8 +220,10 @@ class installer_Test extends TestCase
             file_put_contents($dir . '/examples/js/vue.js', '');
             file_put_contents($dir . '/examples/vue/index.html', '');
             installer_remove_old_files($dir);
-            $this->assertDirectoryDoesNotExist($dir . '/examples/js');
-            $this->assertFileExists($dir . '/examples/vue/index.html');
+            $this->assertMultiple(
+                fn () => $this->assertDirectoryDoesNotExist($dir . '/examples/js'),
+                fn () => $this->assertFileExists($dir . '/examples/vue/index.html')
+            );
 
             unlink($dir . '/admin/notes.txt');
             file_put_contents($dir . '/admin/index.php', "<?php require_once '../library/functions.php';");
@@ -212,13 +240,17 @@ class installer_Test extends TestCase
         try {
             $path = $dir . '/config/connections.php';
             file_put_contents($path, "<?php\n// written by hand\n");
-            $this->assertFalse(installer_refresh_connections($dir . '/config'));
-            $this->assertStringContainsString('written by hand', file_get_contents($path));
+            $this->assertMultiple(
+                fn () => $this->assertFalse(installer_refresh_connections($dir . '/config')),
+                fn () => $this->assertStringContainsString('written by hand', file_get_contents($path))
+            );
 
             file_put_contents($path, "<?php\n\$dbConfig = require __DIR__ . '/db.php';\ndefine('SECRET', 'CHANGEME!');\n");
-            $this->assertTrue(installer_refresh_connections($dir . '/config'));
-            $this->assertSame(installer_connections_php(), file_get_contents($path));
-            $this->assertFalse(installer_refresh_connections($dir . '/config'), 'already current');
+            $this->assertMultiple(
+                fn () => $this->assertTrue(installer_refresh_connections($dir . '/config')),
+                fn () => $this->assertSame(installer_connections_php(), file_get_contents($path)),
+                fn () => $this->assertFalse(installer_refresh_connections($dir . '/config'), 'already current')
+            );
         } finally {
             $this->removeDir($dir);
         }

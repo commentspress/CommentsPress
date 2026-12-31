@@ -164,6 +164,30 @@ if (!function_exists('migrator_run_sql_file')) {
     }
 }
 
+if (!function_exists('migrator_apply')) {
+    /** Apply one migration and record it. Returns its row of migrator_run()'s result. */
+    function migrator_apply($db, array $mig, $log)
+    {
+        $driver = db_driver($db);
+        try {
+            $migration = require $mig['file'];
+            if (is_array($migration) && isset($migration['up']) && is_callable($migration['up'])) {
+                $migration['up']($db, $driver);
+            }
+            migrator_mark_applied($db, $mig['version'], $mig['name']);
+            if ($log) {
+                $log('Applied ' . $mig['version'] . '_' . $mig['name']);
+            }
+            return array('version' => $mig['version'], 'name' => $mig['name'], 'status' => 'applied');
+        } catch (Exception $e) {
+            if ($log) {
+                $log('ERROR ' . $mig['version'] . ': ' . $e->getMessage());
+            }
+            return array('version' => $mig['version'], 'name' => $mig['name'], 'status' => 'error', 'message' => $e->getMessage());
+        }
+    }
+}
+
 if (!function_exists('migrator_run')) {
     /**
      * Apply all pending migrations in order. Idempotent.
@@ -198,22 +222,9 @@ if (!function_exists('migrator_run')) {
             if (in_array($mig['version'], $applied, true)) {
                 continue;
             }
-            $driver = db_driver($db);
-            try {
-                $migration = require $mig['file'];
-                if (is_array($migration) && isset($migration['up']) && is_callable($migration['up'])) {
-                    $migration['up']($db, $driver);
-                }
-                migrator_mark_applied($db, $mig['version'], $mig['name']);
-                $results[] = array('version' => $mig['version'], 'name' => $mig['name'], 'status' => 'applied');
-                if ($log) {
-                    $log('Applied ' . $mig['version'] . '_' . $mig['name']);
-                }
-            } catch (Exception $e) {
-                $results[] = array('version' => $mig['version'], 'name' => $mig['name'], 'status' => 'error', 'message' => $e->getMessage());
-                if ($log) {
-                    $log('ERROR ' . $mig['version'] . ': ' . $e->getMessage());
-                }
+            $result = migrator_apply($db, $mig, $log);
+            $results[] = $result;
+            if ($result['status'] === 'error') {
                 break; // stop on first failure; do not apply later migrations
             }
         }

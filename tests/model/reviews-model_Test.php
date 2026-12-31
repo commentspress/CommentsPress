@@ -5,11 +5,14 @@ if (!defined('APP_INIT')) { define('APP_INIT', true); }
 require_once 'config/connections.php';
 require_once 'library/functions.php';
 require_once 'model/reviews-model.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
 class reviews_modelTest extends TestCase
 {
+    use AssertMultipleTrait;
+
     // protected $Average;
 
     public function setUp(): void
@@ -52,16 +55,20 @@ class reviews_modelTest extends TestCase
         $userId = $db->query('SELECT userId FROM comments')->fetchColumn();
         $rows = getUserReviews($userId);
         $this->assertNotEmpty($rows);
-        $this->assertArrayHasKey('slug', $rows[0]);
-        $this->assertSame(array(), getUserReviews('no-such-user'));
+        $this->assertMultiple(
+            fn () => $this->assertArrayHasKey('slug', $rows[0]),
+            fn () => $this->assertSame(array(), getUserReviews('no-such-user'))
+        );
     }
 
     public function testACommentHasTheSameKeysOnEveryDatabase()
     {
         $id = acmeConnect()->query('SELECT id FROM comments WHERE deleted_at IS NULL')->fetchColumn();
         foreach (array('commentText', 'userId', 'parentId') as $key) {
-            $this->assertArrayHasKey($key, getComment($id));
-            $this->assertArrayHasKey($key, getReview($id));
+            $this->assertMultiple(
+                fn () => $this->assertArrayHasKey($key, getComment($id)),
+                fn () => $this->assertArrayHasKey($key, getReview($id))
+            );
         }
         $this->assertArrayHasKey('pageId', getComment($id));
     }

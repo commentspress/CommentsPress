@@ -48,14 +48,20 @@
       const sep = path.includes('?') ? '&' : '?';
       return fetch(HOST + '/api/v1' + path + sep + 'client=' + encodeURIComponent(CLIENT), {
         method, headers, body: body ? JSON.stringify(body) : undefined
-      }).then(r => r.json()).then(j => { if (j.error) throw new Error(j.error.message); return j; });
+      }).then(r => r.json()).then(j => {
+        if (j.error) { throw new Error(j.error.message); }
+        return j;
+      });
     };
 
     const WriteBox = {
       props: ['label', 'onPost'],
       data() { return { draft: '' }; },
       methods: {
-        send() { if (this.draft.trim()) this.onPost(this.draft).then(ok => { if (ok) this.draft = ''; }); }
+        send() {
+          if (!this.draft.trim()) return;
+          this.onPost(this.draft).then(ok => { if (ok) this.draft = ''; });
+        }
       },
       template: `
         <div>
@@ -70,7 +76,12 @@
       props: ['node', 'onReply'],
       data() { return { open: false }; },
       methods: {
-        reply(text) { return this.onReply(text, this.node.id).then(ok => { if (ok) this.open = false; return ok; }); }
+        reply(text) {
+          return this.onReply(text, this.node.id).then(ok => {
+            if (ok) this.open = false;
+            return ok;
+          });
+        }
       },
       template: `
         <div class="comment">

@@ -1,6 +1,6 @@
 name: Deploy the demo
 
-# Uploads a release build to the public demo. A schedule on GitLab resets its data every three days.
+# Uploads a release build to the public demo. The workflow Reset the demo puts its data back.
 on:
   release:
     types: [published]
@@ -31,6 +31,18 @@ jobs:
           unzip -q release/commentspress-v*.zip -d build
           mv build/commentspress-v* build/site
           cp install/demo-reset.php build/site/install/
+
+      # The reset reads these, so the sign-in with GitHub comes back every time.
+      - name: Add the demo's sign-in
+        env:
+          CLIENT_ID: ${{ secrets.DEMO_GITHUB_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.DEMO_GITHUB_CLIENT_SECRET }}
+          REDIRECT: ${{ vars.DEMO_SIGN_IN_REDIRECT }}
+        run: |
+          [ -n "$CLIENT_ID" ] && [ -n "$CLIENT_SECRET" ] || { echo "No sign-in set up"; exit 0; }
+          php -r '
+            $settings = array("sso_github_client_id" => getenv("CLIENT_ID"), "sso_github_client_secret" => getenv("CLIENT_SECRET"), "sso_github_redirect_uri" => getenv("REDIRECT"));
+            file_put_contents("build/site/config/demo-settings.php", "<?php\nreturn " . var_export($settings, true) . ";\n");'
 
       - name: Upload
         env:

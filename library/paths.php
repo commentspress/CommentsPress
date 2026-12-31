@@ -34,10 +34,7 @@ if (!function_exists('cp_base_from')) {
             return '/';
         }
         $folder = trim(substr($scriptName, 0, -strlen($inside)), '/');
-        if ($folder === '') {
-            return '/';
-        }
-        return '/' . implode('/', array_map('rawurlencode', explode('/', $folder))) . '/';
+        return $folder === '' ? '/' : '/' . implode('/', array_map('rawurlencode', explode('/', $folder))) . '/';
     }
 }
 
@@ -64,7 +61,8 @@ if (!function_exists('cp_request_site')) {
     {
         $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
-        return isset($_SERVER['HTTP_HOST']) ? ($https ? 'https://' : 'http://') . $_SERVER['HTTP_HOST'] . rtrim(cp_base(), '/') : '';
+        $scheme = $https ? 'https://' : 'http://';
+        return isset($_SERVER['HTTP_HOST']) ? $scheme . $_SERVER['HTTP_HOST'] . rtrim(cp_base(), '/') : '';
     }
 }
 

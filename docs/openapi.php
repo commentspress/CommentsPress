@@ -173,7 +173,7 @@ paths:
           content:
             application/json:
               schema: { \$ref: '#/components/schemas/Comment' }
-        '403': { description: Comments locked }
+        '403': { description: "Comments locked, or the site is full" }
         '429': { description: Rate limited }
 
   /api/v1/pages/comments:
@@ -188,8 +188,10 @@ paths:
         - { name: sort, in: query, schema: { type: string, enum: [oldest, newest], default: oldest } }
         - { name: max_depth, in: query, schema: { type: integer } }
       responses:
-        '200': { description: Paginated comment tree }
+        '200': { description: 'Paginated comment tree, with an ETag for visitors who are not signed in' }
+        '304': { description: Nothing changed since the ETag in If-None-Match }
         '400': { description: No page name }
+        '429': { description: Rate limited. Retry-After says for how many seconds }
     post:
       tags: [v1 comments]
       security: [{ bearerAuth: [] }]
@@ -213,7 +215,7 @@ paths:
             application/json:
               schema: { \$ref: '#/components/schemas/Comment' }
         '400': { description: No page name }
-        '403': { description: Comments locked }
+        '403': { description: "Comments locked, or the site is full" }
         '429': { description: Rate limited }
 
   /api/v1/comments/{id}:

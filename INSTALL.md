@@ -6,7 +6,7 @@ install method fits your environment.
 
 ## Requirements
 
-- **PHP ≥ 7.4** (tested through 8.2)
+- **PHP ≥ 7.4** (tested through 8.5)
 - A database: **MySQL/MariaDB**, **PostgreSQL**, or **SQLite**
 - The matching PDO extension (`pdo_mysql`, `pdo_pgsql`, or `pdo_sqlite`)
 - About 2 MB of disk space, plus the database
@@ -65,6 +65,21 @@ They also delete pages of earlier releases that are gone in this one, such as th
 Installs that predate the migrator have their existing schema adopted as the
 baseline automatically.
 
+## Redis, Memcached and proxies
+
+Neither server is needed. Without one, the counts for the limits and the comments
+that visitors read are kept in APCu when PHP has it, otherwise in files in PHP's
+temporary folder.
+
+If your host offers Redis or Memcached, choose it under **Settings**, **Cache**,
+and enter its address or socket. PHP needs the `redis` or `memcached` extension.
+The settings are only saved when the server answers. If it stops answering later,
+the site goes on without it and tries again every 30 seconds.
+
+Behind a proxy such as Cloudflare, enter the proxy's addresses under **Settings**,
+**Limits**. Otherwise all visitors have the proxy's address and share one limit.
+The visitor's address is then read from `X-Forwarded-For`.
+
 ## Softaculous
 
 Releases have a Softaculous package next to the normal zip. A host adds it by
@@ -85,14 +100,21 @@ Besides install, upgrade, backup and removal the package has:
 ## Public demo
 
 `php install/cli.php --demo ...` installs a site where settings and accounts
-cannot be changed. `install/demo-reset.php` puts its data back. Run it from cron,
+cannot be changed, except the allowed websites. `install/demo-reset.php` puts its data back. Run it from cron,
 or on a host without cron install with `--demo=<token>` and post the token to it.
-The GitLab job `demo_reset` does that every three days. The script is not in the
-release archive, and it does nothing on a normal install.
+The **Reset the demo** workflow on GitHub does that every night, with the token in
+the secret `DEMO_RESET_TOKEN`. The script is not in the release archive, and it
+does nothing on a normal install. The demo holds 1000 records at most and has
+lower limits than a new install. To use Redis or Memcached for it, return
+`cache_driver` (`redis` or `memcached`) and `cache_server` from
+`config/demo-settings.php`, which each reset reads.
 
 The **Deploy the demo** workflow on GitHub uploads a build over FTP when a
 release is published, or by hand. It needs the secrets `DEMO_FTP_SERVER`,
-`DEMO_FTP_USER` and `DEMO_FTP_PASSWORD`, and the variable `DEMO_URL`.
+`DEMO_FTP_USER` and `DEMO_FTP_PASSWORD`, and the variable `DEMO_URL`. To let
+visitors sign in with GitHub, add the secrets `DEMO_GITHUB_CLIENT_ID` and
+`DEMO_GITHUB_CLIENT_SECRET` and the variable `DEMO_SIGN_IN_REDIRECT`. The upload
+puts them in `config/demo-settings.php`, and each reset reads that file.
 
 ## Building a release archive
 
@@ -117,7 +139,7 @@ php -d phar.readonly=0 bin\package.php --format=tar
 - Never commit real `config/db.php` / `config/connections.php` (they are
   git-ignored). The release archive excludes them.
 - For production, use HTTPS and a strong `SECRET`, and restrict OAuth redirect
-  URIs and each client's `allowedOrigins`.
+  URIs and the websites that may use it (**Settings**, **Allowed websites**).
 - The bundled `.htaccess` stops Apache and LiteSpeed from serving the code,
   configuration and data folders (`config/`, `library/`, `sql/`, `vendor/` and
   the rest), any SQLite file, `VERSION` and the `.md` files. Other web servers

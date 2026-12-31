@@ -3,6 +3,7 @@ if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
 require_once __DIR__ . '/../library/db.php';
+require_once __DIR__ . '/configuration-model.php';
 
 /**
  * Multi-client (tenant) model.
@@ -150,6 +151,7 @@ function updateClientRecord($id, $name, $allowedOrigins, array $settings)
     ));
     $rows = $stmt->rowCount();
     $stmt->closeCursor();
+    commentsChanged();
     return $rows;
 }
 
@@ -178,45 +180,43 @@ function clientSetting($client, $key, $default = null)
     return $default;
 }
 
+/** A request header, trimmed, or '' when it was not sent. */
+function clientRequestHeader($name)
+{
+    return isset($_SERVER[$name]) ? trim($_SERVER[$name]) : '';
+}
+
 /**
- * Resolve the request's client from the X-Client-Key header, then the Origin
- * header, falling back to the default client. Returns false if resolution fails
- * entirely (e.g. the clients table does not exist yet), which callers treat as
- * unscoped/legacy behavior.
+ * The client named by the public slug (X-Client-Slug header or ?client=), or
+ * false. The slug is safe to expose (like a Disqus shortname): the embed widget
+ * sends it so its API calls reach the right tenant without the API key.
+ *
+ * @return array|false
+ */
+function getClientByRequestSlug()
+{
+    $slug = clientRequestHeader('HTTP_X_CLIENT_SLUG');
+    if ($slug === '' && isset($_GET['client'])) {
+        $slug = trim((string) $_GET['client']);
+    }
+    return $slug === '' ? false : getClientBySlug(preg_replace('/[^a-zA-Z0-9_-]/', '', $slug));
+}
+
+/**
+ * Resolve the request's client from the X-Client-Key header, then the public
+ * slug, then the Origin header, falling back to the default client. Returns
+ * false if resolution fails entirely (e.g. the clients table does not exist
+ * yet), which callers treat as unscoped/legacy behavior.
  *
  * @return array|false
  */
 function resolveClientFromRequest()
 {
     try {
-        $key = isset($_SERVER['HTTP_X_CLIENT_KEY']) ? trim($_SERVER['HTTP_X_CLIENT_KEY']) : '';
-        if ($key !== '') {
-            $client = getClientByApiKey($key);
-            if ($client) {
-                return $client;
-            }
-        }
-        // Public tenant selector by slug (X-Client-Slug header or ?client=). Safe
-        // to expose (like a Disqus shortname); used by the embed widget so its
-        // API calls resolve to the right tenant without shipping the API key.
-        $slug = isset($_SERVER['HTTP_X_CLIENT_SLUG']) ? trim($_SERVER['HTTP_X_CLIENT_SLUG']) : '';
-        if ($slug === '' && isset($_GET['client'])) {
-            $slug = trim((string) $_GET['client']);
-        }
-        if ($slug !== '') {
-            $client = getClientBySlug(preg_replace('/[^a-zA-Z0-9_-]/', '', $slug));
-            if ($client) {
-                return $client;
-            }
-        }
-        $origin = isset($_SERVER['HTTP_ORIGIN']) ? trim($_SERVER['HTTP_ORIGIN']) : '';
-        if ($origin !== '') {
-            $client = getClientByOrigin($origin);
-            if ($client) {
-                return $client;
-            }
-        }
-        return getDefaultClient();
+        return getClientByApiKey(clientRequestHeader('HTTP_X_CLIENT_KEY'))
+            ?: getClientByRequestSlug()
+            ?: getClientByOrigin(clientRequestHeader('HTTP_ORIGIN'))
+            ?: getDefaultClient();
     } catch (Exception $e) {
         return false;
     }

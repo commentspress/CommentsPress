@@ -1,6 +1,7 @@
 <?php
 if (!defined('APP_INIT')) { define('APP_INIT', true); }
 require_once __DIR__ . '/../../library/config.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -10,6 +11,8 @@ use PHPUnit\Framework\TestCase;
  */
 class config_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     /** @var string|null */
     private $tmpEnvFile = null;
 
@@ -64,9 +67,11 @@ class config_Test extends TestCase
 
         // Force a reload so the override path is read.
         $values = cpress_env_file_values(true);
-        $this->assertArrayHasKey('CPRESS_TEST_KEY', $values);
-        // With no explicit fileValues, cpress_config falls back to the loaded file.
-        $this->assertSame('from-disk', cpress_config('CPRESS_TEST_KEY', 'the-default'));
+        $this->assertMultiple(
+            fn () => $this->assertArrayHasKey('CPRESS_TEST_KEY', $values),
+            // With no explicit fileValues, cpress_config falls back to the loaded file.
+            fn () => $this->assertSame('from-disk', cpress_config('CPRESS_TEST_KEY', 'the-default'))
+        );
     }
 
     public function testMissingEnvFileYieldsEmptyArray()

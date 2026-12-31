@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../library/functions.php';
 require_once __DIR__ . '/../../library/migrator.php';
 require_once __DIR__ . '/../../model/dashboard-model.php';
 require_once __DIR__ . '/../../model/reviews-model.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -14,6 +15,8 @@ use PHPUnit\Framework\TestCase;
  */
 class dashboard_model_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     private $previous;
     /** @var PDO */
     private $db;
@@ -56,27 +59,33 @@ class dashboard_model_Test extends TestCase
         flagComment('ca000000000000000000000000000001', 'u0000000000000000000000000000000', '', 'spam');
         flagComment('ca000000000000000000000000000001', 'u0000000000000000000000000000000', '', 'offensive');
         $s = getDashboardStats();
-        $this->assertSame(1, $s['flagged'], 'comments, not reports');
-        $this->assertSame(2, $s['totalComments']);
-        $this->assertSame(1, $s['pendingComments']);
-        $this->assertSame(1, $s['threads']);
-        $this->assertSame(1, $s['contactForms']);
-        $this->assertSame(2, $s['clients']); // default + blog2
+        $this->assertMultiple(
+            fn () => $this->assertSame(1, $s['flagged'], 'comments, not reports'),
+            fn () => $this->assertSame(2, $s['totalComments']),
+            fn () => $this->assertSame(1, $s['pendingComments']),
+            fn () => $this->assertSame(1, $s['threads']),
+            fn () => $this->assertSame(1, $s['contactForms']),
+            fn () => $this->assertSame(2, $s['clients']) // default + blog2
+        );
     }
 
     public function testClientScopedStats()
     {
         $a = getDashboardStats($this->clientA);
-        $this->assertSame(2, $a['totalComments']);
-        $this->assertSame(1, $a['pendingComments']);
-        $this->assertSame(1, $a['threads']);
-        $this->assertSame(1, $a['contactForms']);
+        $this->assertMultiple(
+            fn () => $this->assertSame(2, $a['totalComments']),
+            fn () => $this->assertSame(1, $a['pendingComments']),
+            fn () => $this->assertSame(1, $a['threads']),
+            fn () => $this->assertSame(1, $a['contactForms'])
+        );
 
         $b = getDashboardStats($this->clientB);
-        $this->assertSame(0, $b['totalComments']);
-        $this->assertSame(0, $b['pendingComments']);
-        $this->assertSame(0, $b['threads']);
-        $this->assertSame(0, $b['flagged']);
-        $this->assertSame(0, $b['contactForms']);
+        $this->assertMultiple(
+            fn () => $this->assertSame(0, $b['totalComments']),
+            fn () => $this->assertSame(0, $b['pendingComments']),
+            fn () => $this->assertSame(0, $b['threads']),
+            fn () => $this->assertSame(0, $b['flagged']),
+            fn () => $this->assertSame(0, $b['contactForms'])
+        );
     }
 }

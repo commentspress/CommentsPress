@@ -2,6 +2,7 @@
 if (!defined('APP_INIT')) {
   require_once '../library/defaultRouting.php';
 }
+require_once __DIR__ . '/configuration-model.php';
 
 
 function getPages($clientId = null)
@@ -44,6 +45,7 @@ function createPage($slug, $clientId = null)
     $rowsChanged = $stmt->rowCount();
     // Close the database interaction
     $stmt->closeCursor();
+    commentsChanged();
     // Return the indication of success (rows changed)
     return $rowsChanged;
 }
@@ -77,6 +79,7 @@ function addPage($slug, $lockedComments, $clientId = null)
     $rowsChanged = $stmt->rowCount();
     // Close the database interaction
     $stmt->closeCursor();
+    commentsChanged();
     // Return the indication of success (rows changed)
     return $rowsChanged;
 }
@@ -105,6 +108,7 @@ function deletePage($id){
     $stmt->execute();
     $rowsChanged = $stmt->rowCount();
     $stmt->closeCursor();
+    commentsChanged();
     return $rowsChanged;
 }
 
@@ -131,6 +135,7 @@ function updatePage($input)
     $rowsChanged = $stmt->rowCount();
     // Close the database interaction
     $stmt->closeCursor();
+    commentsChanged();
     // Return the indication of success (rows changed)
     return $rowsChanged;
 }

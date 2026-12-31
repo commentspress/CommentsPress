@@ -1,6 +1,7 @@
 <?php
 if (!defined('APP_INIT')) { define('APP_INIT', true); }
 require_once __DIR__ . '/../../library/package.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -10,6 +11,8 @@ use PHPUnit\Framework\TestCase;
  */
 class package_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     public function testExcludesDevAndLocalPaths()
     {
         foreach (array(
@@ -70,8 +73,10 @@ class package_Test extends TestCase
     public function testDotfilesNotMangled()
     {
         // Regression: a leading "./" must be stripped without eating dotfile dots.
-        $this->assertTrue(package_should_exclude('./.git/config'));
-        $this->assertTrue(package_should_exclude('.github/dependabot.yml'));
+        $this->assertMultiple(
+            fn () => $this->assertTrue(package_should_exclude('./.git/config')),
+            fn () => $this->assertTrue(package_should_exclude('.github/dependabot.yml'))
+        );
     }
 
     public function testCollectFilesExcludesTestsAndGit()
@@ -79,12 +84,16 @@ class package_Test extends TestCase
         $files = package_collect_files(dirname(__DIR__, 2));
         $this->assertNotEmpty($files);
         foreach ($files as $f) {
-            $this->assertStringStartsNotWith('tests/', $f);
-            $this->assertStringStartsNotWith('.git/', $f);
-            $this->assertStringStartsNotWith('archive/', $f);
+            $this->assertMultiple(
+                fn () => $this->assertStringStartsNotWith('tests/', $f),
+                fn () => $this->assertStringStartsNotWith('.git/', $f),
+                fn () => $this->assertStringStartsNotWith('archive/', $f)
+            );
         }
-        $this->assertContains('library/db.php', $files);
-        $this->assertContains('migrations/0001_init.php', $files);
+        $this->assertMultiple(
+            fn () => $this->assertContains('library/db.php', $files),
+            fn () => $this->assertContains('migrations/0001_init.php', $files)
+        );
     }
 
     public function testCollectFilesLeavesVendorToTheStagingStep()
@@ -93,8 +102,10 @@ class package_Test extends TestCase
         foreach ($files as $f) {
             $this->assertStringStartsNotWith('vendor/', $f);
         }
-        $this->assertContains('composer.json', $files);
-        $this->assertContains('.htaccess', $files);
+        $this->assertMultiple(
+            fn () => $this->assertContains('composer.json', $files),
+            fn () => $this->assertContains('.htaccess', $files)
+        );
     }
 
     public function testCollectFilesSkipsUntrackedFilesInAGitCheckout()

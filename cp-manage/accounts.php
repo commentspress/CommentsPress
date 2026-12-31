@@ -27,9 +27,13 @@ $siteSettings = function (array $settings) use ($post) {
     return $settings;
 };
 
+if (in_array($action, array('addPage', 'createClient', 'assignRole', 'replyThread', 'replyContact'), true) && recordsFull()) {
+    admin_done(recordsFullMessage(), '', true);
+}
+
 switch ($action) {
     case 'moderate':
-        include __DIR__ . '/../view/commentModeration.php';
+        include_once __DIR__ . '/../view/commentModeration.php';
         break;
     case 'moderateComment':
         $back = $post('from') === 'flagged' ? 'flagged' : 'moderate';
@@ -95,7 +99,7 @@ switch ($action) {
         admin_done('CommentsPress is up to date.', '');
         break;
     case 'clients':
-        include __DIR__ . '/../view/clients.php';
+        include_once __DIR__ . '/../view/clients.php';
         break;
     case 'createClient':
         $slug = $post('slug');
@@ -120,10 +124,10 @@ switch ($action) {
         break;
     case 'flagged':
         $flaggedComments = getFlaggedComments($adminClientId);
-        include __DIR__ . '/../view/flaggedComments.php';
+        include_once __DIR__ . '/../view/flaggedComments.php';
         break;
     case 'roles':
-        include __DIR__ . '/../view/roles.php';
+        include_once __DIR__ . '/../view/roles.php';
         break;
     case 'assignRole':
         $target = $post('email') !== '' ? getClient($post('email')) : null;
@@ -154,7 +158,7 @@ switch ($action) {
             $mayChange($thread ? $thread['clientId'] : null, 'conversations');
         }
         $threadMessages = $activeThreadId !== '' ? getConversation($activeThreadId) : array();
-        include __DIR__ . '/../view/conversations.php';
+        include_once __DIR__ . '/../view/conversations.php';
         break;
     case 'replyThread':
         if ($post('threadId') === '' || $post('message') === '') {
@@ -196,11 +200,11 @@ switch ($action) {
         admin_done($sent ? 'Reply sent to ' . $contact['email'] . '.' : 'The reply is saved under Chats, but no email went out. Check the email settings.', 'contactForms', !$sent);
         break;
     case 'contactForms':
-        include __DIR__ . '/../view/contactForms.php';
+        include_once __DIR__ . '/../view/contactForms.php';
         break;
     case 'managePages':
-        include __DIR__ . '/../view/managePages.php';
+        include_once __DIR__ . '/../view/managePages.php';
         break;
     default:
-        include __DIR__ . '/../view/admin.php';
+        include_once __DIR__ . '/../view/admin.php';
 }

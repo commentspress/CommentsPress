@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../config/connections.php';
 require_once __DIR__ . '/../../library/functions.php';
 require_once __DIR__ . '/../../model/configuration-model.php';
 require_once __DIR__ . '/../../library/sso.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -14,6 +15,8 @@ use PHPUnit\Framework\TestCase;
  */
 class ssoProviders_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     public function testRegistryHasCoreProviders()
     {
         $ids = array_keys(sso_providers());
@@ -24,25 +27,31 @@ class ssoProviders_Test extends TestCase
 
     public function testProviderExists()
     {
-        $this->assertTrue(sso_provider_exists('github'));
-        $this->assertFalse(sso_provider_exists('myspace'));
+        $this->assertMultiple(
+            fn () => $this->assertTrue(sso_provider_exists('github')),
+            fn () => $this->assertFalse(sso_provider_exists('myspace'))
+        );
     }
 
     public function testStoredKeysAreProviderSpecific()
     {
         // Facebook keeps app_id/app_secret; Google uses client_id/client_secret.
-        $this->assertContains('app_id', ssoStoredKeys('facebook'));
-        $this->assertContains('client_id', ssoStoredKeys('google'));
-        // Generic exposes endpoint keys.
-        $this->assertContains('auth_url', ssoStoredKeys('generic'));
+        $this->assertMultiple(
+            fn () => $this->assertContains('app_id', ssoStoredKeys('facebook')),
+            fn () => $this->assertContains('client_id', ssoStoredKeys('google')),
+            // Generic exposes endpoint keys.
+            fn () => $this->assertContains('auth_url', ssoStoredKeys('generic'))
+        );
     }
 
     public function testNormalizeMapsFacebookAppIdToClientId()
     {
         $c = ssoNormalizeConfig('facebook', array('app_id' => 'fbid', 'app_secret' => 'fbsec', 'redirect_uri' => 'https://x/cb'));
-        $this->assertSame('fbid', $c['client_id']);
-        $this->assertSame('fbsec', $c['client_secret']);
-        $this->assertStringContainsString('facebook.com', $c['auth_url']);
+        $this->assertMultiple(
+            fn () => $this->assertSame('fbid', $c['client_id']),
+            fn () => $this->assertSame('fbsec', $c['client_secret']),
+            fn () => $this->assertStringContainsString('facebook.com', $c['auth_url'])
+        );
     }
 
     public function testNormalizeAppliesDefaultScopes()
@@ -54,16 +63,20 @@ class ssoProviders_Test extends TestCase
     public function testGenericAuthUrlForGithub()
     {
         $url = ssoAuthUrl('github', 'st8', array('client_id' => 'gh1', 'redirect_uri' => 'https://s/cb'));
-        $this->assertStringContainsString('github.com/login/oauth/authorize', $url);
-        $this->assertStringContainsString('client_id=gh1', $url);
-        $this->assertStringContainsString('state=st8', $url);
+        $this->assertMultiple(
+            fn () => $this->assertStringContainsString('github.com/login/oauth/authorize', $url),
+            fn () => $this->assertStringContainsString('client_id=gh1', $url),
+            fn () => $this->assertStringContainsString('state=st8', $url)
+        );
     }
 
     public function testGenericAuthUrlForMicrosoft()
     {
         $url = ssoAuthUrl('microsoft', 's', array('client_id' => 'm1', 'redirect_uri' => 'https://s/cb'));
-        $this->assertStringContainsString('login.microsoftonline.com', $url);
-        $this->assertStringContainsString('client_id=m1', $url);
+        $this->assertMultiple(
+            fn () => $this->assertStringContainsString('login.microsoftonline.com', $url),
+            fn () => $this->assertStringContainsString('client_id=m1', $url)
+        );
     }
 
     public function testGenericProviderUsesConfiguredEndpoints()
@@ -73,8 +86,10 @@ class ssoProviders_Test extends TestCase
             'redirect_uri' => 'https://s/cb',
             'auth_url' => 'https://id.example.com/authorize',
         ));
-        $this->assertStringContainsString('https://id.example.com/authorize', $url);
-        $this->assertStringContainsString('client_id=g1', $url);
+        $this->assertMultiple(
+            fn () => $this->assertStringContainsString('https://id.example.com/authorize', $url),
+            fn () => $this->assertStringContainsString('client_id=g1', $url)
+        );
     }
 
     public function testGenericAuthUrlEmptyWithoutEndpoint()
@@ -98,9 +113,11 @@ class ssoProviders_Test extends TestCase
     public function testFieldExtractionDottedAndCandidates()
     {
         $data = array('email' => 'e@x.com', 'picture' => array('data' => array('url' => 'http://img')));
-        $this->assertSame('http://img', sso_extract_field($data, 'picture.data.url'));
-        $this->assertSame('e@x.com', sso_extract_field($data, array('mail', 'email')));
-        $this->assertSame('', sso_extract_field($data, 'missing.path'));
+        $this->assertMultiple(
+            fn () => $this->assertSame('http://img', sso_extract_field($data, 'picture.data.url')),
+            fn () => $this->assertSame('e@x.com', sso_extract_field($data, array('mail', 'email'))),
+            fn () => $this->assertSame('', sso_extract_field($data, 'missing.path'))
+        );
     }
 
     public function testEnabledProvidersReflectsConfig()
@@ -114,11 +131,34 @@ class ssoProviders_Test extends TestCase
     public function testPopupResponseHtmlPostsMessageAndCloses()
     {
         $html = ssoPopupResponseHtml(array('type' => 'cp-sso', 'ok' => true, 'token' => 'tok', 'name' => '</script>'));
-        $this->assertStringContainsString('postMessage', $html);
-        $this->assertStringContainsString('window.close', $html);
-        $this->assertStringContainsString('cp-sso', $html);
-        $this->assertStringContainsString('postMessage(msg,location.origin)', $html);
-        $this->assertStringNotContainsString("'*'", $html);
-        $this->assertSame(1, substr_count($html, '</script>'), 'a name must not close the script');
+        $this->assertMultiple(
+            fn () => $this->assertStringContainsString('postMessage', $html),
+            fn () => $this->assertStringContainsString('window.close', $html),
+            fn () => $this->assertStringContainsString('cp-sso', $html),
+            fn () => $this->assertStringContainsString('postMessage(msg,location.origin)', $html),
+            fn () => $this->assertStringNotContainsString("'*'", $html),
+            fn () => $this->assertSame(1, substr_count($html, '</script>'), 'a name must not close the script')
+        );
+    }
+
+    public function testPopupSaysWhyTheSignInFailed()
+    {
+        $html = ssoPopupResponseHtml(array('type' => 'cp-sso', 'ok' => false, 'error' => 'No <b>luck</b>.'));
+        $this->assertMultiple(
+            fn () => $this->assertStringContainsString('<p>No &lt;b&gt;luck&lt;/b&gt;. You can close this window.</p>', $html),
+            fn () => $this->assertStringContainsString('"ok":false', $html)
+        );
+    }
+
+    public function testAProviderThatCannotBeReachedIsToldApart()
+    {
+        $config = array('client_id' => 'id', 'client_secret' => 'secret', 'redirect_uri' => 'https://example.com/', 'token_url' => 'http://127.0.0.1:9/token');
+        $result = ssoExchangeCodeForToken('generic', 'code', 'state', $config);
+        $this->assertMultiple(
+            fn () => $this->assertTrue($result['unreachable']),
+            fn () => $this->assertNotSame('', $result['error'])
+        );
+        $result = ssoExchangeCodeForToken('generic', 'code', 'state', array());
+        $this->assertArrayNotHasKey('unreachable', $result);
     }
 }

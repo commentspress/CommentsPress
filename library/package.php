@@ -43,6 +43,23 @@ if (!function_exists('package_exclude_patterns')) {
     }
 }
 
+if (!function_exists('package_pattern_matches')) {
+    /**
+     * Whether a path matches one exclude pattern: "folder/" is everything in that folder, "name-" is any file whose
+     * name starts that way (release archives such as commentspress-*.zip), anything else is the exact path.
+     *
+     * @return bool
+     */
+    function package_pattern_matches($rel, $pat)
+    {
+        $last = substr($pat, -1);
+        if ($last === '/') {
+            return strpos($rel . '/', $pat) === 0;
+        }
+        return $rel === $pat || ($last === '-' && strpos(basename($rel), $pat) === 0);
+    }
+}
+
 if (!function_exists('package_should_exclude')) {
     /**
      * Whether a project-relative path should be excluded from a release.
@@ -60,15 +77,7 @@ if (!function_exists('package_should_exclude')) {
         }
         $rel = ltrim($rel, '/');
         foreach (package_exclude_patterns() as $pat) {
-            if (substr($pat, -1) === '/') {
-                // directory prefix
-                if (strpos($rel . '/', $pat) === 0) {
-                    return true;
-                }
-            } elseif ($rel === $pat) {
-                return true;
-            } elseif (substr($pat, -1) === '-' && strpos(basename($rel), $pat) === 0) {
-                // filename prefix (e.g. release archives "commentspress-*.zip")
+            if (package_pattern_matches($rel, $pat)) {
                 return true;
             }
         }

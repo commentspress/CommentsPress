@@ -7,7 +7,7 @@ require_once $GLOBALS['root'] . 'library/functions.php';
 require_once $GLOBALS['root'] . 'model/configuration-model.php';
 
 if (!apiDocsOn()) {
-    include __DIR__ . '/../view/404.php';
+    include_once __DIR__ . '/../view/404.php';
     exit;
 }
 if (!IsLoggedInAndHasAccess()) {

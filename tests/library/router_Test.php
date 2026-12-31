@@ -1,11 +1,14 @@
 <?php
 if (!defined('APP_INIT')) { define('APP_INIT', true); }
 require_once __DIR__ . '/../../library/router.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
 class router_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     /** @var Router */
     private $r;
 
@@ -23,15 +26,19 @@ class router_Test extends TestCase
     {
         $m = $this->r->match('GET', '/v1/me');
         $this->assertNotNull($m);
-        $this->assertSame('me', call_user_func($m['handler'], $m['params']));
-        $this->assertSame(array(), $m['params']);
+        $this->assertMultiple(
+            fn () => $this->assertSame('me', call_user_func($m['handler'], $m['params'])),
+            fn () => $this->assertSame(array(), $m['params'])
+        );
     }
 
     public function testExtractsSingleParam()
     {
         $m = $this->r->match('PATCH', '/v1/comments/abc123');
-        $this->assertSame('abc123', $m['params']['id']);
-        $this->assertSame('patch', call_user_func($m['handler'], $m['params']));
+        $this->assertMultiple(
+            fn () => $this->assertSame('abc123', $m['params']['id']),
+            fn () => $this->assertSame('patch', call_user_func($m['handler'], $m['params']))
+        );
     }
 
     public function testPageNameInTheQueryHasItsOwnRoute()
@@ -59,8 +66,10 @@ class router_Test extends TestCase
     public function testTrailingSubResource()
     {
         $m = $this->r->match('POST', '/v1/comments/xyz/vote');
-        $this->assertSame('xyz', $m['params']['id']);
-        $this->assertSame('vote', call_user_func($m['handler'], $m['params']));
+        $this->assertMultiple(
+            fn () => $this->assertSame('xyz', $m['params']['id']),
+            fn () => $this->assertSame('vote', call_user_func($m['handler'], $m['params']))
+        );
     }
 
     public function testUnknownPathReturnsNull()
@@ -70,16 +79,20 @@ class router_Test extends TestCase
 
     public function testSegmentCountMustMatch()
     {
-        $this->assertNull($this->r->match('GET', '/v1/pages/hello/comments/extra'));
-        $this->assertNull($this->r->match('GET', '/v1/pages/hello'));
+        $this->assertMultiple(
+            fn () => $this->assertNull($this->r->match('GET', '/v1/pages/hello/comments/extra')),
+            fn () => $this->assertNull($this->r->match('GET', '/v1/pages/hello'))
+        );
     }
 
     public function testMethodMismatchReports405WithAllow()
     {
         $m = $this->r->match('DELETE', '/v1/me');
         $this->assertNotNull($m);
-        $this->assertNull($m['handler']);
-        $this->assertContains('GET', $m['allowed']);
+        $this->assertMultiple(
+            fn () => $this->assertNull($m['handler']),
+            fn () => $this->assertContains('GET', $m['allowed'])
+        );
     }
 
     public function testMethodIsCaseInsensitive()

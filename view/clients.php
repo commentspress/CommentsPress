@@ -44,6 +44,9 @@ $host = ($https ? 'https://' : 'http://') . (isset($_SERVER['HTTP_HOST']) ? $_SE
 page_start('Sites', 'clients');
 ?>
 <p>Each website you put comments on can have its own settings, pages and moderators.</p>
+<?php if (allowedWebsites() !== '*') { ?>
+  <p>Only these websites may use any of the sites: <?php echo cp_e(allowedWebsites()); ?>. Change that under <a href="<?php echo cp_url('cp-manage/?action=updateConfig'); ?>">Settings</a>.</p>
+<?php } ?>
 <?php foreach ($clientRows as $i => $row) { ?>
   <section class="card">
     <h2><?php echo cp_e($row['name']); ?></h2>
