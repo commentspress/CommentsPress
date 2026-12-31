@@ -31,6 +31,7 @@ require_once $appRoot . '/library/spam.php';
 require_once $appRoot . '/library/notifications.php';
 require_once $appRoot . '/library/chatbot.php';
 require_once $appRoot . '/library/contact.php';
+require_once $appRoot . '/library/embed.php';
 require_once $appRoot . '/model/reviews-model.php';
 require_once $appRoot . '/model/pages-model.php';
 require_once $appRoot . '/model/accounts-model.php';
@@ -48,13 +49,14 @@ $cpClientId = ($cpClient && isset($cpClient['id'])) ? $cpClient['id'] : null;
 
 // ---- Per-client CORS ----
 $cpOrigin = isset($_SERVER['HTTP_ORIGIN']) ? trim($_SERVER['HTTP_ORIGIN']) : '';
-$cpAllowed = $cpClient && isset($cpClient['allowedOrigins']) ? (string) $cpClient['allowedOrigins'] : Allowed_Origins;
-$cpAllowedList = array_map('trim', explode(',', $cpAllowed));
-if (in_array('*', $cpAllowedList, true)) {
+$cpAllowed = embed_allowed_origins($cpClient ?: array('allowedOrigins' => Allowed_Origins), allowedWebsites());
+if ($cpAllowed === array('*')) {
     header('Access-Control-Allow-Origin: *');
-} elseif ($cpOrigin !== '' && in_array($cpOrigin, $cpAllowedList, true)) {
-    header('Access-Control-Allow-Origin: ' . $cpOrigin);
+} else {
     header('Vary: Origin');
+    if ($cpOrigin !== '' && in_array($cpOrigin, $cpAllowed, true)) {
+        header('Access-Control-Allow-Origin: ' . $cpOrigin);
+    }
 }
 header('Access-Control-Allow-Methods: GET,POST,PATCH,DELETE,OPTIONS');
 header('Access-Control-Allow-Headers: Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Client-Key, X-Client-Slug');

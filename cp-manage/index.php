@@ -73,7 +73,7 @@ if ($mySites !== null) {
 
 // Settings hold the signing secret and sign-in credentials, and the client list
 // holds API keys, so they are for superadmins only.
-$settingsActions = array('updateConfig', 'updateConfigData', 'addConfigData', 'saveMail', 'testEmail', 'saveApiDocs', 'sso', 'saveSsoSettings');
+$settingsActions = array('updateConfig', 'updateConfigData', 'addConfigData', 'saveMail', 'testEmail', 'saveApiDocs', 'saveAllowedOrigins', 'sso', 'saveSsoSettings');
 $ownerActions = array_merge($settingsActions, array('clients', 'createClient', 'saveClient', 'roles', 'assignRole', 'blockAccount'));
 if (in_array($action, $ownerActions, true) && !IsLoggedInAndHasAccess(3)) {
     cp_redirect(cp_url('cp-manage/'));
