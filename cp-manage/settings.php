@@ -79,6 +79,9 @@ switch ($action) {
             if ($action === 'updateConfigData' && $stored['id'] == $configInput['id'] && isSecretConfig($stored['name']) && $configInput['data'] === '') {
                 admin_done($stored['name'] . ' was left as it is. Type a new value to change it.', 'updateConfig');
             }
+            if ($action === 'updateConfigData' && $stored['id'] == $configInput['id'] && isSsoCredential($stored['name'])) {
+                admin_done('Nothing was saved. Change that one under Sign-in providers.', 'updateConfig', true);
+            }
         }
         try {
             $action === 'addConfigData' ? addConfig($configInput) : updateConfig($configInput);
@@ -92,11 +95,18 @@ switch ($action) {
         include __DIR__ . '/../view/ssoSettings.php';
         break;
     case 'saveSsoSettings':
-        foreach (array_keys(sso_providers()) as $providerId) {
+        foreach (sso_providers() as $providerId => $def) {
+            if (filter_input(INPUT_POST, 'remove_' . $providerId)) {
+                foreach ($def['configKeys'] as $storedKey) {
+                    setConfigValue('sso_' . $providerId . '_' . $storedKey, '');
+                }
+                continue;
+            }
             foreach (ssoStoredKeys($providerId) as $storedKey) {
                 $key = 'sso_' . $providerId . '_' . $storedKey;
                 $val = filter_input(INPUT_POST, $key);
-                if (is_string($val) && !(isSecretConfig($key) && $val === '')) {
+                // An ID or secret is entered once. It has to be removed before there can be another.
+                if (is_string($val) && !(isSsoCredential($key) && ($val === '' || ssoConfigValue($key) !== ''))) {
                     setConfigValue($key, trim($val));
                 }
             }

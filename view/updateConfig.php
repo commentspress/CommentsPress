@@ -67,7 +67,10 @@ page_start('Settings', 'updateConfig');
 <details class="card">
   <summary>All stored settings</summary>
   <p>Every setting as it is stored. Change one here only when the documentation asks for it.</p>
-  <?php foreach ($rows as $row) { ?>
+  <?php foreach ($rows as $row) {
+      if (isSsoCredential($row['name'])) {
+          continue;
+      } ?>
     <form class="inline form-block" action="<?php echo cp_url('cp-manage/'); ?>" method="post">
       <input type="hidden" name="action" value="updateConfigData">
       <input type="hidden" name="id" value="<?php echo cp_e($row['id']); ?>">

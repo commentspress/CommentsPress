@@ -92,7 +92,10 @@ release archive, and it does nothing on a normal install.
 
 The **Deploy the demo** workflow on GitHub uploads a build over FTP when a
 release is published, or by hand. It needs the secrets `DEMO_FTP_SERVER`,
-`DEMO_FTP_USER` and `DEMO_FTP_PASSWORD`, and the variable `DEMO_URL`.
+`DEMO_FTP_USER` and `DEMO_FTP_PASSWORD`, and the variable `DEMO_URL`. To let
+visitors sign in with GitHub, add the secrets `DEMO_GITHUB_CLIENT_ID` and
+`DEMO_GITHUB_CLIENT_SECRET` and the variable `DEMO_SIGN_IN_REDIRECT`. The upload
+puts them in `config/demo-settings.php`, and each reset reads that file.
 
 ## Building a release archive
 

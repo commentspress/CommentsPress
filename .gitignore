@@ -7,6 +7,7 @@ config/connections.php
 config/env.php
 config/db.php
 config/db2.php
+config/demo-settings.php
 config/connections-*.php
 config/connections copy.php
 config/connections[0-9]*.php

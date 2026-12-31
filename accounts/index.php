@@ -64,6 +64,16 @@ if ($action === 'oauth_start') {
     $ssoClient = ($clientSlug && function_exists('getClientBySlug')) ? getClientBySlug($clientSlug) : null;
     $popup = filter_input(INPUT_GET, 'mode', FILTER_SANITIZE_SPECIAL_CHARS) === 'popup';
 
+    // An install can have two addresses. Start on the one the provider returns to, once.
+    $ssoConfig = ssoNormalizeConfig($provider, ssoGetConfig($provider, null, $ssoClient));
+    if ($ssoConfig['client_id'] !== '' && !ssoRedirectIsHere($ssoConfig['redirect_uri']) && filter_input(INPUT_GET, 'moved') === null) {
+        $start = strtok($ssoConfig['redirect_uri'], '?');
+        if ($start) {
+            cp_redirect($start . '?' . http_build_query(array('action' => 'oauth_start', 'provider' => $provider, 'client' => (string) $clientSlug, 'mode' => $popup ? 'popup' : '', 'moved' => 1)));
+            exit;
+        }
+    }
+
     $state = bin2hex(random_bytes(16));
     $_SESSION['oauth_state'] = $state;
     $_SESSION['oauth_provider'] = $provider;
