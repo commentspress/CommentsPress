@@ -1,6 +1,7 @@
 <?php
 if (!defined('APP_INIT')) { define('APP_INIT', true); }
 require_once __DIR__ . '/../../library/db.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -29,6 +30,8 @@ class FakeDriverPDO extends PDO
  */
 class db_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     public function testBuildDsnMysql()
     {
         $dsn = db_build_dsn(array('driver' => 'mysql', 'server' => 'db', 'port' => '3306', 'dbname' => 'cp'));
@@ -67,8 +70,10 @@ class db_Test extends TestCase
     public function testUpsertMysql()
     {
         $sql = db_upsert_sql(new FakeDriverPDO('mysql'), 'configuration', array('name', 'data'), array('name'), array('data'));
-        $this->assertStringContainsString('INSERT INTO configuration (name, data) VALUES (:name, :data)', $sql);
-        $this->assertStringContainsString('ON DUPLICATE KEY UPDATE data = VALUES(data)', $sql);
+        $this->assertMultiple(
+            fn () => $this->assertStringContainsString('INSERT INTO configuration (name, data) VALUES (:name, :data)', $sql),
+            fn () => $this->assertStringContainsString('ON DUPLICATE KEY UPDATE data = VALUES(data)', $sql)
+        );
     }
 
     public function testUpsertPostgres()

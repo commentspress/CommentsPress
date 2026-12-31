@@ -1,6 +1,7 @@
 <?php
 if (!defined('APP_INIT')) { define('APP_INIT', true); }
 require_once __DIR__ . '/../../library/rate_limit.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -10,6 +11,8 @@ use PHPUnit\Framework\TestCase;
  */
 class cache_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     /** @var string */
     private $dir;
 
@@ -42,16 +45,19 @@ class cache_Test extends TestCase
     {
         foreach ($this->stores() as $name => $store) {
             $key = 'k' . bin2hex(random_bytes(6));
-            $this->assertNull($store->get($key), $name);
-            $this->assertTrue($store->set($key, "a\nb", 60), $name);
-            $this->assertSame("a\nb", $store->get($key), $name);
+            $this->assertMultiple(
+                fn () => $this->assertNull($store->get($key), $name),
+                fn () => $this->assertTrue($store->set($key, "a\nb", 60), $name),
+                fn () => $this->assertSame("a\nb", $store->get($key), $name)
+            );
             $store->delete($key);
-            $this->assertNull($store->get($key), $name);
-
-            $this->assertSame(1, $store->add($key, 1, 60), $name);
-            $this->assertSame(2, $store->add($key, 1, 60), $name);
-            $this->assertSame(1, $store->add($key, -1, 60), $name);
-            $this->assertSame('1', $store->get($key), $name);
+            $this->assertMultiple(
+                fn () => $this->assertNull($store->get($key), $name),
+                fn () => $this->assertSame(1, $store->add($key, 1, 60), $name),
+                fn () => $this->assertSame(2, $store->add($key, 1, 60), $name),
+                fn () => $this->assertSame(1, $store->add($key, -1, 60), $name),
+                fn () => $this->assertSame('1', $store->get($key), $name)
+            );
         }
     }
 
@@ -66,8 +72,10 @@ class cache_Test extends TestCase
         }
         sleep(3);
         foreach ($stores as $name => $store) {
-            $this->assertNull($store->get($key), $name);
-            $this->assertSame(1, $store->add($key . 'n', 1, 60), $name);
+            $this->assertMultiple(
+                fn () => $this->assertNull($store->get($key), $name),
+                fn () => $this->assertSame(1, $store->add($key . 'n', 1, 60), $name)
+            );
         }
     }
 
@@ -77,8 +85,10 @@ class cache_Test extends TestCase
         $store->set('old', 'x', -5);
         $store->set('new', 'x', 60);
         $store->sweep();
-        $this->assertCount(1, glob($this->dir . '/*'));
-        $this->assertSame('x', $store->get('new'));
+        $this->assertMultiple(
+            fn () => $this->assertCount(1, glob($this->dir . '/*')),
+            fn () => $this->assertSame('x', $store->get('new'))
+        );
     }
 
     /** Eight processes that hit the same limit at the same moment. */
@@ -102,12 +112,14 @@ class cache_Test extends TestCase
 
     public function testAddresses()
     {
-        $this->assertSame(array('127.0.0.1', 6379), cache_address(' 127.0.0.1 ', 6379));
-        $this->assertSame(array('cache.example', 7000), cache_address('cache.example:7000', 6379));
-        $this->assertSame(array('/home/me/redis.sock', 0), cache_address('/home/me/redis.sock', 6379));
-        $this->assertSame(array('[::1]', 6379), cache_address('[::1]:6379', 11211));
-        $this->assertNull(cache_address('', 6379));
-        $this->assertNull(cache_address('http://example.com/', 6379));
+        $this->assertMultiple(
+            fn () => $this->assertSame(array('127.0.0.1', 6379), cache_address(' 127.0.0.1 ', 6379)),
+            fn () => $this->assertSame(array('cache.example', 7000), cache_address('cache.example:7000', 6379)),
+            fn () => $this->assertSame(array('/home/me/redis.sock', 0), cache_address('/home/me/redis.sock', 6379)),
+            fn () => $this->assertSame(array('[::1]', 6379), cache_address('[::1]:6379', 11211)),
+            fn () => $this->assertNull(cache_address('', 6379)),
+            fn () => $this->assertNull(cache_address('http://example.com/', 6379))
+        );
     }
 
     public function testAServerThatDoesNotAnswerIsRefused()

@@ -4,11 +4,14 @@ require_once __DIR__ . '/../../config/connections.php';
 require_once __DIR__ . '/../../library/functions.php';
 require_once __DIR__ . '/../../model/configuration-model.php';
 require_once __DIR__ . '/../../library/sso.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
 class sso_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     public function testSsoGetConfigWithOverrides()
     {
         $overrides = array(
@@ -18,9 +21,11 @@ class sso_Test extends TestCase
             'scopes' => 'email',
         );
         $result = ssoGetConfig('facebook', $overrides);
-        $this->assertEquals('test_fb_id', $result['app_id']);
-        $this->assertEquals('test_fb_secret', $result['app_secret']);
-        $this->assertEquals('https://example.com/cb', $result['redirect_uri']);
+        $this->assertMultiple(
+            fn () => $this->assertEquals('test_fb_id', $result['app_id']),
+            fn () => $this->assertEquals('test_fb_secret', $result['app_secret']),
+            fn () => $this->assertEquals('https://example.com/cb', $result['redirect_uri'])
+        );
     }
 
     public function testSsoFacebookAuthUrlWithConfig()
@@ -32,11 +37,13 @@ class sso_Test extends TestCase
             'scopes' => 'email',
         );
         $url = ssoFacebookAuthUrl('state123', $config);
-        $this->assertNotEmpty($url);
-        $this->assertStringContainsString('facebook.com', $url);
-        $this->assertStringContainsString('client_id=my_app_id', $url);
-        $this->assertStringContainsString('state=state123', $url);
-        $this->assertStringContainsString('redirect_uri=', $url);
+        $this->assertMultiple(
+            fn () => $this->assertNotEmpty($url),
+            fn () => $this->assertStringContainsString('facebook.com', $url),
+            fn () => $this->assertStringContainsString('client_id=my_app_id', $url),
+            fn () => $this->assertStringContainsString('state=state123', $url),
+            fn () => $this->assertStringContainsString('redirect_uri=', $url)
+        );
     }
 
     public function testSsoGoogleAuthUrlWithConfig()
@@ -48,10 +55,12 @@ class sso_Test extends TestCase
             'scopes' => 'openid email',
         );
         $url = ssoGoogleAuthUrl('state456', $config);
-        $this->assertNotEmpty($url);
-        $this->assertStringContainsString('accounts.google.com', $url);
-        $this->assertStringContainsString('client_id=my_client_id', $url);
-        $this->assertStringContainsString('state=state456', $url);
+        $this->assertMultiple(
+            fn () => $this->assertNotEmpty($url),
+            fn () => $this->assertStringContainsString('accounts.google.com', $url),
+            fn () => $this->assertStringContainsString('client_id=my_client_id', $url),
+            fn () => $this->assertStringContainsString('state=state456', $url)
+        );
     }
 
     public function testSsoFacebookAuthUrlEmptyWhenNotConfigured()

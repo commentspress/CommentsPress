@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../library/functions.php';
 require_once __DIR__ . '/../../library/migrator.php';
 require_once __DIR__ . '/../../model/conversations-model.php';
 require_once __DIR__ . '/../../model/form-model.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -14,6 +15,8 @@ use PHPUnit\Framework\TestCase;
  */
 class chat_model_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     private $previous;
     /** @var PDO */
     private $db;
@@ -54,16 +57,20 @@ class chat_model_Test extends TestCase
 
         $msgs = getConversation($threadId);
         $this->assertCount(2, $msgs);
-        $this->assertNull($msgs[0]['userId']);
-        $this->assertSame('agent-id-000000000000000000000000', $msgs[1]['userId']);
+        $this->assertMultiple(
+            fn () => $this->assertNull($msgs[0]['userId']),
+            fn () => $this->assertSame('agent-id-000000000000000000000000', $msgs[1]['userId'])
+        );
     }
 
     public function testGetThreadReturnsClientAndEmail()
     {
         $threadId = startThread($this->clientA, 'v@x.com')['lastId'];
         $thread = getThread($threadId);
-        $this->assertSame($this->clientA, $thread['clientId']);
-        $this->assertSame('v@x.com', $thread['email']);
+        $this->assertMultiple(
+            fn () => $this->assertSame($this->clientA, $thread['clientId']),
+            fn () => $this->assertSame('v@x.com', $thread['email'])
+        );
     }
 
     public function testListThreadsIsClientScopedWithCounts()
@@ -74,18 +81,22 @@ class chat_model_Test extends TestCase
 
         $listA = listThreads($this->clientA);
         $listB = listThreads($this->clientB);
-        $this->assertCount(1, $listA);
-        $this->assertCount(1, $listB);
-        $this->assertSame(2, (int) $listA[0]['messageCount']);
-        $this->assertSame(0, (int) $listB[0]['messageCount']);
+        $this->assertMultiple(
+            fn () => $this->assertCount(1, $listA),
+            fn () => $this->assertCount(1, $listB),
+            fn () => $this->assertSame(2, (int) $listA[0]['messageCount']),
+            fn () => $this->assertSame(0, (int) $listB[0]['messageCount'])
+        );
     }
 
     public function testContactFormScoping()
     {
         submitForm('Hi', 'message A', 'a@x.com', $this->clientA);
         submitForm('Yo', 'message B', 'b@x.com', $this->clientB);
-        $this->assertCount(1, getContactForms($this->clientA));
-        $this->assertCount(1, getContactForms($this->clientB));
-        $this->assertCount(2, getContactForms()); // unscoped = all
+        $this->assertMultiple(
+            fn () => $this->assertCount(1, getContactForms($this->clientA)),
+            fn () => $this->assertCount(1, getContactForms($this->clientB)),
+            fn () => $this->assertCount(2, getContactForms()) // unscoped = all
+        );
     }
 }

@@ -5,11 +5,14 @@ if (!defined('APP_INIT')) { define('APP_INIT', true); }
 require_once __DIR__ . '/../../config/connections.php';
 require_once __DIR__ . '/../../library/functions.php';
 require_once __DIR__ . '/../../model/configuration-model.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
 class configuration_modelTest extends TestCase
 {
+    use AssertMultipleTrait;
+
 
     public function setUp(): void
     {
@@ -34,8 +37,10 @@ class configuration_modelTest extends TestCase
         acmeConnect()->exec("UPDATE configuration SET data = 'second' WHERE name = 'test_key_phpunit'");
         $this->assertSame('first', getConfigData('test_key_phpunit')['data']);
         settingsChanged();
-        $this->assertSame('second', getConfigData('test_key_phpunit')['data']);
-        $this->assertFalse(getConfigData('no_such_setting'));
+        $this->assertMultiple(
+            fn () => $this->assertSame('second', getConfigData('test_key_phpunit')['data']),
+            fn () => $this->assertFalse(getConfigData('no_such_setting'))
+        );
     }
 
     public function testRecordsFull()
@@ -53,8 +58,10 @@ class configuration_modelTest extends TestCase
         $full = recordsFull();
         $db->exec("DELETE FROM configuration WHERE name = 'max_records'");
         settingsChanged();
-        $this->assertFalse($room);
-        $this->assertTrue($full);
+        $this->assertMultiple(
+            fn () => $this->assertFalse($room),
+            fn () => $this->assertTrue($full)
+        );
     }
 
     public function testEveryChangeOfACommentIsMarked()
@@ -109,9 +116,11 @@ class configuration_modelTest extends TestCase
 
     public function testTypedWebsitesAreTidiedOrRefused()
     {
-        $this->assertSame('https://a.com, http://localhost:5173', cleanWebsites(" https://A.com/ ,http://localhost:5173, https://a.com"));
-        $this->assertSame('*', cleanWebsites('https://a.com, *'));
-        $this->assertSame('*', cleanWebsites(' '));
+        $this->assertMultiple(
+            fn () => $this->assertSame('https://a.com, http://localhost:5173', cleanWebsites(" https://A.com/ ,http://localhost:5173, https://a.com")),
+            fn () => $this->assertSame('*', cleanWebsites('https://a.com, *')),
+            fn () => $this->assertSame('*', cleanWebsites(' '))
+        );
         foreach (array('a.com', 'https://a.com/blog', "https://a.com; script-src *", 'javascript://x') as $wrong) {
             $this->assertFalse(cleanWebsites($wrong), $wrong);
         }
@@ -121,16 +130,20 @@ class configuration_modelTest extends TestCase
     {
         $result = getContactFormEmails();
         $expected = "";
-        $this->assertNotEquals(false, $result);
-        $this->assertEquals($expected, $result['data']);
+        $this->assertMultiple(
+            fn () => $this->assertNotEquals(false, $result),
+            fn () => $this->assertEquals($expected, $result['data'])
+        );
     }
 
     public function testgetConfigDataManualPages()
     {
         $result = getConfigData("manualPages");
         $expected = "false";
-        $this->assertNotEquals(false, $result);
-        $this->assertEquals($expected, $result['data']);
+        $this->assertMultiple(
+            fn () => $this->assertNotEquals(false, $result),
+            fn () => $this->assertEquals($expected, $result['data'])
+        );
     }
 
     public function testgetConfigDataUnknown()

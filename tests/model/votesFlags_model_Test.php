@@ -3,6 +3,7 @@ if (!defined('APP_INIT')) { define('APP_INIT', true); }
 require_once __DIR__ . '/../../config/connections.php';
 require_once __DIR__ . '/../../library/functions.php';
 require_once __DIR__ . '/../../model/reviews-model.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -14,6 +15,8 @@ use PHPUnit\Framework\TestCase;
  */
 class votesFlags_model_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     /** @var mixed */
     private $previous;
     /** @var PDO */
@@ -68,8 +71,10 @@ class votesFlags_model_Test extends TestCase
     public function testVoteInsertsAndReturnsScore()
     {
         $score = voteComment($this->commentId, $this->userId, 1);
-        $this->assertSame(1, $score);
-        $this->assertSame(1, getCommentVoteScore($this->commentId));
+        $this->assertMultiple(
+            fn () => $this->assertSame(1, $score),
+            fn () => $this->assertSame(1, getCommentVoteScore($this->commentId))
+        );
     }
 
     public function testChangingVoteUpdatesRatherThanDuplicates()

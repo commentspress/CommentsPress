@@ -1,5 +1,6 @@
 <?php
 if (!defined('APP_INIT')) { define('APP_INIT', true); }
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -12,6 +13,8 @@ use PHPUnit\Framework\TestCase;
  */
 class SqliteSchema_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     /** @var PDO */
     private $pdo;
 
@@ -82,8 +85,10 @@ class SqliteSchema_Test extends TestCase
             ->execute(array(':id' => $childId, ':pid' => $parentId, ':t' => 'child', ':u' => $userId, ':p' => $pageId));
 
         $child = $this->pdo->query('SELECT parentId FROM comments WHERE commentText = "child"')->fetch(PDO::FETCH_ASSOC);
-        $this->assertSame($parentId, $child['parentId']);
-        $this->assertSame(2, (int) $this->pdo->query('SELECT COUNT(*) FROM comments')->fetchColumn());
+        $this->assertMultiple(
+            fn () => $this->assertSame($parentId, $child['parentId']),
+            fn () => $this->assertSame(2, (int) $this->pdo->query('SELECT COUNT(*) FROM comments')->fetchColumn())
+        );
     }
 
     public function testClientLevelCheckConstraintRejectsBadValue()
