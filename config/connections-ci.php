@@ -47,13 +47,17 @@ function acmeConnect()
     if (getenv('APP_ENV') === 'testing' && isset($GLOBALS['acme_test_db'])) {
         return $GLOBALS['acme_test_db'];
     }
+    static $db = null;
+    if ($db) {
+        return $db;
+    }
     $config = getConnConfig();
     $dsn = db_build_dsn($config);
     $username = isset($config['username']) ? $config['username'] : '';
     $password = isset($config['password']) ? $config['password'] : '';
     $options = array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION);
     try {
-        return new PDO($dsn, $username, $password, $options);
+        return $db = new PDO($dsn, $username, $password, $options);
     } catch (PDOException $e) {
         if (isset($GLOBALS['root'])) {
             include $GLOBALS['root'] . 'view/500.php';

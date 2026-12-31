@@ -131,7 +131,7 @@ main.narrow .wrap { max-width: 34rem; }
   border-radius: var(--radius);
 }
 .card > :last-child { margin-bottom: 0; }
-.card + h2, .stats + h2 { margin-top: 2rem; }
+.card + h2, .stats + h2, form + h2 { margin-top: 2rem; }
 .meta { margin: 0 0 .5rem; color: var(--muted); font-size: .9rem; }
 .meta strong { color: var(--text); }
 .said { margin: 0 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -195,6 +195,7 @@ main.narrow .wrap { max-width: 34rem; }
 
 /* ---- Forms ---- */
 .form-block { margin: 0 0 1rem; }
+.cp-limits { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0 1rem; margin-top: 1rem; align-items: end; }
 label, legend { display: block; margin-bottom: .3rem; font-weight: 600; }
 input, select, textarea {
   width: 100%;

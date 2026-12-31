@@ -48,6 +48,10 @@ function getConnConfig()
 
 function acmeConnect()
 {
+    static $db = null;
+    if ($db) {
+        return $db;
+    }
     $config   = getConnConfig();
     $server   = $config['server'];
     $dbname   = $config['dbname'];
@@ -58,7 +62,7 @@ function acmeConnect()
     $dsn = 'mysql:host=' . $server . ';port=' . $port . ';dbname=' . $dbname;
     $options = array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION);
     try {
-        return new PDO($dsn, $username, $password, $options);
+        return $db = new PDO($dsn, $username, $password, $options);
     } catch (PDOException $e) {
         if (isset($GLOBALS['root'])) {
             include $GLOBALS['root'] . 'view/500.php';

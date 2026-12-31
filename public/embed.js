@@ -12,6 +12,8 @@
  * without tracking parameters such as utm_source.
  * data-host is optional; it defaults to where the script was loaded from,
  * including the folder when CommentsPress is installed in one.
+ * data-css is optional: a stylesheet of your website for inside the frame, which
+ * the CSS of the page does not reach.
  * The script injects an auto-resizing iframe pointing at /embed/comments.php.
  */
 (function () {
@@ -44,8 +46,11 @@
   var src = widget === 'chat'
     ? host + '/embed/chat.php?client=' + encodeURIComponent(client)
     : host + '/embed/comments.php?client=' + encodeURIComponent(client) + '&slug=' + encodeURIComponent(slug);
+  if (data.css) { src += '&css=' + encodeURIComponent(new URL(data.css, location.href).href); }
 
   var iframe = document.createElement('iframe');
+  // The server checks that data-css is from the website the frame is on.
+  iframe.referrerPolicy = 'origin';
   iframe.src = src;
   iframe.title = 'Comments';
   iframe.setAttribute('scrolling', 'no');

@@ -1,6 +1,6 @@
 name: Deploy the demo
 
-# Uploads a release build to the public demo. A schedule on GitLab resets its data every three days.
+# Uploads a release build to the public demo. The workflow Reset the demo puts its data back.
 on:
   release:
     types: [published]

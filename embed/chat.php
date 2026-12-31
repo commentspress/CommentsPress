@@ -44,7 +44,7 @@ embed_send_frame_headers($client);
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Chat</title>
-<link rel="stylesheet" href="<?php echo cp_url('embed/theme.css.php?client='); ?><?php echo htmlspecialchars(urlencode($clientSlug)); ?>">
+<?php embed_stylesheets($client, $clientSlug); ?>
 <style>
   #cp-chat-log{max-height:360px;overflow:auto;}
   .cp-msg{padding:6px 0;border-bottom:1px solid var(--cp-border);}

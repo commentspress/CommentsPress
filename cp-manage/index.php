@@ -28,6 +28,7 @@ require_once '../model/roles-model.php';
 require_once '../model/conversations-model.php';
 require_once '../model/dashboard-model.php';
 require_once '../library/sso.php';
+require_once '../library/rate_limit.php';
 
 refreshUserSession();
 /**
@@ -73,7 +74,7 @@ if ($mySites !== null) {
 
 // Settings hold the signing secret and sign-in credentials, and the client list
 // holds API keys, so they are for superadmins only.
-$settingsActions = array('updateConfig', 'updateConfigData', 'addConfigData', 'saveMail', 'testEmail', 'saveApiDocs', 'saveAllowedOrigins', 'sso', 'saveSsoSettings');
+$settingsActions = array('updateConfig', 'updateConfigData', 'addConfigData', 'saveMail', 'testEmail', 'saveApiDocs', 'saveAllowedOrigins', 'saveLimits', 'saveCache', 'saveCss', 'sso', 'saveSsoSettings', 'checkSso');
 $ownerActions = array_merge($settingsActions, array('clients', 'createClient', 'saveClient', 'roles', 'assignRole', 'blockAccount'));
 if (in_array($action, $ownerActions, true) && !IsLoggedInAndHasAccess(3)) {
     cp_redirect(cp_url('cp-manage/'));

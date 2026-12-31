@@ -1,0 +1,29 @@
+name: Reset the demo
+
+# Puts the public demo back to its starting data every night. Its host has no cron.
+# Needs the secret DEMO_RESET_TOKEN and the variable DEMO_URL.
+on:
+  schedule:
+    - cron: '7 6 * * *' # UTC, 01:07 in New York in winter
+  workflow_dispatch:
+
+permissions: {}
+
+# Not in the middle of an upload.
+concurrency:
+  group: demo
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    # A fork has no demo.
+    if: github.repository == 'commentspress/CommentsPress'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Reset
+        env:
+          TOKEN: ${{ secrets.DEMO_RESET_TOKEN }}
+          URL: ${{ vars.DEMO_URL }}
+        run: |
+          curl -fsS --retry 5 --retry-delay 20 -X POST -H "X-Demo-Token: $TOKEN" "${URL%/}/install/demo-reset.php"

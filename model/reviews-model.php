@@ -2,6 +2,7 @@
 if (!defined('APP_INIT')) {
   require_once '../library/defaultRouting.php';
 }
+require_once __DIR__ . '/configuration-model.php';
 // reviews model
 
 function getUserReviews($clientId)
@@ -161,6 +162,7 @@ function createComment($userId, $pageId, $parentId, $body)
 
     // Close the database interaction
     $stmt->closeCursor();
+    commentsChanged();
     // Return the indication of success (rows changed)
     return array('rowsChanged' => $rowsChanged, 'lastId' => $id);
 }
@@ -228,6 +230,7 @@ function deleteReview($reviewId)
     $stmt->execute();
     $rowsChanged = $stmt->rowCount();
     $stmt->closeCursor();
+    commentsChanged();
     return $rowsChanged;
 }
 
@@ -247,6 +250,7 @@ function updateUserComment($id, $body)
     $stmt->execute();
     $rowsChanged = $stmt->rowCount();
     $stmt->closeCursor();
+    commentsChanged();
     return $rowsChanged;
 }
 
@@ -266,6 +270,7 @@ function deleteUserComment($id)
     $stmt->execute();
     $rowsChanged = $stmt->rowCount();
     $stmt->closeCursor();
+    commentsChanged();
     return $rowsChanged;
 }
 /**
@@ -286,6 +291,7 @@ function moderateComment($input)
     $stmt->execute();
     $rowsChanged = $stmt->rowCount();
     $stmt->closeCursor();
+    commentsChanged();
     $db->prepare('DELETE FROM flaggedComment WHERE commentId = :id')->execute(array(':id' => $input['id']));
     return $rowsChanged;
 }

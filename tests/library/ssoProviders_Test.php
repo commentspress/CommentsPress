@@ -121,4 +121,21 @@ class ssoProviders_Test extends TestCase
         $this->assertStringNotContainsString("'*'", $html);
         $this->assertSame(1, substr_count($html, '</script>'), 'a name must not close the script');
     }
+
+    public function testPopupSaysWhyTheSignInFailed()
+    {
+        $html = ssoPopupResponseHtml(array('type' => 'cp-sso', 'ok' => false, 'error' => 'No <b>luck</b>.'));
+        $this->assertStringContainsString('<p>No &lt;b&gt;luck&lt;/b&gt;. You can close this window.</p>', $html);
+        $this->assertStringContainsString('"ok":false', $html);
+    }
+
+    public function testAProviderThatCannotBeReachedIsToldApart()
+    {
+        $config = array('client_id' => 'id', 'client_secret' => 'secret', 'redirect_uri' => 'https://example.com/', 'token_url' => 'http://127.0.0.1:9/token');
+        $result = ssoExchangeCodeForToken('generic', 'code', 'state', $config);
+        $this->assertTrue($result['unreachable']);
+        $this->assertNotSame('', $result['error']);
+        $result = ssoExchangeCodeForToken('generic', 'code', 'state', array());
+        $this->assertArrayNotHasKey('unreachable', $result);
+    }
 }

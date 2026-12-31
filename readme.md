@@ -4,7 +4,7 @@
 
 > A lightweight, open-source PHP application for managing comments. Jamstack-friendly and easy to self-host.
 
-The [website](https://commentspress.github.io/) has the documentation. Try the [demo](http://commentspress.atwebpages.com/), which is reset every three days.
+The [website](https://commentspress.github.io/) has the documentation. Try the [demo](http://commentspress.atwebpages.com/), which is reset every night.
 
 ![Comments under an article: a guest form, a sign-in button and nested replies](./assets/screenshots/comments.png)
 
@@ -194,6 +194,10 @@ and an embedded popup flow (`&mode=popup`) posts the token back to the opener vi
 
 Leave a provider’s credentials empty to hide that button on the login page.
 
+The server has to be able to connect to the provider. Some hosts, mostly free
+plans, block outgoing connections, and then nobody can sign in with one. **Check
+the connection** on the providers page tells you.
+
 An ID and secret are entered once. After that the page shows only that they are
 saved and how the ID ends. To use others, remove them first. The ID itself is no
 secret: it is in the address of the provider's sign-in page.
@@ -356,7 +360,8 @@ are snake_case in requests and answers, and a comment's text is `body` in both.
 
 - **List envelope:** `{ "data": [...], "meta": { total, page, per_page, total_pages }, "page_info": {...} }`.
 - **Errors:** `{ "error": { "code": "...", "message": "..." } }`.
-- **Rate limiting:** write requests are limited per IP (`X-RateLimit-*` headers; `429` when exceeded).
+- **Rate limiting:** a visitor can read 300 times and send 60 requests a minute. Guest comments, new accounts, contact and chat messages have lower limits. An admin can change them under **Settings**, **Limits**. Answers carry `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. Over the limit the answer is `429` with `Retry-After`.
+- **Caching:** the list of comments has an `ETag` for visitors who are not signed in. Send it back in `If-None-Match` to get `304` when nothing changed. Browsers do that themselves.
 - Running behind `php -S` (no Apache) requires a small router script to map `/api/*` to `api/index.php`; production uses the bundled `.htaccess`.
 
 ## API documentation
@@ -396,7 +401,12 @@ Drop comments onto any page with a one-line loader (Disqus-style):
 custom properties built from the client's theme settings (accent/background/text
 colors, light/dark/auto mode, avatar shape) plus a sanitized **custom CSS**
 field. Configure these under **Admin → Sites**; each site has
-its embed code and a **Preview** link.
+its embed code and a **Preview** link. CSS for all sites together is under
+**Admin → Settings**, **Look of the comments**. What one site chose wins over it.
+
+The comments are in a frame, so the CSS of your page does not reach them. Add
+`data-css="/comments.css"` to the script to load a stylesheet of your website
+inside the frame. It has to be on the same website as the page.
 
 **Chat widget:** add `data-widget="chat"` to the loader script to embed a chat
 box (served by `/embed/chat.php`) instead of comments. Configure the bot per

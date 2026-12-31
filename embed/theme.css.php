@@ -36,4 +36,4 @@ try {
 
 header('Content-Type: text/css; charset=utf-8');
 header('Cache-Control: public, max-age=300');
-echo embed_build_css(embed_theme_from_client($client));
+echo embed_client_css($client);

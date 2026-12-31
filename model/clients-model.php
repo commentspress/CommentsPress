@@ -3,6 +3,7 @@ if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
 require_once __DIR__ . '/../library/db.php';
+require_once __DIR__ . '/configuration-model.php';
 
 /**
  * Multi-client (tenant) model.
@@ -150,6 +151,7 @@ function updateClientRecord($id, $name, $allowedOrigins, array $settings)
     ));
     $rows = $stmt->rowCount();
     $stmt->closeCursor();
+    commentsChanged();
     return $rows;
 }
 
