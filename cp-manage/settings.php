@@ -2,7 +2,8 @@
 /**
  * Superadmin settings: email, sign-in providers and the stored configuration.
  */
-if (DEMO && !in_array($action, array('updateConfig', 'sso'), true)) {
+// The demo's reset puts the allowed websites back, so visitors may try that one.
+if (DEMO && !in_array($action, array('updateConfig', 'sso', 'saveAllowedOrigins'), true)) {
     admin_done('Nothing was saved. Settings cannot be changed on the demo.', $action === 'saveSsoSettings' ? 'sso' : 'updateConfig', true);
 }
 switch ($action) {
@@ -58,6 +59,14 @@ switch ($action) {
         $on = (bool) filter_input(INPUT_POST, 'apiDocs');
         setConfigValue('apiDocs', $on ? 'true' : 'false');
         admin_done($on ? 'The API documentation is on.' : 'The API documentation is off.', 'updateConfig');
+        break;
+    case 'saveAllowedOrigins':
+        $websites = cleanWebsites(filter_input(INPUT_POST, 'allowedOrigins'));
+        if ($websites === false) {
+            admin_done('Nothing was saved. Enter addresses such as https://example.com, without a page after them, or *.', 'updateConfig', true);
+        }
+        setConfigValue('allowedOrigins', $websites);
+        admin_done($websites === '*' ? 'Any website may use CommentsPress, unless its site has its own list.' : 'Only these websites may use CommentsPress: ' . $websites . '.', 'updateConfig');
         break;
     case 'updateConfigData':
     case 'addConfigData':

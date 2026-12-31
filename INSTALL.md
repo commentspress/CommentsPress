@@ -85,7 +85,7 @@ Besides install, upgrade, backup and removal the package has:
 ## Public demo
 
 `php install/cli.php --demo ...` installs a site where settings and accounts
-cannot be changed. `install/demo-reset.php` puts its data back. Run it from cron,
+cannot be changed, except the allowed websites. `install/demo-reset.php` puts its data back. Run it from cron,
 or on a host without cron install with `--demo=<token>` and post the token to it.
 The GitLab job `demo_reset` does that every three days. The script is not in the
 release archive, and it does nothing on a normal install.
@@ -117,7 +117,7 @@ php -d phar.readonly=0 bin\package.php --format=tar
 - Never commit real `config/db.php` / `config/connections.php` (they are
   git-ignored). The release archive excludes them.
 - For production, use HTTPS and a strong `SECRET`, and restrict OAuth redirect
-  URIs and each client's `allowedOrigins`.
+  URIs and the websites that may use it (**Settings**, **Allowed websites**).
 - The bundled `.htaccess` stops Apache and LiteSpeed from serving the code,
   configuration and data folders (`config/`, `library/`, `sql/`, `vendor/` and
   the rest), any SQLite file, `VERSION` and the `.md` files. Other web servers

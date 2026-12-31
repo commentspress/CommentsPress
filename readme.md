@@ -129,7 +129,9 @@ Each client has its own pages/comments, API key, allowed origins, and settings.
   Addresses of authors and above always need sign-in.
 - **CORS** for API responses echoes the resolved client's `allowedOrigins`, and
   the embed widgets send a matching `frame-ancestors` CSP so only permitted
-  sites can frame them.
+  sites can frame them. **Admin → Settings → Allowed websites** limits all
+  clients at once: `*` leaves it to each client, a list applies to every one,
+  also to a client that allows any website.
 
 Upgrading an existing install is automatic: migration `0003` creates the default
 client and assigns all current pages/comments to it, so single-site behavior is

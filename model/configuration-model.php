@@ -84,6 +84,30 @@ function apiDocsOn()
     return !$row || $row['data'] !== 'false';
 }
 
+/** The websites every site is limited to: '*' for any, or addresses separated by commas. */
+function allowedWebsites()
+{
+    $row = getConfigData('allowedOrigins');
+    return $row && (string) $row['data'] !== '' ? (string) $row['data'] : '*';
+}
+
+/**
+ * Tidy a typed list of websites: '*' for any, or addresses such as
+ * https://example.com. Returns false for an entry that is not one.
+ */
+function cleanWebsites($typed)
+{
+    $list = array();
+    foreach (preg_split('/[\s,]+/', (string) $typed, -1, PREG_SPLIT_NO_EMPTY) as $site) {
+        $site = strtolower(rtrim($site, '/'));
+        if ($site !== '*' && !preg_match('#^https?://[a-z0-9.-]+(:\d+)?$#', $site)) {
+            return false;
+        }
+        $list[] = $site;
+    }
+    return !$list || in_array('*', $list, true) ? '*' : implode(', ', array_unique($list));
+}
+
 function getConfig()
 {
     $db = acmeConnect();
