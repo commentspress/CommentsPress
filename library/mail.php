@@ -109,7 +109,6 @@ if (!function_exists('mail_send_sendgrid')) {
         curl_exec($curl);
         $status = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
         $error = curl_error($curl);
-        curl_close($curl);
         if ($error !== '' || $status < 200 || $status >= 300) {
             error_log('CommentsPress mail: SendGrid answered ' . $status . ($error !== '' ? ' (' . $error . ')' : ''));
             return false;
