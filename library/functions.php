@@ -70,31 +70,23 @@ function getBearerToken()
 }
 
 /**
- *
+ * Whether the session is signed in and, when a level is given, high enough for
+ * it. A refusal leaves its reason in the session's message.
  */
 function IsLoggedInAndHasAccess($clientLevel = null)
 {
+    $hasAccount = isset($_SESSION['clientData']) && isset($_SESSION['clientData']['id']);
+    $refusal = '';
     if (!isset($_SESSION['loggedin'])) {
-        $message = "<p class='error'>Sign in to see that page.</p>";
-        $_SESSION['message'] = $message;
+        $refusal = 'Sign in to see that page.';
+    } elseif ($hasAccount && $clientLevel != null && $_SESSION['clientData']['clientLevel'] < $clientLevel) {
+        $refusal = 'Your account does not have access to that page.';
+    }
+    if ($refusal !== '') {
+        $_SESSION['message'] = "<p class='error'>" . $refusal . '</p>';
         return false;
     }
-    if (isset($_SESSION['clientData']) && isset($_SESSION['clientData']['id'])) {
-
-        // check client level
-        if (
-            $clientLevel != null &&
-            $_SESSION['clientData']['clientLevel'] < $clientLevel
-        ) {
-            $message = "<p class='error'>Your account does not have access to that page.</p>";
-            $_SESSION['message'] = $message;
-            return false;
-        }
-    } else {
-        return false;
-    }
-
-    return true;
+    return $hasAccount;
 }
 
 /**
