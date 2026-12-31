@@ -2,6 +2,7 @@
 if (!defined('APP_INIT')) {
   require_once '../library/defaultRouting.php';
 }
+require_once __DIR__ . '/configuration-model.php';
 // accounts model for site visitors
 
 
@@ -187,6 +188,7 @@ function updateClient(
     $stmt->execute();
     $rowsChanged = $stmt->rowCount();
     $stmt->closeCursor();
+    commentsChanged();
     return $rowsChanged;
 }
 

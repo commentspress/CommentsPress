@@ -123,7 +123,7 @@ class session_token_Test extends TestCase
 
     public function testResetRequestsAreLimited()
     {
-        $store = new ArrayRateLimitStore();
+        $store = new ArrayCacheStore();
         for ($i = 0; $i < 3; $i++) {
             $this->assertTrue(password_reset_allowed($store, 'pat@example.com', '10.0.0.' . $i, 100));
         }
@@ -181,31 +181,40 @@ class session_token_Test extends TestCase
 
     public function testWrongPasswordsAreLimitedPerAccountAndAddress()
     {
-        $store = new ArrayRateLimitStore();
+        $store = new ArrayCacheStore();
         for ($i = 0; $i < 10; $i++) {
-            $this->assertSame(0, login_wait($store, 'pat@example.com', '1.1.1.1', 100));
-            login_failed($store, 'Pat@example.com', '1.1.1.1', 100);
+            $this->assertSame(0, login_attempt($store, 'Pat@example.com', '1.1.1.1', 100));
         }
-        $this->assertSame(900, login_wait($store, 'pat@example.com', '1.1.1.1', 100));
-        $this->assertSame(0, login_wait($store, 'pat@example.com', '2.2.2.2', 100), 'the owner elsewhere is not locked out');
-        $this->assertSame(0, login_wait($store, 'sam@example.com', '1.1.1.1', 100));
-        $this->assertSame(0, login_wait($store, 'pat@example.com', '1.1.1.1', 1001));
+        $this->assertSame(800, login_attempt($store, 'pat@example.com', '1.1.1.1', 100));
+        $this->assertSame(0, login_attempt($store, 'pat@example.com', '2.2.2.2', 100), 'the owner elsewhere is not locked out');
+        $this->assertSame(0, login_attempt($store, 'sam@example.com', '1.1.1.1', 100));
+        $this->assertSame(0, login_attempt($store, 'pat@example.com', '1.1.1.1', 900));
 
-        for ($i = 0; $i < 40; $i++) {
-            login_failed($store, "user$i@example.com", '1.1.1.1', 100);
+        for ($i = 0; $i < 39; $i++) {
+            $this->assertSame(0, login_attempt($store, "user$i@example.com", '1.1.1.1', 100));
         }
-        $this->assertGreaterThan(0, login_wait($store, 'sam@example.com', '1.1.1.1', 100), 'one address, many accounts');
+        $this->assertGreaterThan(0, login_attempt($store, 'new@example.com', '1.1.1.1', 100), 'one address, many accounts');
     }
 
     public function testRightPasswordClearsTheAccountCount()
     {
-        $store = new ArrayRateLimitStore();
+        $store = new ArrayCacheStore();
         for ($i = 0; $i < 9; $i++) {
-            login_failed($store, 'pat@example.com', '1.1.1.1', 100);
+            login_attempt($store, 'pat@example.com', '1.1.1.1', 100);
         }
-        login_succeeded($store, 'pat@example.com', '1.1.1.1');
-        login_failed($store, 'pat@example.com', '1.1.1.1', 100);
-        $this->assertSame(0, login_wait($store, 'pat@example.com', '1.1.1.1', 100));
+        login_succeeded($store, 'pat@example.com', '1.1.1.1', 100);
+        for ($i = 0; $i < 10; $i++) {
+            $this->assertSame(0, login_attempt($store, 'pat@example.com', '1.1.1.1', 100));
+        }
+    }
+
+    public function testRightPasswordsDoNotUseUpTheAddress()
+    {
+        $store = new ArrayCacheStore();
+        for ($i = 0; $i < 80; $i++) {
+            $this->assertSame(0, login_attempt($store, "user$i@example.com", '1.1.1.1', 100));
+            login_succeeded($store, "user$i@example.com", '1.1.1.1', 100);
+        }
     }
 
     public function testCommentBelongsToTheSiteOfItsPage()

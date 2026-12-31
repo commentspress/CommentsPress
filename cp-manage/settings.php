@@ -68,6 +68,54 @@ switch ($action) {
         setConfigValue('allowedOrigins', $websites);
         admin_done($websites === '*' ? 'Any website may use CommentsPress, unless its site has its own list.' : 'Only these websites may use CommentsPress: ' . $websites . '.', 'updateConfig');
         break;
+    case 'saveLimits':
+        $proxies = clean_proxies(filter_input(INPUT_POST, 'trusted_proxies'));
+        if ($proxies === false) {
+            admin_done('Nothing was saved. Enter the proxies as addresses or ranges, such as 10.0.0.1 or 10.0.0.0/8.', 'updateConfig', true);
+        }
+        $numbers = array();
+        foreach (rate_limits() as $name => $rule) {
+            $numbers[$name] = trim((string) filter_input(INPUT_POST, 'limit_' . $name));
+            if (!ctype_digit($numbers[$name]) || strlen($numbers[$name]) > 6) {
+                admin_done('Nothing was saved. ' . $rule['label'] . ' needs a whole number, or 0 for no limit.', 'updateConfig', true);
+            }
+        }
+        foreach ($numbers as $name => $number) {
+            setConfigValue('limit_' . $name, $number);
+        }
+        setConfigValue('trusted_proxies', $proxies);
+        $on = (bool) filter_input(INPUT_POST, 'limits');
+        setConfigValue('limits', $on ? 'true' : 'false');
+        admin_done($on ? 'The limits are saved.' : 'The limits are saved and off. The one on wrong passwords stays.', 'updateConfig');
+        break;
+    case 'saveCache':
+        $driver = (string) filter_input(INPUT_POST, 'cache_driver');
+        $server = trim((string) filter_input(INPUT_POST, 'cache_server'));
+        $password = (string) filter_input(INPUT_POST, 'cache_password');
+        if ($driver === '') {
+            $server = $password = '';
+        } else {
+            $stored = array();
+            foreach (array('cache_driver', 'cache_server', 'cache_password') as $name) {
+                $row = getConfigData($name);
+                $stored[$name] = $row ? (string) $row['data'] : '';
+            }
+            // A stored password only goes to the server it was typed for.
+            if ($password === '' && $driver === $stored['cache_driver'] && $server === $stored['cache_server']) {
+                $password = $stored['cache_password'];
+            }
+            try {
+                cache_connect($driver, $server, $password);
+            } catch (RuntimeException $e) {
+                admin_done('Nothing was saved. ' . $e->getMessage(), 'updateConfig', true);
+            }
+        }
+        setConfigValue('cache_driver', $driver);
+        setConfigValue('cache_server', $server);
+        setConfigValue('cache_password', $password);
+        cache_local_store()->delete('server-down');
+        admin_done($driver === '' ? 'Saved. No server is used.' : cache_servers()[$driver]['label'] . ' answered and is used from now on.', 'updateConfig');
+        break;
     case 'updateConfigData':
     case 'addConfigData':
         $configInput = array(
@@ -75,7 +123,13 @@ switch ($action) {
             'name' => trim((string) filter_input(INPUT_POST, 'name')),
             'data' => trim((string) filter_input(INPUT_POST, 'data')),
         );
+        if (isManagedConfig($configInput['name'])) {
+            admin_done('Nothing was saved. That one has its own form or is not meant to be changed.', 'updateConfig', true);
+        }
         foreach (getConfig() as $stored) {
+            if ($action === 'updateConfigData' && $stored['id'] == $configInput['id'] && isManagedConfig($stored['name'])) {
+                admin_done('Nothing was saved. That one has its own form or is not meant to be changed.', 'updateConfig', true);
+            }
             if ($action === 'updateConfigData' && $stored['id'] == $configInput['id'] && isSecretConfig($stored['name']) && $configInput['data'] === '') {
                 admin_done($stored['name'] . ' was left as it is. Type a new value to change it.', 'updateConfig');
             }

@@ -27,6 +27,39 @@ class configuration_modelTest extends TestCase
         $this->assertEquals('updated_value', $row2['data']);
     }
 
+    public function testSettingsAreReadOnce()
+    {
+        setConfigValue('test_key_phpunit', 'first');
+        $this->assertSame('first', getConfigData('test_key_phpunit')['data']);
+        acmeConnect()->exec("UPDATE configuration SET data = 'second' WHERE name = 'test_key_phpunit'");
+        $this->assertSame('first', getConfigData('test_key_phpunit')['data']);
+        settingsChanged();
+        $this->assertSame('second', getConfigData('test_key_phpunit')['data']);
+        $this->assertFalse(getConfigData('no_such_setting'));
+    }
+
+    public function testEveryChangeOfACommentIsMarked()
+    {
+        $page = getPageStatus('test');
+        $user = getClient('admin@me.com');
+        $made = array();
+        $changes = array(
+            'write' => function () use (&$made, $user, $page) { $made = createComment($user['id'], $page['id'], null, 'Hi'); },
+            'edit' => function () use (&$made) { updateUserComment($made['lastId'], 'Hello'); },
+            'moderate' => function () use (&$made) { moderateComment(array('id' => $made['lastId'], 'approved' => 1)); },
+            'delete' => function () use (&$made) { deleteUserComment($made['lastId']); },
+            'erase' => function () use (&$made) { deleteReview($made['lastId']); },
+            'rename the author' => function () use ($user) { updateClient($user['displayName'], $user['id']); },
+            'lock the page' => function () use ($page) { updatePage(array('id' => $page['id'], 'slug' => 'test', 'lockedComments' => 0)); },
+            'change a setting' => function () { setConfigValue('test_key_phpunit', 'x'); },
+        );
+        foreach ($changes as $what => $change) {
+            $before = commentsVersion();
+            $change();
+            $this->assertNotSame($before, commentsVersion(), $what);
+        }
+    }
+
     public function testApiDocsAreOnUntilTurnedOff()
     {
         $forget = "DELETE FROM configuration WHERE name = 'apiDocs'";

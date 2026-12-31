@@ -195,6 +195,7 @@ main.narrow .wrap { max-width: 34rem; }
 
 /* ---- Forms ---- */
 .form-block { margin: 0 0 1rem; }
+.cp-limits { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0 1rem; margin-top: 1rem; align-items: end; }
 label, legend { display: block; margin-bottom: .3rem; font-weight: 600; }
 input, select, textarea {
   width: 100%;

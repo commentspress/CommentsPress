@@ -55,7 +55,7 @@ function password_reset_client($token)
  * Three requests an hour for one address and ten from one visitor, counted the
  * same whether or not the address has an account.
  */
-function password_reset_allowed(RateLimitStore $store, $email, $ip, $now = null)
+function password_reset_allowed(CacheStore $store, $email, $ip, $now = null)
 {
     $visitor = rate_limit_check($store, 'reset:' . $ip, 10, 3600, $now);
     return $visitor['allowed'] && rate_limit_check($store, 'reset:' . strtolower((string) $email), 3, 3600, $now)['allowed'];

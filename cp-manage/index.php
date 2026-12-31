@@ -28,6 +28,7 @@ require_once '../model/roles-model.php';
 require_once '../model/conversations-model.php';
 require_once '../model/dashboard-model.php';
 require_once '../library/sso.php';
+require_once '../library/rate_limit.php';
 
 refreshUserSession();
 /**

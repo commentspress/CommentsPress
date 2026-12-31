@@ -64,13 +64,17 @@ function acmeConnect() {
     if (getenv(\'APP_ENV\') === \'testing\' && isset($GLOBALS[\'acme_test_db\'])) {
         return $GLOBALS[\'acme_test_db\'];
     }
+    static $db = null;
+    if ($db) {
+        return $db;
+    }
     $config = getConnConfig();
     $password = isset($config[\'password\']) ? $config[\'password\'] : \'\';
     $username = isset($config[\'username\']) ? $config[\'username\'] : \'\';
     $dsn = db_build_dsn($config);
     $options = array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION);
     try {
-        return new PDO($dsn, $username, $password, $options);
+        return $db = new PDO($dsn, $username, $password, $options);
     } catch (PDOException $e) {
         if (isset($GLOBALS[\'root\'])) {
             include $GLOBALS[\'root\'] . \'view/500.php\';
