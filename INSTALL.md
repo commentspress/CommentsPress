@@ -102,8 +102,9 @@ Besides install, upgrade, backup and removal the package has:
 `php install/cli.php --demo ...` installs a site where settings and accounts
 cannot be changed, except the allowed websites. `install/demo-reset.php` puts its data back. Run it from cron,
 or on a host without cron install with `--demo=<token>` and post the token to it.
-The GitLab job `demo_reset` does that every three days. The script is not in the
-release archive, and it does nothing on a normal install.
+The **Reset the demo** workflow on GitHub does that every night, with the token in
+the secret `DEMO_RESET_TOKEN`. The script is not in the release archive, and it
+does nothing on a normal install.
 
 The **Deploy the demo** workflow on GitHub uploads a build over FTP when a
 release is published, or by hand. It needs the secrets `DEMO_FTP_SERVER`,

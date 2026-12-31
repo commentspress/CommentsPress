@@ -4,7 +4,7 @@
 
 > A lightweight, open-source PHP application for managing comments. Jamstack-friendly and easy to self-host.
 
-The [website](https://commentspress.github.io/) has the documentation. Try the [demo](http://commentspress.atwebpages.com/), which is reset every three days.
+The [website](https://commentspress.github.io/) has the documentation. Try the [demo](http://commentspress.atwebpages.com/), which is reset every night.
 
 ![Comments under an article: a guest form, a sign-in button and nested replies](./assets/screenshots/comments.png)
 
