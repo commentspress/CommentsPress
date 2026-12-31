@@ -127,6 +127,11 @@ try {
     installer_upsert_config($db, 'contactFormEmails', '');
     installer_upsert_config($db, 'installed', '1');
     installer_upsert_config($db, 'allowedOrigins', 'https://commentspress.github.io');
+    // Strangers share this one, so it has a size and lower limits than a new install.
+    foreach (array('max_records' => 1000, 'limit_write' => 30, 'limit_guest' => 3, 'limit_guest_hour' => 20, 'limit_account' => 5,
+        'limit_register' => 3, 'limit_contact' => 3, 'limit_chat' => 10) as $name => $value) {
+        installer_upsert_config($db, $name, (string) $value);
+    }
     // Settings that do not belong in the repository, such as the sign-in with GitHub.
     $own = $root . '/config/demo-settings.php';
     foreach (is_file($own) ? require $own : array() as $name => $value) {

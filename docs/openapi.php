@@ -173,7 +173,7 @@ paths:
           content:
             application/json:
               schema: { \$ref: '#/components/schemas/Comment' }
-        '403': { description: Comments locked }
+        '403': { description: "Comments locked, or the site is full" }
         '429': { description: Rate limited }
 
   /api/v1/pages/comments:
@@ -215,7 +215,7 @@ paths:
             application/json:
               schema: { \$ref: '#/components/schemas/Comment' }
         '400': { description: No page name }
-        '403': { description: Comments locked }
+        '403': { description: "Comments locked, or the site is full" }
         '429': { description: Rate limited }
 
   /api/v1/comments/{id}:

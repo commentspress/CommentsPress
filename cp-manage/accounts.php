@@ -27,6 +27,10 @@ $siteSettings = function (array $settings) use ($post) {
     return $settings;
 };
 
+if (in_array($action, array('addPage', 'createClient', 'assignRole', 'replyThread', 'replyContact'), true) && recordsFull()) {
+    admin_done(recordsFullMessage(), '', true);
+}
+
 switch ($action) {
     case 'moderate':
         include_once __DIR__ . '/../view/commentModeration.php';

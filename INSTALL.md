@@ -104,7 +104,10 @@ cannot be changed, except the allowed websites. `install/demo-reset.php` puts it
 or on a host without cron install with `--demo=<token>` and post the token to it.
 The **Reset the demo** workflow on GitHub does that every night, with the token in
 the secret `DEMO_RESET_TOKEN`. The script is not in the release archive, and it
-does nothing on a normal install.
+does nothing on a normal install. The demo holds 1000 records at most and has
+lower limits than a new install. To use Redis or Memcached for it, return
+`cache_driver` (`redis` or `memcached`) and `cache_server` from
+`config/demo-settings.php`, which each reset reads.
 
 The **Deploy the demo** workflow on GitHub uploads a build over FTP when a
 release is published, or by hand. It needs the secrets `DEMO_FTP_SERVER`,
