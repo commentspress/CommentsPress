@@ -44,6 +44,9 @@ $host = ($https ? 'https://' : 'http://') . (isset($_SERVER['HTTP_HOST']) ? $_SE
 page_start('Sites', 'clients');
 ?>
 <p>Each website you put comments on can have its own settings, pages and moderators.</p>
+<?php if (allowedWebsites() !== '*') { ?>
+  <p>Only these websites may use any of the sites: <?php echo cp_e(allowedWebsites()); ?>. Change that under <a href="<?php echo cp_url('cp-manage/?action=updateConfig'); ?>">Settings</a>.</p>
+<?php } ?>
 <?php foreach ($clientRows as $i => $row) { ?>
   <section class="card">
     <h2><?php echo cp_e($row['name']); ?></h2>
@@ -51,7 +54,7 @@ page_start('Sites', 'clients');
     <pre tabindex="0"><?php echo cp_e('<div id="commentspress"></div>' . "\n" . '<script src="' . $host . 'public/embed.js" data-client="' . $row['slug'] . '" data-slug="my-article"></script>'); ?></pre>
     <details>
       <summary>Settings</summary>
-      <form action="<?php echo cp_url('admin/'); ?>" method="post">
+      <form action="<?php echo cp_url('cp-manage/'); ?>" method="post">
         <input type="hidden" name="action" value="saveClient">
         <input type="hidden" name="id" value="<?php echo cp_e($row['id']); ?>">
         <?php
@@ -67,7 +70,7 @@ page_start('Sites', 'clients');
     </details>
   </section>
 <?php } ?>
-<form class="card" action="<?php echo cp_url('admin/'); ?>" method="post">
+<form class="card" action="<?php echo cp_url('cp-manage/'); ?>" method="post">
   <input type="hidden" name="action" value="createClient">
   <h2>Add a site</h2>
   <?php

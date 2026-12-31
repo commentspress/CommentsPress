@@ -59,7 +59,8 @@ if (!function_exists('db_build_dsn')) {
 
         $server = isset($config['server']) ? $config['server'] : 'localhost';
         $dbname = isset($config['dbname']) ? $config['dbname'] : '';
-        $port   = isset($config['port']) && $config['port'] !== '' ? $config['port'] : ($driver === 'pgsql' ? '5432' : '3306');
+        $defaultPort = $driver === 'pgsql' ? '5432' : '3306';
+        $port   = isset($config['port']) && $config['port'] !== '' ? $config['port'] : $defaultPort;
 
         if ($driver === 'pgsql') {
             return 'pgsql:host=' . $server . ';port=' . $port . ';dbname=' . $dbname;

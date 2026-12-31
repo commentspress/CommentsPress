@@ -7,23 +7,11 @@ if (!defined('APP_INIT')) {
 function getConversation($conversationId)
 {
     $db = acmeConnect();
-    $sql = 'SELECT c.* FROM conversations c WHERE c.threadId = :id ORDER BY c.id';
+    $sql = 'SELECT c.id, c.message, c.created_at, c.userId AS "userId", c.threadId AS "threadId" FROM conversations c WHERE c.threadId = :id ORDER BY c.id';
     $stmt = $db->prepare($sql);
     $stmt->bindValue(':id', $conversationId, PDO::PARAM_STR);
     $stmt->execute();
     $prodInfo = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    $stmt->closeCursor();
-    return $prodInfo;
-}
-
-function getMessage($id)
-{
-    $db = acmeConnect();
-    $sql = 'SELECT c.* FROM conversations c where c.id = :id';
-    $stmt = $db->prepare($sql);
-    $stmt->bindValue(':id', $id, PDO::PARAM_STR);
-    $stmt->execute();
-    $prodInfo = $stmt->fetch(PDO::FETCH_ASSOC);
     $stmt->closeCursor();
     return $prodInfo;
 }
@@ -67,7 +55,7 @@ function sendMessage($conversationId, $message, $userId = null)
 function getThread($threadId)
 {
     $db = acmeConnect();
-    $stmt = $db->prepare('SELECT * FROM threads WHERE id = :id');
+    $stmt = $db->prepare('SELECT t.*, t.clientId AS "clientId" FROM threads t WHERE t.id = :id');
     $stmt->bindValue(':id', $threadId, PDO::PARAM_STR);
     $stmt->execute();
     $row = $stmt->fetch(PDO::FETCH_ASSOC);

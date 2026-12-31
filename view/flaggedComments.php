@@ -8,8 +8,9 @@ if (!count($flaggedComments)) { ?>
   <p>Readers have not flagged anything.</p>
 <?php }
 foreach ($flaggedComments as $row) {
-    $state = $row['approved'] === null || $row['approved'] === '' ? 'Not reviewed' : ((int) $row['approved'] === 1 ? 'Approved' : 'Rejected'); ?>
-  <form class="card" action="<?php echo cp_url('admin/'); ?>" method="post">
+    $reviewed = (int) $row['approved'] === 1 ? 'Approved' : 'Rejected';
+    $state = $row['approved'] === null || $row['approved'] === '' ? 'Not reviewed' : $reviewed; ?>
+  <form class="card" action="<?php echo cp_url('cp-manage/'); ?>" method="post">
     <input type="hidden" name="action" value="moderateComment">
     <input type="hidden" name="from" value="flagged">
     <input type="hidden" name="id" value="<?php echo cp_e($row['id']); ?>">

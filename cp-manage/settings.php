@@ -2,7 +2,8 @@
 /**
  * Superadmin settings: email, sign-in providers and the stored configuration.
  */
-if (DEMO && !in_array($action, array('updateConfig', 'sso'), true)) {
+// The demo's reset puts the allowed websites back, so visitors may try that one.
+if (DEMO && !in_array($action, array('updateConfig', 'sso', 'saveAllowedOrigins'), true)) {
     admin_done('Nothing was saved. Settings cannot be changed on the demo.', $action === 'saveSsoSettings' ? 'sso' : 'updateConfig', true);
 }
 switch ($action) {
@@ -42,7 +43,7 @@ switch ($action) {
         }
         if (filter_input(INPUT_POST, 'test')) {
             // The mail settings are read when a request starts, so the test needs a new one.
-            header('Location: ' . cp_url('admin/?action=testEmail'));
+            header('Location: ' . cp_url('cp-manage/?action=testEmail'));
             exit;
         }
         admin_done('Email settings saved.', 'updateConfig');
@@ -54,6 +55,19 @@ switch ($action) {
         }
         admin_done('The test email was not sent. Email is off, or the settings are wrong. The server log has the reason.', 'updateConfig', true);
         break;
+    case 'saveApiDocs':
+        $on = (bool) filter_input(INPUT_POST, 'apiDocs');
+        setConfigValue('apiDocs', $on ? 'true' : 'false');
+        admin_done($on ? 'The API documentation is on.' : 'The API documentation is off.', 'updateConfig');
+        break;
+    case 'saveAllowedOrigins':
+        $websites = cleanWebsites(filter_input(INPUT_POST, 'allowedOrigins'));
+        if ($websites === false) {
+            admin_done('Nothing was saved. Enter addresses such as https://example.com, without a page after them, or *.', 'updateConfig', true);
+        }
+        setConfigValue('allowedOrigins', $websites);
+        admin_done($websites === '*' ? 'Any website may use CommentsPress, unless its site has its own list.' : 'Only these websites may use CommentsPress: ' . $websites . '.', 'updateConfig');
+        break;
     case 'updateConfigData':
     case 'addConfigData':
         $configInput = array(
@@ -64,6 +78,9 @@ switch ($action) {
         foreach (getConfig() as $stored) {
             if ($action === 'updateConfigData' && $stored['id'] == $configInput['id'] && isSecretConfig($stored['name']) && $configInput['data'] === '') {
                 admin_done($stored['name'] . ' was left as it is. Type a new value to change it.', 'updateConfig');
+            }
+            if ($action === 'updateConfigData' && $stored['id'] == $configInput['id'] && isSsoCredential($stored['name'])) {
+                admin_done('Nothing was saved. Change that one under Sign-in providers.', 'updateConfig', true);
             }
         }
         try {
@@ -78,11 +95,18 @@ switch ($action) {
         include __DIR__ . '/../view/ssoSettings.php';
         break;
     case 'saveSsoSettings':
-        foreach (array_keys(sso_providers()) as $providerId) {
+        foreach (sso_providers() as $providerId => $def) {
+            if (filter_input(INPUT_POST, 'remove_' . $providerId)) {
+                foreach ($def['configKeys'] as $storedKey) {
+                    setConfigValue('sso_' . $providerId . '_' . $storedKey, '');
+                }
+                continue;
+            }
             foreach (ssoStoredKeys($providerId) as $storedKey) {
                 $key = 'sso_' . $providerId . '_' . $storedKey;
                 $val = filter_input(INPUT_POST, $key);
-                if (is_string($val) && !(isSecretConfig($key) && $val === '')) {
+                // An ID or secret is entered once. It has to be removed before there can be another.
+                if (is_string($val) && !(isSsoCredential($key) && ($val === '' || ssoConfigValue($key) !== ''))) {
                     setConfigValue($key, trim($val));
                 }
             }

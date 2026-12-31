@@ -106,10 +106,7 @@ if (!function_exists('effectiveRole')) {
             return 'superadmin';
         }
         $perClient = ($clientId !== null && isset($user['id'])) ? getUserClientRole($user['id'], $clientId) : null;
-        if ($perClient !== null && roleRank($perClient) > roleRank($baseline)) {
-            return $perClient;
-        }
-        return $baseline;
+        return $perClient !== null && roleRank($perClient) > roleRank($baseline) ? $perClient : $baseline;
     }
 }
 
@@ -123,6 +120,70 @@ if (!function_exists('userCan')) {
     }
 }
 
+if (!function_exists('sitesWithAdminRole')) {
+    /** The sites this account moderates or administers; none on a database from before roles existed. */
+    function sitesWithAdminRole($userId)
+    {
+        try {
+            $stmt = acmeConnect()->prepare("SELECT c.id, c.name, r.role FROM user_client_roles r JOIN clients c ON c.id = r.clientId WHERE r.userId = :uid AND r.role IN ('moderator','admin') ORDER BY c.name");
+            $stmt->execute(array(':uid' => $userId));
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {
+            return array();
+        }
+    }
+}
+
+if (!function_exists('adminSites')) {
+    /**
+     * The sites whose admin pages this account opens because of a role there,
+     * as id, name and role. An account with rights on the whole install needs
+     * no role: it gets null, which stands for every site.
+     *
+     * @return array[]|null
+     */
+    function adminSites($user)
+    {
+        if (!is_array($user) || empty($user['id'])) {
+            return array();
+        }
+        return userCan($user, null, 'moderator') ? null : sitesWithAdminRole($user['id']);
+    }
+}
+
+if (!function_exists('opensAdmin')) {
+    /** Whether this account has any admin page to open. */
+    function opensAdmin($user)
+    {
+        return adminSites($user) !== array();
+    }
+}
+
+if (!function_exists('adminActionRole')) {
+    /**
+     * The role an admin action needs on the site it is about. Moderators look
+     * after comments and chats. The site's messages and pages are for admins.
+     */
+    function adminActionRole($action)
+    {
+        return in_array($action, array('contactForms', 'replyContact', 'managePages', 'addPage', 'deleteUpdatePage'), true) ? 'admin' : 'moderator';
+    }
+}
+
+if (!function_exists('hasRoleAboveUser')) {
+    /** Whether this account has a role above plain user on any site. */
+    function hasRoleAboveUser($userId)
+    {
+        try {
+            $stmt = acmeConnect()->prepare("SELECT COUNT(*) FROM user_client_roles WHERE userId = :uid AND role <> 'user'");
+            $stmt->execute(array(':uid' => $userId));
+            return (int) $stmt->fetchColumn() > 0;
+        } catch (Exception $e) {
+            return false;
+        }
+    }
+}
+
 if (!function_exists('userSeesVersion')) {
     /**
      * Whether someone may see which version runs: anyone with a role above plain
@@ -133,16 +194,7 @@ if (!function_exists('userSeesVersion')) {
         if (!is_array($user) || empty($user['id'])) {
             return false;
         }
-        if (userCan($user, null, 'author')) {
-            return true;
-        }
-        try {
-            $stmt = acmeConnect()->prepare("SELECT COUNT(*) FROM user_client_roles WHERE userId = :uid AND role <> 'user'");
-            $stmt->execute(array(':uid' => $user['id']));
-            return (int) $stmt->fetchColumn() > 0;
-        } catch (Exception $e) {
-            return false;
-        }
+        return userCan($user, null, 'author') || hasRoleAboveUser($user['id']);
     }
 }
 

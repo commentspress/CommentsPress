@@ -11,8 +11,8 @@ if (!function_exists('cp_base_from')) {
      * Work out the URL folder the app is served from.
      *
      * The running script's URL ends with its path inside the app, so whatever
-     * comes before that is the folder: /comments/admin/index.php for
-     * admin/index.php gives /comments/.
+     * comes before that is the folder: /comments/cp-manage/index.php for
+     * cp-manage/index.php gives /comments/.
      *
      * @param string $appRoot    absolute path of the app
      * @param string $scriptFile absolute path of the running script
@@ -34,10 +34,7 @@ if (!function_exists('cp_base_from')) {
             return '/';
         }
         $folder = trim(substr($scriptName, 0, -strlen($inside)), '/');
-        if ($folder === '') {
-            return '/';
-        }
-        return '/' . implode('/', array_map('rawurlencode', explode('/', $folder))) . '/';
+        return $folder === '' ? '/' : '/' . implode('/', array_map('rawurlencode', explode('/', $folder))) . '/';
     }
 }
 
@@ -64,7 +61,8 @@ if (!function_exists('cp_request_site')) {
     {
         $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
-        return isset($_SERVER['HTTP_HOST']) ? ($https ? 'https://' : 'http://') . $_SERVER['HTTP_HOST'] . rtrim(cp_base(), '/') : '';
+        $scheme = $https ? 'https://' : 'http://';
+        return isset($_SERVER['HTTP_HOST']) ? $scheme . $_SERVER['HTTP_HOST'] . rtrim(cp_base(), '/') : '';
     }
 }
 

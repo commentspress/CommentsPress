@@ -2,9 +2,14 @@
 if (!defined('APP_INIT')) { define('APP_INIT', true); }
 require_once __DIR__ . '/../config/connections.php';
 require_once __DIR__ . '/../library/functions.php';
+require_once __DIR__ . '/../model/configuration-model.php';
 
 if (getenv('APP_ENV') !== 'testing') {
     session_start(array('cookie_httponly' => true, 'cookie_samesite' => 'Lax'));
+    if (!apiDocsOn()) {
+        http_response_code(404);
+        exit;
+    }
     if (!IsLoggedInAndHasAccess()) {
         header('Location: ' . cp_url('accounts/?action=login'));
         exit;
@@ -19,7 +24,7 @@ $openapiYaml = <<<"YAML"
 openapi: 3.0.3
 info:
   title: CommentsPress API
-  description: Comments administration API – comments, users, contact form, conversations.
+  description: Comments, accounts, moderation, chat and the contact form.
   version: 1.0.0
 
 servers:
@@ -27,7 +32,6 @@ servers:
     description: Relative to your deployment (e.g. http://localhost:8000)
 
 paths:
-  # ==================== REST API v1 (path-based) ====================
   /api/v1:
     get:
       tags: [v1]
@@ -58,7 +62,7 @@ paths:
               schema:
                 type: object
                 properties:
-                  user: { type: object }
+                  user: { \$ref: '#/components/schemas/User' }
                   access_token: { type: string }
                   refresh_token: { type: string }
                   token_type: { type: string, example: Bearer }
@@ -75,9 +79,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [displayName, email, password]
+              required: [display_name, email, password]
               properties:
-                displayName: { type: string }
+                display_name: { type: string }
                 email: { type: string, format: email }
                 password: { type: string, description: "8+ chars incl. upper, lower, number, symbol" }
       responses:
@@ -105,7 +109,11 @@ paths:
       security: [{ bearerAuth: [] }]
       summary: Current authenticated user
       responses:
-        '200': { description: User profile }
+        '200':
+          description: The account
+          content:
+            application/json:
+              schema: { \$ref: '#/components/schemas/User' }
         '401': { description: Unauthorized }
 
   /api/v1/pages/{slug}/comments:
@@ -126,7 +134,7 @@ paths:
               schema:
                 type: object
                 properties:
-                  data: { type: array, items: { type: object } }
+                  data: { type: array, items: { \$ref: '#/components/schemas/Comment' } }
                   meta:
                     type: object
                     properties:
@@ -134,11 +142,19 @@ paths:
                       page: { type: integer }
                       per_page: { type: integer }
                       total_pages: { type: integer }
-                  page_info: { type: object }
+                  page_info:
+                    type: object
+                    properties:
+                      exists: { type: boolean, description: False until the page has its first comment }
+                      deleted_at: { type: string, nullable: true }
+                      locked_comments: { type: boolean }
+                      manual_pages: { type: boolean }
+                      moderate_comments: { type: boolean }
+                      unlimited_replies: { type: boolean }
     post:
       tags: [v1 comments]
       security: [{ bearerAuth: [] }]
-      summary: Create a comment (optionally a reply via parentId)
+      summary: Create a comment (optionally a reply via parent_id)
       parameters:
         - { name: slug, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -150,9 +166,13 @@ paths:
               required: [body]
               properties:
                 body: { type: string }
-                parentId: { type: string, nullable: true }
+                parent_id: { type: string, nullable: true }
       responses:
-        '201': { description: Created comment }
+        '201':
+          description: The new comment, with `held` when it looks like spam
+          content:
+            application/json:
+              schema: { \$ref: '#/components/schemas/Comment' }
         '403': { description: Comments locked }
         '429': { description: Rate limited }
 
@@ -185,9 +205,13 @@ paths:
               required: [body]
               properties:
                 body: { type: string }
-                parentId: { type: string, nullable: true }
+                parent_id: { type: string, nullable: true }
       responses:
-        '201': { description: Created comment }
+        '201':
+          description: The new comment, with `held` when it looks like spam
+          content:
+            application/json:
+              schema: { \$ref: '#/components/schemas/Comment' }
         '400': { description: No page name }
         '403': { description: Comments locked }
         '429': { description: Rate limited }
@@ -205,7 +229,11 @@ paths:
           application/json:
             schema: { type: object, required: [body], properties: { body: { type: string } } }
       responses:
-        '200': { description: Updated }
+        '200':
+          description: The edited comment. An approved one waits for review again
+          content:
+            application/json:
+              schema: { \$ref: '#/components/schemas/Comment' }
         '403': { description: Not the author }
         '404': { description: Not found }
     delete:
@@ -241,7 +269,7 @@ paths:
               schema:
                 type: object
                 properties:
-                  commentId: { type: string }
+                  comment_id: { type: string }
                   score: { type: integer }
                   your_vote: { type: integer }
 
@@ -258,9 +286,10 @@ paths:
             schema:
               type: object
               properties:
-                message: { type: string }
+                message: { type: string, maxLength: 255 }
                 type: { type: string, enum: [spam, offensive], default: spam }
       responses:
+        '200': { description: You flagged it already and nobody has looked at it yet }
         '201': { description: Flagged }
 
   /api/v1/moderation/queue:
@@ -269,7 +298,15 @@ paths:
       security: [{ bearerAuth: [] }]
       summary: List unapproved comments for the resolved client (moderator only)
       responses:
-        '200': { description: Queue of pending comments }
+        '200':
+          description: Comments waiting for review and rejected ones
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { \$ref: '#/components/schemas/Comment' } }
+                  meta: { type: object, properties: { total: { type: integer } } }
         '403': { description: Moderator access required }
 
   /api/v1/moderation/flagged:
@@ -278,7 +315,15 @@ paths:
       security: [{ bearerAuth: [] }]
       summary: List flagged comments for the resolved client (moderator only)
       responses:
-        '200': { description: Flagged comments with reason/type }
+        '200':
+          description: One entry per report, with the `flag_` fields
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { \$ref: '#/components/schemas/Comment' } }
+                  meta: { type: object, properties: { total: { type: integer } } }
         '403': { description: Moderator access required }
 
   /api/v1/moderation/bulk:
@@ -339,13 +384,29 @@ paths:
           application/json:
             schema: { type: object, properties: { email: { type: string } } }
       responses:
-        '201': { description: "{ threadId }" }
+        '201': { description: "{ thread_id }" }
     get:
       tags: [v1 chat]
       security: [{ bearerAuth: [] }]
       summary: List chat threads for the client (moderator only)
       responses:
-        '200': { description: Threads with message counts }
+        '200':
+          description: Threads with their number of messages
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        email: { type: string, nullable: true }
+                        created_at: { type: string }
+                        message_count: { type: integer }
+                  meta: { type: object, properties: { total: { type: integer } } }
         '403': { description: Moderator access required }
 
   /api/v1/chat/threads/{id}:
@@ -355,7 +416,15 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
-        '200': { description: "{ threadId, messages }" }
+        '200':
+          description: The thread
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  thread_id: { type: string }
+                  messages: { type: array, items: { \$ref: '#/components/schemas/Message' } }
         '404': { description: Not found }
 
   /api/v1/chat/threads/{id}/messages:
@@ -370,7 +439,15 @@ paths:
           application/json:
             schema: { type: object, required: [message], properties: { message: { type: string } } }
       responses:
-        '201': { description: "{ messages, botReply }" }
+        '201':
+          description: All messages of the thread, and what the bot answered
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messages: { type: array, items: { \$ref: '#/components/schemas/Message' } }
+                  bot_reply: { type: string, nullable: true }
         '404': { description: Not found }
 
   /api/v1/contact:
@@ -393,261 +470,50 @@ paths:
         '201': { description: Received }
         '400': { description: Valid email and message required }
 
-  # ==================== Legacy endpoints (deprecated) ====================
-  /comments/:
-    post:
-      deprecated: true
-      summary: Comments API (legacy)
-      description: |
-        Use query or body `action` with one of: get, submit, mod, del, moderate.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                action:
-                  type: string
-                  enum: [get, submit, mod, del, moderate]
-                slug:
-                  type: string
-                  description: Page slug (for get, submit)
-                body:
-                  type: string
-                  description: Comment text (submit, mod)
-                id:
-                  type: string
-                  description: Comment id (mod, del, moderate)
-                parentId:
-                  type: string
-                  nullable: true
-                guest:
-                  type: boolean
-                  description: Submit as guest (submit)
-                type:
-                  type: string
-                  enum: [approve, reject]
-                  description: For moderate
-      responses:
-        '200':
-          description: Success
-        '201':
-          description: Created
-        '400':
-          description: Bad Request
-        '403':
-          description: Forbidden
-        '404':
-          description: Not Found
-        '500':
-          description: Server Error
-      security:
-        - bearerAuth: []
-        - []
-  /form/:
-    post:
-      summary: Contact form submit
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [email, body, subject]
-              properties:
-                action:
-                  type: string
-                  example: submit
-                email:
-                  type: string
-                  format: email
-                body:
-                  type: string
-                subject:
-                  type: string
-      responses:
-        '201':
-          description: Message saved
-        '400':
-          description: Bad Request
-        '500':
-          description: Server Error
-  /users/:
-    post:
-      summary: Users API
-      description: action = login | register. For profile use GET with Bearer token.
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                action:
-                  type: string
-                  enum: [login, register]
-                email:
-                  type: string
-                  format: email
-                password:
-                  type: string
-                displayName:
-                  type: string
-      responses:
-        '200':
-          description: Success (login returns token and userInfo)
-        '201':
-          description: Registered
-        '400':
-          description: Bad Request
-    get:
-      summary: User profile (requires Bearer token)
-      parameters:
-        - name: action
-          in: query
-          schema:
-            type: string
-            example: profile
-      responses:
-        '200':
-          description: User data
-        '400':
-          description: Invalid token
-      security:
-        - bearerAuth: []
-  /conversations/:
-    post:
-      summary: Conversations API
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                action:
-                  type: string
-                  enum: [get, submit]
-                threadId:
-                  type: string
-                  nullable: true
-                  description: Omit or null to start new thread
-                message:
-                  type: string
-      responses:
-        '200':
-          description: Success
-        '201':
-          description: Message sent
-        '400':
-          description: Bad Request
-        '500':
-          description: Server Error
-
 components:
+  schemas:
+    Comment:
+      type: object
+      properties:
+        id: { type: string }
+        body: { type: string }
+        parent_id: { type: string, nullable: true }
+        display_name: { type: string }
+        user_id: { type: string, description: "In a page's list only on your own comments" }
+        approved: { type: boolean, nullable: true, description: "Null until someone reviews it. In a page's list only when the site reviews comments" }
+        held: { type: boolean, description: Only in the answer to a new comment }
+        created_at: { type: string }
+        updated_at: { type: string }
+        reviewed_at: { type: string, nullable: true }
+        children: { type: array, items: { \$ref: '#/components/schemas/Comment' } }
+        slug: { type: string, description: Page name, in the moderation lists }
+        parent_body: { type: string, nullable: true, description: In the moderation queue }
+        guest_email: { type: string, nullable: true, description: In the moderation queue }
+        flag_id: { type: integer, description: In the flagged list }
+        flag_type: { type: string, enum: [spam, offensive], description: In the flagged list }
+        flag_message: { type: string, description: In the flagged list }
+        flagged_at: { type: string, description: In the flagged list }
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        display_name: { type: string }
+        email: { type: string }
+        client_level: { type: integer, description: "1 reader, 2 admin, 3 superadmin" }
+    Message:
+      type: object
+      properties:
+        id: { type: integer }
+        message: { type: string }
+        from_moderator: { type: boolean, description: False for the visitor and the bot }
+        created_at: { type: string }
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: JWT from /users/ login response
+      description: The `access_token` of /api/v1/auth/login
 YAML;
-
-// A small hand-maintained JSON equivalent so the spec can be requested as JSON
-$openapiJson = json_encode([
-    'openapi' => '3.0.3',
-    'info' => [
-        'title' => 'CommentsPress API',
-        'description' => 'Comments administration API – comments, users, contact form, conversations.',
-        'version' => '1.0.0'
-    ],
-    'servers' => [ ['url' => $docsServer, 'description' => 'Relative to your deployment (e.g. http://localhost:8000)'] ],
-    'paths' => [
-        '/comments/' => [
-            'post' => [
-                'summary' => 'Comments API',
-                'description' => 'Use query or body `action` with one of: get, submit, mod, del, moderate.',
-                'requestBody' => [
-                    'required' => true,
-                    'content' => [
-                        'application/json' => [
-                            'schema' => [
-                                'type' => 'object',
-                                'properties' => [
-                                    'action' => ['type' => 'string','enum' => ['get','submit','mod','del','moderate']],
-                                    'slug' => ['type' => 'string','description' => 'Page slug (for get, submit)'],
-                                    'body' => ['type' => 'string','description' => 'Comment text (submit, mod)'],
-                                    'id' => ['type' => 'string','description' => 'Comment id (mod, del, moderate)'],
-                                    'parentId' => ['type' => 'string','nullable' => true],
-                                    'guest' => ['type' => 'boolean','description' => 'Submit as guest (submit)'],
-                                    'type' => ['type' => 'string','enum' => ['approve','reject'],'description' => 'For moderate']
-                                ]
-                            ]
-                        ]
-                    ]
-                ],
-                'responses' => [ '200'=>['description'=>'Success'],'201'=>['description'=>'Created'],'400'=>['description'=>'Bad Request'],'403'=>['description'=>'Forbidden'],'404'=>['description'=>'Not Found'],'500'=>['description'=>'Server Error'] ],
-                'security' => [ ['bearerAuth'=>[]], [] ]
-            ]
-        ],
-        '/form/' => [
-            'post' => [
-                'summary' => 'Contact form submit',
-                'requestBody' => [
-                    'required' => true,
-                    'content' => [
-                        'application/json' => [
-                            'schema' => [
-                                'type' => 'object',
-                                'required' => ['email','body','subject'],
-                                'properties' => [ 'action'=>['type'=>'string','example'=>'submit'],'email'=>['type'=>'string','format'=>'email'],'body'=>['type'=>'string'],'subject'=>['type'=>'string'] ]
-                            ]
-                        ]
-                    ]
-                ],
-                'responses' => [ '201'=>['description'=>'Message saved'],'400'=>['description'=>'Bad Request'],'500'=>['description'=>'Server Error'] ]
-            ]
-        ],
-        '/users/' => [
-            'post' => [
-                'summary' => 'Users API',
-                'description' => 'action = login | register. For profile use GET with Bearer token.',
-                'requestBody' => [ 'content' => [ 'application/json' => [ 'schema' => [ 'type'=>'object','properties'=>['action'=>['type'=>'string','enum'=>['login','register']],'email'=>['type'=>'string','format'=>'email'],'password'=>['type'=>'string'],'displayName'=>['type'=>'string'] ] ] ] ] ],
-                'responses' => ['200'=>['description'=>'Success (login returns token and userInfo)'],'201'=>['description'=>'Registered'],'400'=>['description'=>'Bad Request']]
-            ],
-            'get' => [
-                'summary' => 'User profile (requires Bearer token)',
-                'parameters' => [ ['name'=>'action','in'=>'query','schema'=>['type'=>'string','example'=>'profile']] ],
-                'responses' => ['200'=>['description'=>'User data'],'400'=>['description'=>'Invalid token']],
-                'security' => [ ['bearerAuth'=>[]] ]
-            ]
-        ],
-        '/conversations/' => [ 'post' => [ 'summary'=>'Conversations API', 'requestBody'=>['required'=>true,'content'=>['application/json'=>['schema'=>['type'=>'object','properties'=>['action'=>['type'=>'string','enum'=>['get','submit']],'threadId'=>['type'=>'string','nullable'=>true,'description'=>'Omit or null to start new thread'],'message'=>['type'=>'string']]]]]],'responses'=>['200'=>['description'=>'Success'],'201'=>['description'=>'Message sent'],'400'=>['description'=>'Bad Request'],'500'=>['description'=>'Server Error']] ] ]
-    ],
-    'components' => [ 'securitySchemes' => [ 'bearerAuth' => ['type'=>'http','scheme'=>'bearer','bearerFormat'=>'JWT','description'=>'JWT from /users/ login response'] ] ]
-], JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
-
-// Serve requested format — default to JSON so browsers display it inline
-$format = isset($_GET['format']) ? strtolower($_GET['format']) : 'yaml';
-$uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
-if (strpos($uri, '.json') !== false) {
-    $format = 'json';
-}
-if (strpos($uri, '.yaml') !== false || strpos($uri, '.yml') !== false) {
-    $format = 'yaml';
-}
-
-if ($format === 'json') {
-    if (getenv('APP_ENV') !== 'testing') {
-        header('Content-Type: application/json; charset=utf-8');
-        header('Content-Disposition: inline; filename="openapi.json"');
-    }
-    echo $openapiJson;
-    if (getenv('APP_ENV') !== 'testing') {
-        exit;
-    }
-    return;
-}
 
 if (getenv('APP_ENV') !== 'testing') {
     header('Content-Type: application/x-yaml; charset=utf-8');

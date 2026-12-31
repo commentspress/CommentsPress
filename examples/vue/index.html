@@ -48,14 +48,20 @@
       const sep = path.includes('?') ? '&' : '?';
       return fetch(HOST + '/api/v1' + path + sep + 'client=' + encodeURIComponent(CLIENT), {
         method, headers, body: body ? JSON.stringify(body) : undefined
-      }).then(r => r.json()).then(j => { if (j.error) throw new Error(j.error.message); return j; });
+      }).then(r => r.json()).then(j => {
+        if (j.error) { throw new Error(j.error.message); }
+        return j;
+      });
     };
 
     const WriteBox = {
       props: ['label', 'onPost'],
       data() { return { draft: '' }; },
       methods: {
-        send() { if (this.draft.trim()) this.onPost(this.draft).then(ok => { if (ok) this.draft = ''; }); }
+        send() {
+          if (!this.draft.trim()) return;
+          this.onPost(this.draft).then(ok => { if (ok) this.draft = ''; });
+        }
       },
       template: `
         <div>
@@ -70,12 +76,17 @@
       props: ['node', 'onReply'],
       data() { return { open: false }; },
       methods: {
-        reply(text) { return this.onReply(text, this.node.id).then(ok => { if (ok) this.open = false; return ok; }); }
+        reply(text) {
+          return this.onReply(text, this.node.id).then(ok => {
+            if (ok) this.open = false;
+            return ok;
+          });
+        }
       },
       template: `
         <div class="comment">
-          <div><strong>{{ node.displayName || 'User' }}</strong> <span class="muted">{{ node.created_at }}</span></div>
-          <div>{{ node.commentText }}</div>
+          <div><strong>{{ node.display_name || 'User' }}</strong> <span class="muted">{{ node.created_at }}</span></div>
+          <div>{{ node.body }}</div>
           <button v-if="onReply && !open" @click="open = true">Reply</button>
           <write-box v-if="onReply && open" label="Post reply" :on-post="reply"></write-box>
           <div class="children" v-if="node.children && node.children.length">
@@ -99,7 +110,7 @@
         },
         post(body, parentId) {
           this.error = '';
-          return api('POST', '/pages/' + encodeURIComponent(SLUG) + '/comments', { body, parentId }, this.token)
+          return api('POST', '/pages/' + encodeURIComponent(SLUG) + '/comments', { body, parent_id: parentId }, this.token)
             .then(() => { this.load(); return true; })
             .catch(err => { this.error = err.message; return false; });
         },

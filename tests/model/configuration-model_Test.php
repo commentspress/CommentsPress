@@ -27,6 +27,44 @@ class configuration_modelTest extends TestCase
         $this->assertEquals('updated_value', $row2['data']);
     }
 
+    public function testApiDocsAreOnUntilTurnedOff()
+    {
+        $forget = "DELETE FROM configuration WHERE name = 'apiDocs'";
+        acmeConnect()->exec($forget);
+        try {
+            $this->assertTrue(apiDocsOn());
+            setConfigValue('apiDocs', 'false');
+            $this->assertFalse(apiDocsOn());
+            setConfigValue('apiDocs', 'true');
+            $this->assertTrue(apiDocsOn());
+        } finally {
+            acmeConnect()->exec($forget);
+        }
+    }
+
+    public function testAnyWebsiteIsAllowedUntilTheAdminLimitsIt()
+    {
+        $forget = "DELETE FROM configuration WHERE name = 'allowedOrigins'";
+        acmeConnect()->exec($forget);
+        try {
+            $this->assertSame('*', allowedWebsites());
+            setConfigValue('allowedOrigins', 'https://a.com');
+            $this->assertSame('https://a.com', allowedWebsites());
+        } finally {
+            acmeConnect()->exec($forget);
+        }
+    }
+
+    public function testTypedWebsitesAreTidiedOrRefused()
+    {
+        $this->assertSame('https://a.com, http://localhost:5173', cleanWebsites(" https://A.com/ ,http://localhost:5173, https://a.com"));
+        $this->assertSame('*', cleanWebsites('https://a.com, *'));
+        $this->assertSame('*', cleanWebsites(' '));
+        foreach (array('a.com', 'https://a.com/blog', "https://a.com; script-src *", 'javascript://x') as $wrong) {
+            $this->assertFalse(cleanWebsites($wrong), $wrong);
+        }
+    }
+
     public function testgetContactFormEmails()
     {
         $result = getContactFormEmails();

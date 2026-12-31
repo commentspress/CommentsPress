@@ -2,7 +2,6 @@
 if (!defined('APP_INIT')) {
     require_once '../library/defaultRouting.php';
 }
-require_once 'error_responses.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/paths.php';
 require_once 'jwt/ValidatesJWT.php';
@@ -45,6 +44,8 @@ function getAuthorizationHeader()
         $headers = trim($_SERVER["Authorization"]);
     } elseif (isset($_SERVER['HTTP_AUTHORIZATION'])) { //Nginx or fast CGI
         $headers = trim($_SERVER["HTTP_AUTHORIZATION"]);
+    } elseif (isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])) { //Set in api/.htaccess, renamed by the rewrite
+        $headers = trim($_SERVER['REDIRECT_HTTP_AUTHORIZATION']);
     } elseif (function_exists('apache_request_headers')) {
         $requestHeaders = apache_request_headers();
         // Server-side fix for bug in old Android versions (a nice side-effect of this fix means we don't care about capitalization for Authorization)
@@ -69,31 +70,23 @@ function getBearerToken()
 }
 
 /**
- *
+ * Whether the session is signed in and, when a level is given, high enough for
+ * it. A refusal leaves its reason in the session's message.
  */
 function IsLoggedInAndHasAccess($clientLevel = null)
 {
+    $hasAccount = isset($_SESSION['clientData']) && isset($_SESSION['clientData']['id']);
+    $refusal = '';
     if (!isset($_SESSION['loggedin'])) {
-        $message = "<p class='error'>Sign in to see that page.</p>";
-        $_SESSION['message'] = $message;
+        $refusal = 'Sign in to see that page.';
+    } elseif ($hasAccount && $clientLevel != null && $_SESSION['clientData']['clientLevel'] < $clientLevel) {
+        $refusal = 'Your account does not have access to that page.';
+    }
+    if ($refusal !== '') {
+        $_SESSION['message'] = "<p class='error'>" . $refusal . '</p>';
         return false;
     }
-    if (isset($_SESSION['clientData']) && isset($_SESSION['clientData']['id'])) {
-
-        // check client level
-        if (
-            $clientLevel != null &&
-            $_SESSION['clientData']['clientLevel'] < $clientLevel
-        ) {
-            $message = "<p class='error'>Your account does not have access to that page.</p>";
-            $_SESSION['message'] = $message;
-            return false;
-        }
-    } else {
-        return false;
-    }
-
-    return true;
+    return $hasAccount;
 }
 
 /**
@@ -120,29 +113,6 @@ function getJwtToken($clientData)
     $clientData['pv'] = passwordStamp($client['password']);
     $jwt = new JWT(SECRET);
     return $jwt->encode($clientData);
-}
-
-function getJwtPayload($token = null)
-{
-    if ($token == null) {
-        $token = getBearerToken();
-    }
-    $jwt = new JWT(SECRET);
-    try {
-        $payload = $jwt->decode($token);
-    } catch (\Throwable $th) {
-        $errorStatus = App\ErrorStatus::getInstance();
-        $errorStatus->response(403, 'Invalid jwt token, likely expired');
-    }
-    $client = isset($payload['email']) ? getClient($payload['email']) : null;
-    if (
-        (isset($payload['typ']) && $payload['typ'] !== 'access')
-        || !$client
-        || !passwordStampMatches(isset($payload['pv']) ? $payload['pv'] : null, $client['password'])
-    ) {
-        App\ErrorStatus::getInstance()->response(403, 'Invalid jwt token, likely expired');
-    }
-    return $payload;
 }
 
 function checkEmail($clientEmail)

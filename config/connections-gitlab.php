@@ -31,8 +31,8 @@ function getConnConfig()
         'server' => getenv('MYSQL_HOST') ? getenv('MYSQL_HOST') : '127.0.0.1',
         'port' => getenv('MYSQL_PORT') ? getenv('MYSQL_PORT') : '3306',
         'dbname' => getenv('MYSQL_DATABASE') ? getenv('MYSQL_DATABASE') : 'testcomments',
-        'password' => getenv('MYSQL_PASSWORD') ? getenv('MYSQL_PASSWORD') : (getenv('MYSQL_ROOT_PASSWORD') ? getenv('MYSQL_ROOT_PASSWORD') : 'mysecretpw'),
-        'username' => getenv('MYSQL_USER') ? getenv('MYSQL_USER') : (getenv('MYSQL_USERNAME') ? getenv('MYSQL_USERNAME') : 'root')
+        'password' => getenv('MYSQL_PASSWORD') ?: getenv('MYSQL_ROOT_PASSWORD') ?: 'mysecretpw',
+        'username' => getenv('MYSQL_USER') ?: getenv('MYSQL_USERNAME') ?: 'root'
         // 'unix_socket' => '/tmp/mysql.sock'
     );
 }

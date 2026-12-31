@@ -27,7 +27,7 @@ function getContactForms($clientId = null)
 {
     $db = acmeConnect();
     $clientClause = $clientId !== null ? ' WHERE f.clientId = :cid' : '';
-    $sql = 'SELECT f.* FROM contactForms as f' . $clientClause . ' ORDER BY f.created_at DESC';
+    $sql = 'SELECT f.*, f.clientId AS "clientId" FROM contactForms as f' . $clientClause . ' ORDER BY f.created_at DESC';
     $stmt = $db->prepare($sql);
     if ($clientId !== null) {
         $stmt->bindValue(':cid', $clientId, PDO::PARAM_STR);

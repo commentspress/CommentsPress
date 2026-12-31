@@ -7,14 +7,14 @@ $rows = getPages($adminClientId);
 page_start('Pages', 'managePages');
 ?>
 <p>A page is added by itself when it gets its first comment. Add one here to lock it before that.</p>
-<form class="card inline" action="<?php echo cp_url('admin/'); ?>" method="post">
+<form class="card inline" action="<?php echo cp_url('cp-manage/'); ?>" method="post">
   <input type="hidden" name="action" value="addPage">
   <?php cp_field('slug', 'New page', '', array('required' => true, 'placeholder' => 'my-article', 'id' => 'new-page')); cp_check('lockedComments', 'Lock comments', false); ?>
   <button type="submit" class="btn">Add page</button>
 </form>
 <?php foreach ($rows as $i => $row) {
     $locked = (int) (isset($row['lockedComments']) ? $row['lockedComments'] : 0) === 1; ?>
-  <form class="card" action="<?php echo cp_url('admin/'); ?>" method="post">
+  <form class="card" action="<?php echo cp_url('cp-manage/'); ?>" method="post">
     <input type="hidden" name="action" value="deleteUpdatePage">
     <input type="hidden" name="id" value="<?php echo cp_e($row['id']); ?>">
     <p class="meta"><?php echo (int) $row['TotalComments']; ?> comment<?php echo (int) $row['TotalComments'] === 1 ? '' : 's'; ?>, added <?php echo cp_date($row['created_at']); ?>

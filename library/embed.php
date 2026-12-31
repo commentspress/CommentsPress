@@ -141,31 +141,44 @@ if (!function_exists('embed_build_css')) {
     }
 }
 
-if (!function_exists('embed_frame_ancestors')) {
+if (!function_exists('embed_allowed_origins')) {
     /**
-     * The CSP `frame-ancestors` value for a client: the space-separated list of
-     * its allowed origins, or "*" when it allows any (or is unknown/legacy).
-     * This restricts which sites may frame the widget.
+     * The websites that may use a client: array('*') for any, or a list, which
+     * is empty when the client and the global setting have none in common. The
+     * global setting is a limit for every client, also for one that allows any.
      *
      * @param array|false $client
+     * @param string      $global '*' or addresses separated by commas
+     * @return string[]
+     */
+    function embed_allowed_origins($client, $global = '*')
+    {
+        $split = function ($origins) {
+            $list = array_values(array_filter(array_map('trim', explode(',', (string) $origins)), 'strlen'));
+            return !$list || in_array('*', $list, true) ? array('*') : $list;
+        };
+        $own = $split(is_array($client) && isset($client['allowedOrigins']) ? $client['allowedOrigins'] : '*');
+        $all = $split($global);
+        if ($all === array('*')) {
+            return $own;
+        }
+        return $own === array('*') ? $all : array_values(array_intersect($own, $all));
+    }
+}
+
+if (!function_exists('embed_frame_ancestors')) {
+    /**
+     * The CSP `frame-ancestors` value for a client: "*" when any website may
+     * frame the widget, otherwise this install itself and the allowed ones.
+     *
+     * @param array|false $client
+     * @param string      $global
      * @return string
      */
-    function embed_frame_ancestors($client)
+    function embed_frame_ancestors($client, $global = '*')
     {
-        if (!is_array($client) || !isset($client['allowedOrigins'])) {
-            return '*';
-        }
-        $list = array();
-        foreach (explode(',', (string) $client['allowedOrigins']) as $o) {
-            $o = trim($o);
-            if ($o !== '') {
-                $list[] = $o;
-            }
-        }
-        if (empty($list) || in_array('*', $list, true)) {
-            return '*';
-        }
-        return implode(' ', $list);
+        $list = embed_allowed_origins($client, $global);
+        return $list === array('*') ? '*' : implode(' ', array_merge(array("'self'"), $list));
     }
 }
 
@@ -176,28 +189,23 @@ if (!function_exists('embed_send_frame_headers')) {
         if (headers_sent()) {
             return;
         }
-        header('Content-Security-Policy: frame-ancestors ' . embed_frame_ancestors($client));
+        header('Content-Security-Policy: frame-ancestors ' . embed_frame_ancestors($client, allowedWebsites()));
     }
 }
 
 if (!function_exists('embed_origin_allowed')) {
     /**
-     * Whether $origin is permitted to frame/consume a client's widget. '*' in
-     * the client's allowedOrigins permits any; otherwise an exact match.
+     * Whether $origin is permitted to frame/consume a client's widget: any when
+     * the list is '*', otherwise an exact match.
      *
      * @param array|false $client
      * @param string      $origin
+     * @param string      $global
      * @return bool
      */
-    function embed_origin_allowed($client, $origin)
+    function embed_origin_allowed($client, $origin, $global = '*')
     {
-        if (!is_array($client) || !isset($client['allowedOrigins'])) {
-            return true; // unscoped/legacy: don't block
-        }
-        $list = array_map('trim', explode(',', (string) $client['allowedOrigins']));
-        if (in_array('*', $list, true)) {
-            return true;
-        }
-        return $origin !== '' && in_array($origin, $list, true);
+        $list = embed_allowed_origins($client, $global);
+        return $list === array('*') || ($origin !== '' && in_array($origin, $list, true));
     }
 }

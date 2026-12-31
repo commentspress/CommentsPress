@@ -9,7 +9,7 @@ install method fits your environment.
 - **PHP ≥ 7.4** (tested through 8.2)
 - A database: **MySQL/MariaDB**, **PostgreSQL**, or **SQLite**
 - The matching PDO extension (`pdo_mysql`, `pdo_pgsql`, or `pdo_sqlite`)
-- ~15 MB disk (including `vendor/`)
+- About 2 MB of disk space, plus the database
 - Optional: an SMTP/SendGrid account for mail features
 
 ## Option A — Web installer (recommended)
@@ -56,21 +56,22 @@ Deploy the new files over the old, then apply any pending migrations:
 
 ```bash
 php install/upgrade.php        # CLI
-# or visit /install/upgrade.php (returns JSON), or press Update the database on the admin dashboard
+# or visit /install/upgrade.php (returns JSON), or press Finish the upgrade on the admin dashboard
 ```
 
 Upgrades are idempotent and only advance the schema — they never drop data.
+They also delete pages of earlier releases that are gone in this one, such as the
+`admin/` folder, which is now `cp-manage/`.
 Installs that predate the migrator have their existing schema adopted as the
 baseline automatically.
 
 ## Softaculous
 
-`php bin/package.php` also writes `release/softaculous/commentspress/`, a custom
-package in Softaculous's own format (it needs PHP's zip extension). A host adds
-it by copying that folder to `/var/softaculous/commentspress/` and registering
-`commentspress` under Softaculous's **Add Custom Scripts**. The logos to copy
-into its theme are in the package's `images/` folder. It installs on MySQL and
-MariaDB.
+Releases have a Softaculous package next to the normal zip. A host adds it by
+unpacking `commentspress-softaculous-v*.zip` into `/var/softaculous/` and
+registering `commentspress` under Softaculous's **Add Custom Scripts**. The logos
+to copy into its theme are in the package's `images/` folder. It installs on MySQL
+and MariaDB.
 
 Besides install, upgrade, backup and removal the package has:
 
@@ -80,28 +81,21 @@ Besides install, upgrade, backup and removal the package has:
 - **Clone**, **Staging** and **Push to Live** copy the site to another address or
   back. A clone gets its own signing secret, so everyone signs in again there.
 - **Import** takes over an install made by hand in the same hosting account.
-- **Demo** opens the public demo named in `<demo>` in `softaculous/info.xml`.
-
-Each release needs an entry at the top of `softaculous/changelog.txt`.
-
-The form and scripts are in `softaculous/`. After adding a migration, rewrite the
-SQL file it imports from an empty scratch database:
-
-```bash
-php bin/softaculous-sql.php --host=127.0.0.1 --dbname=scratch --user=root --pass=secret
-```
 
 ## Public demo
 
 `php install/cli.php --demo ...` installs a site where settings and accounts
-cannot be changed. `install/demo-reset.php` puts its data back. Run it from cron,
+cannot be changed, except the allowed websites. `install/demo-reset.php` puts its data back. Run it from cron,
 or on a host without cron install with `--demo=<token>` and post the token to it.
 The GitLab job `demo_reset` does that every three days. The script is not in the
 release archive, and it does nothing on a normal install.
 
 The **Deploy the demo** workflow on GitHub uploads a build over FTP when a
 release is published, or by hand. It needs the secrets `DEMO_FTP_SERVER`,
-`DEMO_FTP_USER` and `DEMO_FTP_PASSWORD`, and the variable `DEMO_URL`.
+`DEMO_FTP_USER` and `DEMO_FTP_PASSWORD`, and the variable `DEMO_URL`. To let
+visitors sign in with GitHub, add the secrets `DEMO_GITHUB_CLIENT_ID` and
+`DEMO_GITHUB_CLIENT_SECRET` and the variable `DEMO_SIGN_IN_REDIRECT`. The upload
+puts them in `config/demo-settings.php`, and each reset reads that file.
 
 ## Building a release archive
 
@@ -126,7 +120,7 @@ php -d phar.readonly=0 bin\package.php --format=tar
 - Never commit real `config/db.php` / `config/connections.php` (they are
   git-ignored). The release archive excludes them.
 - For production, use HTTPS and a strong `SECRET`, and restrict OAuth redirect
-  URIs and each client's `allowedOrigins`.
+  URIs and the websites that may use it (**Settings**, **Allowed websites**).
 - The bundled `.htaccess` stops Apache and LiteSpeed from serving the code,
   configuration and data folders (`config/`, `library/`, `sql/`, `vendor/` and
   the rest), any SQLite file, `VERSION` and the `.md` files. Other web servers

@@ -59,7 +59,7 @@ function demo_insert($db, $table, array $row)
     return isset($row['id']) ? $row['id'] : null;
 }
 
-/** The accounts named on the home page, and a page with comments on it. */
+/** The accounts named on the home page, and pages with comments on them. */
 function demo_seed($db)
 {
     $id = function () { return bin2hex(random_bytes(16)); };
@@ -78,19 +78,35 @@ function demo_seed($db)
         ));
     }
 
-    $page = demo_insert($db, 'pages', array('id' => $id(), 'clientId' => $site, 'slug' => 'example-article', 'lockedComments' => 0));
-    $comment = function ($who, $text, $minutes, $parent = null) use ($db, $id, $ago, $site, $page, $people) {
+    $page = null;
+    $article = function ($slug) use ($db, $id, $site) {
+        return demo_insert($db, 'pages', array('id' => $id(), 'clientId' => $site, 'slug' => $slug, 'lockedComments' => 0));
+    };
+    $comment = function ($who, $text, $minutes, $parent = null) use ($db, $id, $ago, $site, &$page, $people) {
         return demo_insert($db, 'comments', array(
             'id' => $id(), 'parentId' => $parent, 'commentText' => $text, 'userId' => $people[$who],
             'pageId' => $page, 'clientId' => $site, 'created_at' => $ago($minutes), 'updated_at' => $ago($minutes),
         ));
     };
+
+    $page = $article('example-article');
     $first = $comment('Ana', 'Does this work on a static site? Mine is built with Jekyll.', 300);
     $reply = $comment('Ben', 'Yes, it is one script tag. I use it on Hugo.', 280, $first);
     $comment('Ana', 'That was quick, thanks.', 270, $reply);
     $comment('Demo user', 'Try it: leave a reply as a guest.', 120);
     $spam = $comment('Ben', 'Cheap watches, visit my shop!', 60);
     demo_insert($db, 'flaggedComment', array('commentId' => $spam, 'userId' => $people['Ana'], 'message' => 'This is an advert.', 'type' => 'spam'));
+
+    // The articles at https://commentspress.github.io/demo/
+    $page = $article('sourdough-in-a-cold-kitchen');
+    $first = $comment('Ana', 'How cold is cold? Mine sits at about 17 degrees and took eleven hours.', 2900);
+    $comment('Ben', 'About the same here. I stopped looking at the clock and wait until it has grown by half.', 2840, $first);
+    $comment('Demo user', 'The oven with only the light on works well for me.', 1500);
+
+    $page = $article('fixing-a-slow-puncture');
+    $first = $comment('Ben', 'Check the rim tape too. Mine had a spoke end poking through it.', 2100);
+    $comment('Ana', 'That was it, thank you. Third puncture in the same spot.', 2010, $first);
+    $comment('Ana', 'Does this work with tubeless tyres?', 900);
 
     demo_insert($db, 'contactForms', array(
         'email' => 'ana@example.com', 'subject' => 'Moving from Disqus',
@@ -110,6 +126,12 @@ try {
     installer_upsert_config($db, 'app_mail_method', 'disabled');
     installer_upsert_config($db, 'contactFormEmails', '');
     installer_upsert_config($db, 'installed', '1');
+    installer_upsert_config($db, 'allowedOrigins', 'https://commentspress.github.io');
+    // Settings that do not belong in the repository, such as the sign-in with GitHub.
+    $own = $root . '/config/demo-settings.php';
+    foreach (is_file($own) ? require $own : array() as $name => $value) {
+        installer_upsert_config($db, $name, $value);
+    }
     demo_seed($db);
 } catch (Throwable $e) {
     http_response_code(500);

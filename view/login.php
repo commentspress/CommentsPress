@@ -19,6 +19,9 @@ $ssoEnabled = function_exists('ssoEnabledProviders') ? ssoEnabledProviders() : a
     $labels = sso_providers();
     echo '<p class="actions">';
     foreach ($ssoEnabled as $providerId) {
+        if ($popup && !ssoRedirectIsHere(ssoConfigValue('sso_' . $providerId . '_redirect_uri'))) {
+            continue;
+        }
         $label = isset($labels[$providerId]['label']) ? $labels[$providerId]['label'] : ucfirst($providerId);
         echo '<a class="btn plain" href="' . cp_url('accounts/?action=oauth_start&provider=' . urlencode($providerId) . ($popup ? '&mode=popup' : '')) . '">Sign in with ' . cp_e($label) . '</a>';
     }

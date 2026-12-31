@@ -54,6 +54,44 @@ if (!function_exists('ssoStoredKeys')) {
     }
 }
 
+if (!function_exists('isSsoCredential')) {
+    /** Whether a setting is the ID or secret of a provider, which is entered once and not shown again. */
+    function isSsoCredential($name)
+    {
+        foreach (sso_providers() as $provider => $def) {
+            foreach ($def['configKeys'] as $storedKey) {
+                if ($name === 'sso_' . $provider . '_' . $storedKey) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}
+
+if (!function_exists('ssoIdEnding')) {
+    /** The last four characters that tell one client ID from another. Every Google ID ends with the same domain. */
+    function ssoIdEnding($clientId)
+    {
+        $id = preg_replace('/\.apps\.googleusercontent\.com$/', '', (string) $clientId);
+        return strlen($id) >= 12 ? substr($id, -4) : '';
+    }
+}
+
+if (!function_exists('ssoRedirectIsHere')) {
+    /**
+     * Whether the provider sends people back to the host they are on now. The
+     * sign-in is kept in that host's session, and a popup can only answer a
+     * page on its own host.
+     */
+    function ssoRedirectIsHere($redirectUri)
+    {
+        $to = parse_url((string) $redirectUri);
+        $host = isset($to['host']) ? $to['host'] . (isset($to['port']) ? ':' . $to['port'] : '') : '';
+        return isset($_SERVER['HTTP_HOST']) && strcasecmp($host, $_SERVER['HTTP_HOST']) === 0;
+    }
+}
+
 if (!function_exists('ssoGetConfig')) {
     /**
      * Get raw (provider-specific) SSO config for a provider from storage, or
@@ -94,14 +132,20 @@ if (!function_exists('ssoNormalizeConfig')) {
         $idKey = $def['configKeys']['client_id'];
         $secretKey = $def['configKeys']['client_secret'];
         $scopes = isset($raw['scopes']) && $raw['scopes'] !== '' ? $raw['scopes'] : $def['defaultScopes'];
+        $url = function ($fixed, $key) use ($raw) {
+            if ($fixed !== null) {
+                return $fixed;
+            }
+            return isset($raw[$key]) ? $raw[$key] : '';
+        };
         return array(
             'client_id'     => isset($raw[$idKey]) ? $raw[$idKey] : '',
             'client_secret' => isset($raw[$secretKey]) ? $raw[$secretKey] : '',
             'redirect_uri'  => isset($raw['redirect_uri']) ? $raw['redirect_uri'] : '',
             'scopes'        => $scopes,
-            'auth_url'      => $def['authUrl'] !== null ? $def['authUrl'] : (isset($raw['auth_url']) ? $raw['auth_url'] : ''),
-            'token_url'     => $def['tokenUrl'] !== null ? $def['tokenUrl'] : (isset($raw['token_url']) ? $raw['token_url'] : ''),
-            'userinfo_url'  => $def['userInfoUrl'] !== null ? $def['userInfoUrl'] : (isset($raw['userinfo_url']) ? $raw['userinfo_url'] : ''),
+            'auth_url'      => $url($def['authUrl'], 'auth_url'),
+            'token_url'     => $url($def['tokenUrl'], 'token_url'),
+            'userinfo_url'  => $url($def['userInfoUrl'], 'userinfo_url'),
         );
     }
 }
@@ -262,6 +306,36 @@ if (!function_exists('ssoIdTokenClaims')) {
     }
 }
 
+if (!function_exists('ssoGetJson')) {
+    /** @return array|null the decoded answer, null when it is not JSON */
+    function ssoGetJson($url, array $headers)
+    {
+        $ch = curl_init();
+        curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+        curl_setopt($ch, CURLOPT_USERAGENT, 'CommentsPress');
+        $response = curl_exec($ch);
+        curl_close($ch);
+        $data = json_decode((string) $response, true);
+        return is_array($data) ? $data : null;
+    }
+}
+
+if (!function_exists('ssoMainEmail')) {
+    /** The main address in a provider's list, empty when it is not verified. */
+    function ssoMainEmail($list)
+    {
+        foreach (is_array($list) ? $list : array() as $entry) {
+            if (is_array($entry) && !empty($entry['primary']) && !empty($entry['verified']) && isset($entry['email'])) {
+                return (string) $entry['email'];
+            }
+        }
+        return '';
+    }
+}
+
 if (!function_exists('ssoGetUserInfo')) {
     /**
      * Fetch normalized user info (email, name, picture) for any provider. The
@@ -287,17 +361,12 @@ if (!function_exists('ssoGetUserInfo')) {
         } else {
             $url .= (strpos($url, '?') !== false ? '&' : '?') . 'access_token=' . urlencode($accessToken);
         }
-        $ch = curl_init();
-        curl_setopt($ch, CURLOPT_URL, $url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
-        curl_setopt($ch, CURLOPT_USERAGENT, 'CommentsPress');
-        $response = curl_exec($ch);
-        curl_close($ch);
-        $data = json_decode($response, true);
-        if (!is_array($data) || (isset($data['error']) && $data['error'])) {
+        $data = ssoGetJson($url, $headers);
+        if ($data === null || (isset($data['error']) && $data['error'])) {
             return false;
+        }
+        if (isset($def['emailsUrl'])) {
+            $data['email'] = ssoMainEmail(ssoGetJson($def['emailsUrl'], $headers));
         }
         if (isset($def['emailProof'])) {
             $claims = ssoIdTokenClaims($idToken);

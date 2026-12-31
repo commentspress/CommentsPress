@@ -135,7 +135,7 @@ class embed_Test extends TestCase
     public function testFrameAncestorsExplicitOrigins()
     {
         $this->assertSame(
-            'https://a.com https://b.com',
+            "'self' https://a.com https://b.com",
             embed_frame_ancestors(array('allowedOrigins' => 'https://a.com, https://b.com'))
         );
     }
@@ -143,5 +143,23 @@ class embed_Test extends TestCase
     public function testFrameAncestorsWildcardWinsIfListed()
     {
         $this->assertSame('*', embed_frame_ancestors(array('allowedOrigins' => 'https://a.com, *')));
+    }
+
+    public function testGlobalListLimitsEverySite()
+    {
+        $any = array('allowedOrigins' => '*');
+        $own = array('allowedOrigins' => 'https://a.com, https://b.com');
+        $this->assertSame(array('https://b.com', 'https://c.com'), embed_allowed_origins($any, 'https://b.com, https://c.com'));
+        $this->assertSame(array('https://b.com'), embed_allowed_origins($own, 'https://b.com, https://c.com'));
+        $this->assertSame(array('https://a.com', 'https://b.com'), embed_allowed_origins($own, '*'));
+        $this->assertSame(array('https://c.com'), embed_allowed_origins(false, 'https://c.com'));
+    }
+
+    public function testNothingInCommonAllowsOnlyTheInstallItself()
+    {
+        $own = array('allowedOrigins' => 'https://a.com');
+        $this->assertSame("'self'", embed_frame_ancestors($own, 'https://c.com'));
+        $this->assertFalse(embed_origin_allowed($own, 'https://a.com', 'https://c.com'));
+        $this->assertFalse(embed_origin_allowed($own, 'https://c.com', 'https://c.com'));
     }
 }

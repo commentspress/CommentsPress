@@ -164,8 +164,9 @@ $mailOpen = $mailMethod !== 'disabled' || count(array_intersect(array_keys($erro
                         <div class="form-block">
                             <label for="cp-mail-encryption">Encryption</label>
                             <select name="mail_encryption" id="cp-mail-encryption">
-                                <?php foreach (array('tls' => 'STARTTLS', 'ssl' => 'SSL', 'none' => 'None') as $value => $label) {
-                                    echo '<option value="' . $value . '"' . ((isset($in['mail_encryption']) ? $in['mail_encryption'] : 'tls') === $value ? ' selected' : '') . '>' . $label . '</option>';
+                                <?php $encryption = isset($in['mail_encryption']) ? $in['mail_encryption'] : 'tls';
+                                foreach (array('tls' => 'STARTTLS', 'ssl' => 'SSL', 'none' => 'None') as $value => $label) {
+                                    echo '<option value="' . $value . '"' . ($encryption === $value ? ' selected' : '') . '>' . $label . '</option>';
                                 } ?>
                             </select>
                         </div>

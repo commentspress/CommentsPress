@@ -140,14 +140,6 @@ if ($format === 'zip' && class_exists('ZipArchive')) {
     exit(1);
 }
 
-if (class_exists('ZipArchive')) {
-    echo "==> Building the Softaculous package...\n";
-    package_softaculous($root, $staging, $outDir . '/softaculous/commentspress', $version ?: '0.0.0');
-    echo "    " . $outDir . "/softaculous/commentspress/\n";
-} else {
-    echo "==> Skipped the Softaculous package, which needs ext-zip.\n";
-}
-
 // Remove the staging tree now that the archive is built.
 if (is_dir($staging)) {
     $it = new RecursiveIteratorIterator(

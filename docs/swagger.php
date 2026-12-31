@@ -4,7 +4,12 @@ session_start(array('cookie_httponly' => true, 'cookie_samesite' => 'Lax'));
 $GLOBALS['root'] = "../";
 require_once $GLOBALS['root'] . 'config/connections.php';
 require_once $GLOBALS['root'] . 'library/functions.php';
+require_once $GLOBALS['root'] . 'model/configuration-model.php';
 
+if (!apiDocsOn()) {
+    include_once __DIR__ . '/../view/404.php';
+    exit;
+}
 if (!IsLoggedInAndHasAccess()) {
     header('Location: ' . cp_url('accounts/?action=login'));
     exit;

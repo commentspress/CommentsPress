@@ -29,6 +29,7 @@ require_once '../model/pages-model.php';
 require_once '../model/reviews-model.php';
 require_once '../model/configuration-model.php';
 require_once '../model/clients-model.php';
+require_once '../model/roles-model.php';
 require_once '../library/sso.php';
 
 refreshUserSession();
@@ -36,7 +37,7 @@ refreshUserSession();
 /** Where a signed-in user starts. */
 function account_home()
 {
-    return cp_url((int) $_SESSION['clientData']['clientLevel'] >= 2 ? 'admin/' : 'accounts/');
+    return cp_url(opensAdmin($_SESSION['clientData']) ? 'cp-manage/' : 'accounts/');
 }
 
 /** Hand the sign-in to the embedded comments that opened this window, and end. */
@@ -62,6 +63,16 @@ if ($action === 'oauth_start') {
     $clientSlug = filter_input(INPUT_GET, 'client', FILTER_SANITIZE_SPECIAL_CHARS);
     $ssoClient = ($clientSlug && function_exists('getClientBySlug')) ? getClientBySlug($clientSlug) : null;
     $popup = filter_input(INPUT_GET, 'mode', FILTER_SANITIZE_SPECIAL_CHARS) === 'popup';
+
+    // An install can have two addresses. Start on the one the provider returns to, once.
+    $ssoConfig = ssoNormalizeConfig($provider, ssoGetConfig($provider, null, $ssoClient));
+    if ($ssoConfig['client_id'] !== '' && !ssoRedirectIsHere($ssoConfig['redirect_uri']) && filter_input(INPUT_GET, 'moved') === null) {
+        $start = strtok($ssoConfig['redirect_uri'], '?');
+        if ($start) {
+            cp_redirect($start . '?' . http_build_query(array('action' => 'oauth_start', 'provider' => $provider, 'client' => (string) $clientSlug, 'mode' => $popup ? 'popup' : '', 'moved' => 1)));
+            exit;
+        }
+    }
 
     $state = bin2hex(random_bytes(16));
     $_SESSION['oauth_state'] = $state;
@@ -306,7 +317,7 @@ switch ($action) {
         }
         if (DEMO) {
             $_SESSION['message'] = '<p class="error">Accounts cannot be changed on the demo.</p>';
-            include '../view/client-update.php';
+            include_once '../view/client-update.php';
             exit;
         }
         // only allow display name update
@@ -351,7 +362,7 @@ switch ($action) {
         }
         if (DEMO) {
             $_SESSION['message'] = '<p class="error">Accounts cannot be changed on the demo.</p>';
-            include '../view/client-update.php';
+            include_once '../view/client-update.php';
             exit;
         }
         $clientPassword = (string) filter_input(INPUT_POST, 'clientPassword');
