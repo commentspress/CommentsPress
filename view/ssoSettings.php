@@ -47,6 +47,7 @@ page_start('Sign-in providers', 'updateConfig');
   <button type="submit" class="btn">Save providers</button>
 </form>
 <?php if (ssoEnabledProviders()) { ?>
+<h2>Connection</h2>
 <form action="<?php echo cp_url('cp-manage/'); ?>" method="post">
   <input type="hidden" name="action" value="checkSso">
   <p>Some hosts, mostly free plans, block connections to other servers. Then a provider's button is there but signing in fails.</p>
