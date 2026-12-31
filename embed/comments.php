@@ -83,7 +83,7 @@ $cfg = array(
     <textarea class="cp-input" id="cp-text" rows="3" placeholder="Add a comment…"></textarea>
     <div style="margin-top:6px;"><button class="cp-btn" id="cp-post">Post comment</button></div>
   </div>
-  <div id="cp-status" class="cp-muted"></div>
+  <div id="cp-status" class="cp-muted" role="status"></div>
   <div id="cp-threads"></div>
 </div>
 <script>
@@ -251,12 +251,17 @@ $cfg = array(
     var url = provider
       ? CFG.sso + encodeURIComponent(provider) + '&client=' + encodeURIComponent(CFG.client)
       : CFG.login;
-    window.open(url, 'cp_login', 'width=520,height=640');
+    var opened = window.open(url, 'cp_login', 'width=520,height=640');
+    $('cp-status').textContent = opened ? '' : 'Your browser blocked the sign-in window. Allow it for this page and try again.';
   }
 
   window.addEventListener('message', function (ev) {
     if (ev.origin !== location.origin) { return; }
     var d = ev.data;
+    if (d && d.type === 'cp-sso' && !d.ok) {
+      $('cp-status').textContent = d.error || 'The sign-in failed.';
+      postHeight();
+    }
     if (d && d.type === 'cp-sso' && d.ok && d.token) {
       token = d.token;
       try { localStorage.setItem(TOKEN_KEY, token); } catch (x) {}

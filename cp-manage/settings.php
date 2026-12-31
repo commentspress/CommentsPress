@@ -3,7 +3,7 @@
  * Superadmin settings: email, sign-in providers and the stored configuration.
  */
 // The demo's reset puts the allowed websites back, so visitors may try that one.
-if (DEMO && !in_array($action, array('updateConfig', 'sso', 'saveAllowedOrigins'), true)) {
+if (DEMO && !in_array($action, array('updateConfig', 'sso', 'checkSso', 'saveAllowedOrigins'), true)) {
     admin_done('Nothing was saved. Settings cannot be changed on the demo.', $action === 'saveSsoSettings' ? 'sso' : 'updateConfig', true);
 }
 switch ($action) {
@@ -170,6 +170,18 @@ switch ($action) {
             }
         }
         admin_done('Sign-in providers saved.', 'sso');
+        break;
+    case 'checkSso':
+        $blocked = array();
+        foreach (ssoEnabledProviders() as $providerId) {
+            $problem = ssoConnectionError($providerId);
+            if ($problem !== '') {
+                $blocked[] = sso_provider_def($providerId)['label'] . ' (' . $problem . ')';
+            }
+        }
+        admin_done($blocked
+            ? 'This server cannot connect to ' . implode(', ', $blocked) . ', so nobody can sign in with it. Ask your host to allow outgoing connections.'
+            : 'This server can connect to every provider that is on.', 'sso', (bool) $blocked);
         break;
     default:
         include __DIR__ . '/../view/updateConfig.php';

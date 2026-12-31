@@ -108,6 +108,9 @@ if ($action === 'oauth_callback') {
         exit;
     };
 
+    if (filter_input(INPUT_GET, 'error') === 'access_denied') {
+        $ssoFail('The sign-in was cancelled.');
+    }
     if (!sso_provider_exists($provider) || $state === null || $state === '' || $code === null || $code === '') {
         $ssoFail('Invalid OAuth callback.');
     }
@@ -115,13 +118,21 @@ if ($action === 'oauth_callback') {
         $ssoFail('Invalid state. Please try again.');
     }
     unset($_SESSION['oauth_state'], $_SESSION['oauth_provider'], $_SESSION['oauth_mode'], $_SESSION['oauth_client_slug']);
+    $label = sso_provider_def($provider)['label'];
     $tokenResult = ssoExchangeCodeForToken($provider, $code, $state, null, $ssoClient);
     if (!is_array($tokenResult) || !isset($tokenResult['access_token'])) {
-        $ssoFail(isset($tokenResult['error']) ? $tokenResult['error'] : 'Token exchange failed');
+        error_log('CommentsPress sign-in with ' . $provider . ': ' . $tokenResult['error']);
+        $ssoFail(!empty($tokenResult['unreachable'])
+            ? 'This site cannot connect to ' . $label . ', so signing in with it does not work. Please sign in another way.'
+            : $label . ' did not accept the sign-in. Please try again or sign in another way.');
     }
     $userInfo = ssoGetUserInfo($provider, $tokenResult['access_token'], null, $ssoClient, $tokenResult['id_token']);
-    if (!$userInfo || empty($userInfo['email'])) {
-        $ssoFail('The provider did not give a verified email address.');
+    if (!$userInfo) {
+        error_log('CommentsPress sign-in with ' . $provider . ': no user info');
+        $ssoFail($label . ' did not send your details. Please try again or sign in another way.');
+    }
+    if (empty($userInfo['email'])) {
+        $ssoFail($label . ' did not give a verified email address.');
     }
     $clientData = findOrCreateUserByEmail(
         $userInfo['email'],
