@@ -83,7 +83,7 @@ sqlite:
 sqlite-php8:
   <<: *mr_rules
   stage: test
-  image: php:8.3
+  image: php:8.5
   interruptible: true
   resource_group: ci-sqlite-php8
   services:

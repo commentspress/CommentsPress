@@ -30,7 +30,6 @@ $info = curl_getinfo($curl);
 $http_code = curl_getinfo($curl, CURLINFO_HTTP_CODE);
 $err = curl_error($curl);
 
-curl_close($curl);
 
 if ($err) {
     echo "cURL Error #:" . $err;

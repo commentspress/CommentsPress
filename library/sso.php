@@ -260,7 +260,6 @@ if (!function_exists('ssoExchangeCodeForToken')) {
         }
         $response = curl_exec($ch);
         $err = curl_error($ch);
-        curl_close($ch);
         if ($err) {
             return array('error' => $err);
         }
@@ -317,7 +316,6 @@ if (!function_exists('ssoGetJson')) {
         curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         curl_setopt($ch, CURLOPT_USERAGENT, 'CommentsPress');
         $response = curl_exec($ch);
-        curl_close($ch);
         $data = json_decode((string) $response, true);
         return is_array($data) ? $data : null;
     }
