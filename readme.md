@@ -356,7 +356,8 @@ are snake_case in requests and answers, and a comment's text is `body` in both.
 
 - **List envelope:** `{ "data": [...], "meta": { total, page, per_page, total_pages }, "page_info": {...} }`.
 - **Errors:** `{ "error": { "code": "...", "message": "..." } }`.
-- **Rate limiting:** write requests are limited per IP (`X-RateLimit-*` headers; `429` when exceeded).
+- **Rate limiting:** a visitor can read 300 times and send 60 requests a minute. Guest comments, new accounts, contact and chat messages have lower limits. An admin can change them under **Settings**, **Limits**. Answers carry `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. Over the limit the answer is `429` with `Retry-After`.
+- **Caching:** the list of comments has an `ETag` for visitors who are not signed in. Send it back in `If-None-Match` to get `304` when nothing changed. Browsers do that themselves.
 - Running behind `php -S` (no Apache) requires a small router script to map `/api/*` to `api/index.php`; production uses the bundled `.htaccess`.
 
 ## API documentation

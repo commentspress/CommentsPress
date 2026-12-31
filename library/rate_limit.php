@@ -59,14 +59,14 @@ function rate_limit_name($key, $windowSeconds, $now)
 function rate_limits()
 {
     return array(
-        'read'          => array('label' => 'Reading, a minute', 'limit' => 300, 'seconds' => 60),
-        'write'         => array('label' => 'Everything else, a minute', 'limit' => 60, 'seconds' => 60),
-        'guest'         => array('label' => 'Comments of a guest, a minute', 'limit' => 5, 'seconds' => 60),
-        'guest_hour'    => array('label' => 'Comments of a guest, an hour', 'limit' => 30, 'seconds' => 3600),
-        'account'       => array('label' => 'Comments of an account, a minute', 'limit' => 10, 'seconds' => 60),
-        'register'      => array('label' => 'New accounts, an hour', 'limit' => 5, 'seconds' => 3600),
-        'contact'       => array('label' => 'Contact messages, an hour', 'limit' => 5, 'seconds' => 3600),
-        'chat'          => array('label' => 'Chat messages, a minute', 'limit' => 20, 'seconds' => 60),
+        'read'          => array('label' => 'Reads per minute', 'limit' => 300, 'seconds' => 60),
+        'write'         => array('label' => 'Other requests per minute', 'limit' => 60, 'seconds' => 60),
+        'guest'         => array('label' => 'Guest comments per minute', 'limit' => 5, 'seconds' => 60),
+        'guest_hour'    => array('label' => 'Guest comments per hour', 'limit' => 30, 'seconds' => 3600),
+        'account'       => array('label' => 'User comments per minute', 'limit' => 10, 'seconds' => 60),
+        'register'      => array('label' => 'New accounts per hour', 'limit' => 5, 'seconds' => 3600),
+        'contact'       => array('label' => 'Contact messages per hour', 'limit' => 5, 'seconds' => 3600),
+        'chat'          => array('label' => 'Chat messages per minute', 'limit' => 20, 'seconds' => 60),
     );
 }
 

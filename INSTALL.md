@@ -65,6 +65,21 @@ They also delete pages of earlier releases that are gone in this one, such as th
 Installs that predate the migrator have their existing schema adopted as the
 baseline automatically.
 
+## Redis, Memcached and proxies
+
+Neither server is needed. Without one, the counts for the limits and the comments
+that visitors read are kept in APCu when PHP has it, otherwise in files in PHP's
+temporary folder.
+
+If your host offers Redis or Memcached, choose it under **Settings**, **Cache**,
+and enter its address or socket. PHP needs the `redis` or `memcached` extension.
+The settings are only saved when the server answers. If it stops answering later,
+the site goes on without it and tries again every 30 seconds.
+
+Behind a proxy such as Cloudflare, enter the proxy's addresses under **Settings**,
+**Limits**. Otherwise all visitors have the proxy's address and share one limit.
+The visitor's address is then read from `X-Forwarded-For`.
+
 ## Softaculous
 
 Releases have a Softaculous package next to the normal zip. A host adds it by

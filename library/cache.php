@@ -358,7 +358,7 @@ function cache_connect($driver, $server, $password = '')
         $store = new MemcachedCacheStore($memcached);
     }
     if (!$store->set('check', '1', 10) || $store->get('check') !== '1') {
-        throw new RuntimeException($label . ' at ' . $server . ' does not store anything. It may want a password.');
+        throw new RuntimeException($label . ' at ' . $server . ' did not answer, or it wants another password.');
     }
     return $store;
 }
