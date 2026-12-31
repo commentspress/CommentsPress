@@ -1,6 +1,7 @@
 <?php
 if (!defined('APP_INIT')) { define('APP_INIT', true); }
 require_once __DIR__ . '/../../library/paths.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -9,6 +10,8 @@ use PHPUnit\Framework\TestCase;
  */
 class paths_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     public function testBaseIsWhatComesBeforeTheScript()
     {
         $cases = array(
@@ -32,9 +35,11 @@ class paths_Test extends TestCase
 
     public function testUrlJoinsWithoutDoublingTheSlash()
     {
-        $this->assertSame(cp_base() . 'accounts/?action=login', cp_url('accounts/?action=login'));
-        $this->assertSame(cp_url('cp-manage/'), cp_url('/cp-manage/'));
-        $this->assertSame(cp_base(), cp_url());
+        $this->assertMultiple(
+            fn () => $this->assertSame(cp_base() . 'accounts/?action=login', cp_url('accounts/?action=login')),
+            fn () => $this->assertSame(cp_url('cp-manage/'), cp_url('/cp-manage/')),
+            fn () => $this->assertSame(cp_base(), cp_url())
+        );
     }
 
     /** A link that starts with "/" leaves the app when it is installed in a folder. */

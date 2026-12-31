@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../library/functions.php';
 require_once __DIR__ . '/../../model/configuration-model.php';
 require_once __DIR__ . '/../../model/clients-model.php';
 require_once __DIR__ . '/../../library/chatbot.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -14,6 +15,8 @@ use PHPUnit\Framework\TestCase;
  */
 class chatbot_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     private function client(array $settings)
     {
         return array('id' => 'c1', 'slug' => 'blog1', 'settings' => json_encode($settings));
@@ -23,16 +26,20 @@ class chatbot_Test extends TestCase
     {
         $rules = chatbot_parse_rules("hours|open=We are open 9-5\ncost|price = See /pricing\nignored line");
         $this->assertCount(2, $rules);
-        $this->assertSame(array('hours', 'open'), $rules[0]['keywords']);
-        $this->assertSame('We are open 9-5', $rules[0]['reply']);
-        $this->assertSame('See /pricing', $rules[1]['reply']);
+        $this->assertMultiple(
+            fn () => $this->assertSame(array('hours', 'open'), $rules[0]['keywords']),
+            fn () => $this->assertSame('We are open 9-5', $rules[0]['reply']),
+            fn () => $this->assertSame('See /pricing', $rules[1]['reply'])
+        );
     }
 
     public function testKeywordReplyMatchesFirstRule()
     {
         $rules = chatbot_parse_rules("hours=Open 9-5\nprice=See pricing");
-        $this->assertSame('Open 9-5', chatbot_keyword_reply('what are your HOURS?', $rules, 'fallback'));
-        $this->assertSame('See pricing', chatbot_keyword_reply('how much is the price', $rules, 'fallback'));
+        $this->assertMultiple(
+            fn () => $this->assertSame('Open 9-5', chatbot_keyword_reply('what are your HOURS?', $rules, 'fallback')),
+            fn () => $this->assertSame('See pricing', chatbot_keyword_reply('how much is the price', $rules, 'fallback'))
+        );
     }
 
     public function testKeywordReplyFallbackWhenNoMatch()
@@ -43,15 +50,19 @@ class chatbot_Test extends TestCase
 
     public function testModeOffReturnsNull()
     {
-        $this->assertNull(chatbot_respond('hi', $this->client(array('chatbotMode' => 'off'))));
-        $this->assertNull(chatbot_respond('hi', $this->client(array())));
+        $this->assertMultiple(
+            fn () => $this->assertNull(chatbot_respond('hi', $this->client(array('chatbotMode' => 'off')))),
+            fn () => $this->assertNull(chatbot_respond('hi', $this->client(array())))
+        );
     }
 
     public function testKeywordModeRespond()
     {
         $client = $this->client(array('chatbotMode' => 'keyword', 'chatbotRules' => 'refund=Email support for refunds', 'chatbotFallback' => 'Can you rephrase?'));
-        $this->assertSame('Email support for refunds', chatbot_respond('I want a refund', $client));
-        $this->assertSame('Can you rephrase?', chatbot_respond('unrelated', $client));
+        $this->assertMultiple(
+            fn () => $this->assertSame('Email support for refunds', chatbot_respond('I want a refund', $client)),
+            fn () => $this->assertSame('Can you rephrase?', chatbot_respond('unrelated', $client))
+        );
     }
 
     public function testKeywordModeNullWhenNoFallback()
@@ -85,7 +96,9 @@ class chatbot_Test extends TestCase
 
     public function testGreeting()
     {
-        $this->assertSame('Hi! How can we help?', chatbot_greeting($this->client(array('chatbotMode' => 'keyword', 'chatbotGreeting' => 'Hi! How can we help?'))));
-        $this->assertSame('', chatbot_greeting($this->client(array('chatbotMode' => 'off', 'chatbotGreeting' => 'ignored'))));
+        $this->assertMultiple(
+            fn () => $this->assertSame('Hi! How can we help?', chatbot_greeting($this->client(array('chatbotMode' => 'keyword', 'chatbotGreeting' => 'Hi! How can we help?')))),
+            fn () => $this->assertSame('', chatbot_greeting($this->client(array('chatbotMode' => 'off', 'chatbotGreeting' => 'ignored'))))
+        );
     }
 }

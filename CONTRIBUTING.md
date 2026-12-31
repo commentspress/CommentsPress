@@ -38,6 +38,8 @@ To run a single test class or filter:
 php vendor/bin/phpunit --filter testPageComments
 ```
 
+When a test checks several things in a row, put them in one `$this->assertMultiple(...)` from `tests/AssertMultipleTrait.php`. Then one run reports everything that is wrong, not only the first.
+
 Tests cover configuration (including `setConfigValue`), install helpers (connection test, schema/sample data, DB creation), SSO helpers (config and auth URL building with mocks), account model (e.g. `findOrCreateUserByEmail`), and the `/docs` route.
 
 ### Running against a specific database with Docker

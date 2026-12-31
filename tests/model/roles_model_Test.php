@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../library/migrator.php';
 require_once __DIR__ . '/../../model/roles-model.php';
 require_once __DIR__ . '/../../model/reviews-model.php';
 require_once __DIR__ . '/../../model/pages-model.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -16,6 +17,8 @@ use PHPUnit\Framework\TestCase;
  */
 class roles_model_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     private $previous;
     /** @var PDO */
     private $db;
@@ -77,29 +80,37 @@ class roles_model_Test extends TestCase
     public function testSetAndGetPerClientRole()
     {
         setUserClientRole($this->modUser, $this->clientA, 'moderator');
-        $this->assertSame('moderator', getUserClientRole($this->modUser, $this->clientA));
-        $this->assertNull(getUserClientRole($this->modUser, $this->clientB));
+        $this->assertMultiple(
+            fn () => $this->assertSame('moderator', getUserClientRole($this->modUser, $this->clientA)),
+            fn () => $this->assertNull(getUserClientRole($this->modUser, $this->clientB))
+        );
     }
 
     public function testOnlyPeopleWithARoleSeeTheVersion()
     {
         $user = array('id' => $this->modUser, 'clientLevel' => 1);
-        $this->assertFalse(userSeesVersion(null));
-        $this->assertFalse(userSeesVersion($user));
+        $this->assertMultiple(
+            fn () => $this->assertFalse(userSeesVersion(null)),
+            fn () => $this->assertFalse(userSeesVersion($user))
+        );
         setUserClientRole($this->modUser, $this->clientB, 'author');
         $this->assertTrue(userSeesVersion($user));
         setUserClientRole($this->modUser, $this->clientB, 'user');
-        $this->assertFalse(userSeesVersion($user));
-        $this->assertTrue(userSeesVersion(array('id' => $this->plainUser, 'clientLevel' => 2)));
+        $this->assertMultiple(
+            fn () => $this->assertFalse(userSeesVersion($user)),
+            fn () => $this->assertTrue(userSeesVersion(array('id' => $this->plainUser, 'clientLevel' => 2)))
+        );
     }
 
     public function testEffectiveRoleIsPerClient()
     {
         setUserClientRole($this->modUser, $this->clientA, 'moderator');
         $user = array('id' => $this->modUser, 'clientLevel' => 1);
-        $this->assertTrue(userCan($user, $this->clientA, 'moderator'));
-        // no role on client B -> still a plain user there
-        $this->assertFalse(userCan($user, $this->clientB, 'moderator'));
+        $this->assertMultiple(
+            fn () => $this->assertTrue(userCan($user, $this->clientA, 'moderator')),
+            // no role on client B -> still a plain user there
+            fn () => $this->assertFalse(userCan($user, $this->clientB, 'moderator'))
+        );
     }
 
     public function testSettingUserRoleRemovesElevation()
@@ -116,9 +127,11 @@ class roles_model_Test extends TestCase
         // add a global admin
         $this->db->exec("INSERT INTO users (id, email, displayName, password, clientLevel) VALUES ('g0000000000000000000000000000000','g@x.com','G','x','2')");
         $emails = array_column(listClientModerators($this->clientA), 'email');
-        $this->assertContains('mod@x.com', $emails);
-        $this->assertContains('g@x.com', $emails);
-        $this->assertNotContains('plain@x.com', $emails);
+        $this->assertMultiple(
+            fn () => $this->assertContains('mod@x.com', $emails),
+            fn () => $this->assertContains('g@x.com', $emails),
+            fn () => $this->assertNotContains('plain@x.com', $emails)
+        );
     }
 
     public function testUnapprovedQueueIsClientScoped()
@@ -126,8 +139,10 @@ class roles_model_Test extends TestCase
         $a = getUnapprovedReviews($this->clientA);
         $b = getUnapprovedReviews($this->clientB);
         $this->assertCount(1, $a);
-        $this->assertCount(1, $b);
-        $this->assertSame('a', $a[0]['slug']);
+        $this->assertMultiple(
+            fn () => $this->assertCount(1, $b),
+            fn () => $this->assertSame('a', $a[0]['slug'])
+        );
     }
 
     public function testFlaggedQueueIsClientScoped()
@@ -135,22 +150,28 @@ class roles_model_Test extends TestCase
         $a = getFlaggedComments($this->clientA);
         $b = getFlaggedComments($this->clientB);
         $this->assertCount(1, $a);
-        $this->assertCount(0, $b);
-        $this->assertSame('spam', $a[0]['type']);
+        $this->assertMultiple(
+            fn () => $this->assertCount(0, $b),
+            fn () => $this->assertSame('spam', $a[0]['type'])
+        );
     }
 
     public function testAdminPagesOpenForModeratorsOfASite()
     {
         $user = array('id' => $this->modUser, 'clientLevel' => 1);
-        $this->assertSame(array(), adminSites(null));
-        $this->assertSame(array(), adminSites($user));
+        $this->assertMultiple(
+            fn () => $this->assertSame(array(), adminSites(null)),
+            fn () => $this->assertSame(array(), adminSites($user))
+        );
         setUserClientRole($this->modUser, $this->clientB, 'author');
         $this->assertFalse(opensAdmin($user), 'an author has nothing to look after');
 
         setUserClientRole($this->modUser, $this->clientB, 'moderator');
-        $this->assertSame(array(array('id' => $this->clientB, 'name' => 'Blog2', 'role' => 'moderator')), adminSites($user));
-        $this->assertTrue(opensAdmin($user));
-        $this->assertNull(adminSites(array('id' => $this->modUser, 'clientLevel' => 2)), 'every site');
+        $this->assertMultiple(
+            fn () => $this->assertSame(array(array('id' => $this->clientB, 'name' => 'Blog2', 'role' => 'moderator')), adminSites($user)),
+            fn () => $this->assertTrue(opensAdmin($user)),
+            fn () => $this->assertNull(adminSites(array('id' => $this->modUser, 'clientLevel' => 2)), 'every site')
+        );
     }
 
     public function testAdminPagesNeedTheRoleOnTheSiteOfTheItem()
@@ -159,16 +180,20 @@ class roles_model_Test extends TestCase
         setUserClientRole($this->modUser, $this->clientB, 'moderator');
         $comment = getCommentClientId('cmtB00000000000000000000000000bb');
         $page = getPageClientId('pageB00000000000000000000000000b');
-        $this->assertSame($this->clientB, $page);
-        $this->assertNull(getPageClientId('nothing'));
-        $this->assertTrue(userCan($user, $comment, adminActionRole('moderateComment')));
-        $this->assertTrue(userCan($user, $comment, adminActionRole('replyThread')));
-        $this->assertFalse(userCan($user, $page, adminActionRole('deleteUpdatePage')));
-        $this->assertFalse(userCan($user, getCommentClientId('cmtA00000000000000000000000000aa'), adminActionRole('moderateComment')));
+        $this->assertMultiple(
+            fn () => $this->assertSame($this->clientB, $page),
+            fn () => $this->assertNull(getPageClientId('nothing')),
+            fn () => $this->assertTrue(userCan($user, $comment, adminActionRole('moderateComment'))),
+            fn () => $this->assertTrue(userCan($user, $comment, adminActionRole('replyThread'))),
+            fn () => $this->assertFalse(userCan($user, $page, adminActionRole('deleteUpdatePage'))),
+            fn () => $this->assertFalse(userCan($user, getCommentClientId('cmtA00000000000000000000000000aa'), adminActionRole('moderateComment')))
+        );
 
         setUserClientRole($this->modUser, $this->clientB, 'admin');
-        $this->assertTrue(userCan($user, $page, adminActionRole('deleteUpdatePage')));
-        $this->assertTrue(userCan($user, $page, adminActionRole('replyContact')));
+        $this->assertMultiple(
+            fn () => $this->assertTrue(userCan($user, $page, adminActionRole('deleteUpdatePage'))),
+            fn () => $this->assertTrue(userCan($user, $page, adminActionRole('replyContact')))
+        );
     }
 
     public function testModeratingACommentSettlesItsReports()
@@ -178,8 +203,10 @@ class roles_model_Test extends TestCase
         moderateComment(array('id' => 'cmtB00000000000000000000000000bb', 'approved' => 1));
         $this->assertCount(1, getFlaggedComments(), 'only the reports of that comment');
         moderateComment(array('id' => $id, 'approved' => 1));
-        $this->assertSame(array(), getCommentFlaggers($id));
-        $this->assertCount(0, getFlaggedComments());
+        $this->assertMultiple(
+            fn () => $this->assertSame(array(), getCommentFlaggers($id)),
+            fn () => $this->assertCount(0, getFlaggedComments())
+        );
     }
 
     public function testMigrationBackfilledDefaultClientRoles()

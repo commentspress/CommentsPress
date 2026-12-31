@@ -1,6 +1,7 @@
 <?php
 if (!defined('APP_INIT')) { define('APP_INIT', true); }
 require_once __DIR__ . '/../../library/migrator.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -10,6 +11,8 @@ use PHPUnit\Framework\TestCase;
  */
 class migrator_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     /** @var PDO */
     private $db;
     /** @var string */
@@ -32,9 +35,11 @@ class migrator_Test extends TestCase
         foreach ($results as $r) {
             $statuses[$r['version']] = $r['status'];
         }
-        $this->assertSame('applied', $statuses['0001']);
-        $this->assertSame('applied', $statuses['0002']);
-        $this->assertSame('applied', $statuses['0003']);
+        $this->assertMultiple(
+            fn () => $this->assertSame('applied', $statuses['0001']),
+            fn () => $this->assertSame('applied', $statuses['0002']),
+            fn () => $this->assertSame('applied', $statuses['0003'])
+        );
         // Current version tracks the highest available migration (future-proof).
         $all = migrator_discover($this->dir);
         $latest = end($all)['version'];
@@ -56,24 +61,30 @@ class migrator_Test extends TestCase
         $count = (int) $this->db->query('SELECT COUNT(*) FROM configuration')->fetchColumn();
         $this->assertSame(5, $count);
         $tables = $this->db->query("SELECT name FROM sqlite_master WHERE type='table'")->fetchAll(PDO::FETCH_COLUMN);
-        $this->assertContains('comments', $tables);
-        $this->assertContains('schema_version', $tables);
+        $this->assertMultiple(
+            fn () => $this->assertContains('comments', $tables),
+            fn () => $this->assertContains('schema_version', $tables)
+        );
     }
 
     public function testCreatesIndexes()
     {
         migrator_run($this->db, $this->dir);
         $idx = $this->db->query("SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%'")->fetchAll(PDO::FETCH_COLUMN);
-        $this->assertContains('idx_comments_pageId', $idx);
-        $this->assertContains('idx_comments_parentId', $idx);
+        $this->assertMultiple(
+            fn () => $this->assertContains('idx_comments_pageId', $idx),
+            fn () => $this->assertContains('idx_comments_parentId', $idx)
+        );
     }
 
     public function testReRunIsNoOp()
     {
         migrator_run($this->db, $this->dir);
         $second = migrator_run($this->db, $this->dir);
-        $this->assertCount(0, $second, 're-running should apply nothing');
-        $this->assertEmpty(migrator_pending($this->db, $this->dir));
+        $this->assertMultiple(
+            fn () => $this->assertCount(0, $second, 're-running should apply nothing'),
+            fn () => $this->assertEmpty(migrator_pending($this->db, $this->dir))
+        );
     }
 
     public function testLegacySchemaIsBaselineAdopted()
@@ -85,9 +96,11 @@ class migrator_Test extends TestCase
         foreach ($results as $r) {
             $byVersion[$r['version']] = $r['status'];
         }
-        $this->assertSame('baseline-adopted', $byVersion['0001'], '0001 must be adopted, not re-run');
-        $this->assertSame('applied', $byVersion['0002']);
-        $this->assertSame('applied', $byVersion['0003']);
+        $this->assertMultiple(
+            fn () => $this->assertSame('baseline-adopted', $byVersion['0001'], '0001 must be adopted, not re-run'),
+            fn () => $this->assertSame('applied', $byVersion['0002']),
+            fn () => $this->assertSame('applied', $byVersion['0003'])
+        );
         $all = migrator_discover($this->dir);
         $latest = end($all)['version'];
         $this->assertSame($latest, migrator_current_version($this->db));
@@ -107,8 +120,10 @@ class migrator_Test extends TestCase
         $versions = array_column($all, 'version');
         $sorted = $versions;
         sort($sorted, SORT_STRING);
-        $this->assertSame($sorted, $versions);
-        $this->assertSame('0001', $versions[0]);
+        $this->assertMultiple(
+            fn () => $this->assertSame($sorted, $versions),
+            fn () => $this->assertSame('0001', $versions[0])
+        );
     }
 
     public function testCurrentVersionNullWhenNothingApplied()

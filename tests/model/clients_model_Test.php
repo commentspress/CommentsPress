@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../library/migrator.php';
 require_once __DIR__ . '/../../model/clients-model.php';
 require_once __DIR__ . '/../../model/pages-model.php';
 require_once __DIR__ . '/../../model/reviews-model.php';
+require_once __DIR__ . '/../AssertMultipleTrait.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -16,6 +17,8 @@ use PHPUnit\Framework\TestCase;
  */
 class clients_model_Test extends TestCase
 {
+    use AssertMultipleTrait;
+
     /** @var mixed */
     private $previous;
     /** @var PDO */
@@ -64,8 +67,10 @@ class clients_model_Test extends TestCase
     public function testDefaultClientExists()
     {
         $default = getDefaultClient();
-        $this->assertSame('default', $default['slug']);
-        $this->assertSame($default['id'], defaultClientId());
+        $this->assertMultiple(
+            fn () => $this->assertSame('default', $default['slug']),
+            fn () => $this->assertSame($default['id'], defaultClientId())
+        );
     }
 
     public function testResolveByApiKey()
@@ -82,8 +87,10 @@ class clients_model_Test extends TestCase
 
     public function testUnknownApiKeyResolvesToNothing()
     {
-        $this->assertFalse(getClientByApiKey('deadbeef'));
-        $this->assertFalse(getClientByOrigin('https://unknown.example'));
+        $this->assertMultiple(
+            fn () => $this->assertFalse(getClientByApiKey('deadbeef')),
+            fn () => $this->assertFalse(getClientByOrigin('https://unknown.example'))
+        );
     }
 
     public function testSameSlugIsIsolatedPerClient()
@@ -97,18 +104,22 @@ class clients_model_Test extends TestCase
     {
         $aComments = getPageComments('shared', false, null, false, $this->clientA['id']);
         $bComments = getPageComments('shared', false, null, false, $this->clientB['id']);
-        $this->assertCount(1, $aComments);
-        $this->assertCount(1, $bComments);
-        $this->assertSame('hello from A', $aComments[0]['commentText']);
-        $this->assertSame('hello from B', $bComments[0]['commentText']);
+        $this->assertMultiple(
+            fn () => $this->assertCount(1, $aComments),
+            fn () => $this->assertCount(1, $bComments),
+            fn () => $this->assertSame('hello from A', $aComments[0]['commentText']),
+            fn () => $this->assertSame('hello from B', $bComments[0]['commentText'])
+        );
     }
 
     public function testRejectedCommentsAreHiddenWithoutModeration()
     {
         $id = getPageComments('shared', false, null, false, $this->clientB['id'])[0]['id'];
         moderateComment(array('id' => $id, 'approved' => 0));
-        $this->assertCount(0, getPageComments('shared', false, null, false, $this->clientB['id']));
-        $this->assertCount(1, getPageComments('shared', false, null, true, $this->clientB['id']), 'moderators still see it');
+        $this->assertMultiple(
+            fn () => $this->assertCount(0, getPageComments('shared', false, null, false, $this->clientB['id'])),
+            fn () => $this->assertCount(1, getPageComments('shared', false, null, true, $this->clientB['id']), 'moderators still see it')
+        );
     }
 
     public function testReviewQueueNamesTheAuthorAndTheCommentAnswered()
@@ -119,9 +130,11 @@ class clients_model_Test extends TestCase
         $replies = array_values(array_filter(getUnapprovedReviews($this->clientA['id']), function ($c) {
             return $c['commentText'] === 'a reply';
         }));
-        $this->assertSame('U1', $replies[0]['displayName']);
-        $this->assertSame('hello from A', $replies[0]['parentText']);
-        $this->assertNull($first['parentText']);
+        $this->assertMultiple(
+            fn () => $this->assertSame('U1', $replies[0]['displayName']),
+            fn () => $this->assertSame('hello from A', $replies[0]['parentText']),
+            fn () => $this->assertNull($first['parentText'])
+        );
     }
 
     public function testUnscopedQuerySeesAllTenants()
@@ -140,10 +153,12 @@ class clients_model_Test extends TestCase
 
     public function testClientSettingReadsJsonAndBool()
     {
-        $this->assertTrue(clientSettingBool($this->clientA, 'moderateComments', false));
-        $this->assertFalse(clientSettingBool($this->clientB, 'moderateComments', false));
-        // unknown key falls back to provided default
-        $this->assertSame('x', clientSetting($this->clientB, 'nope', 'x'));
+        $this->assertMultiple(
+            fn () => $this->assertTrue(clientSettingBool($this->clientA, 'moderateComments', false)),
+            fn () => $this->assertFalse(clientSettingBool($this->clientB, 'moderateComments', false)),
+            // unknown key falls back to provided default
+            fn () => $this->assertSame('x', clientSetting($this->clientB, 'nope', 'x'))
+        );
     }
 
     public function testResolveFromRequestPrefersApiKeyThenOriginThenDefault()
