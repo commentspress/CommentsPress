@@ -106,10 +106,7 @@ if (!function_exists('effectiveRole')) {
             return 'superadmin';
         }
         $perClient = ($clientId !== null && isset($user['id'])) ? getUserClientRole($user['id'], $clientId) : null;
-        if ($perClient !== null && roleRank($perClient) > roleRank($baseline)) {
-            return $perClient;
-        }
-        return $baseline;
+        return $perClient !== null && roleRank($perClient) > roleRank($baseline) ? $perClient : $baseline;
     }
 }
 
