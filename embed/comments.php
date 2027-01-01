@@ -119,6 +119,27 @@ $cfg = array(
     });
   }
 
+  // Say why something was refused. An address that is not confirmed gets a button for the email.
+  function refused(res, fallback) {
+    var error = (res.body && res.body.error) || {};
+    var status = $('cp-status');
+    status.textContent = error.message || fallback;
+    if (error.code === 'email_unconfirmed') {
+      status.insertAdjacentHTML('beforeend', ' <button class="cp-btn">Email me the link</button>');
+      status.lastChild.addEventListener('click', function () {
+        status.lastChild.disabled = true;
+        api('POST', '/v1/auth/confirmation').then(function (res) {
+          if (!res.ok) { refused(res, 'The email was not sent.'); return; }
+          status.textContent = res.body.status === 'confirmed'
+            ? 'Your email address is confirmed already. Try again.'
+            : 'The email is on its way. Open the link in it, then come back here and try again.';
+          postHeight();
+        }).catch(function () { status.textContent = 'The email was not sent. Try again.'; });
+      });
+    }
+    postHeight();
+  }
+
   function renderComment(c) {
     var el = document.createElement('div');
     el.className = 'cp-comment';
@@ -149,7 +170,7 @@ $cfg = array(
       if (t.dataset.vote) {
         ev.preventDefault();
         api('POST', '/v1/comments/' + encodeURIComponent(t.dataset.id) + '/vote', { value: parseInt(t.dataset.vote, 10) })
-          .then(load);
+          .then(function (res) { if (res.ok) { load(); } else { refused(res, 'Your vote was not counted.'); } });
       } else if (t.dataset.reply) {
         ev.preventDefault();
         showReply(t.dataset.reply);
@@ -187,6 +208,11 @@ $cfg = array(
       f.querySelector('button').disabled = true;
       api('POST', '/v1/comments/' + encodeURIComponent(id) + '/flag', { type: f.elements.type.value, message: f.elements.message.value.trim() })
         .then(function (res) {
+          if (res.body && res.body.error && res.body.error.code === 'email_unconfirmed') {
+            f.querySelector('button').disabled = false;
+            refused(res);
+            return;
+          }
           box.innerHTML = '<p class="cp-muted" role="status"></p>';
           box.firstChild.textContent = res.ok ? 'Thank you. A moderator will look at it.' : ((res.body && res.body.error) ? res.body.error.message : 'The report was not sent.');
           postHeight();
@@ -207,8 +233,9 @@ $cfg = array(
     box.querySelector('button').addEventListener('click', function () {
       var txt = box.querySelector('textarea').value.trim();
       if (!txt) return;
-      api('POST', '/v1/pages/comments?slug=' + encodeURIComponent(CFG.slug), { body: txt, parent_id: parentId }).then(function () {
-        box.innerHTML = ''; load();
+      api('POST', '/v1/pages/comments?slug=' + encodeURIComponent(CFG.slug), { body: txt, parent_id: parentId }).then(function (res) {
+        if (res.ok) { box.innerHTML = ''; load(); }
+        else { refused(res, 'The reply was not posted.'); }
       });
     });
     postHeight();
@@ -292,7 +319,7 @@ $cfg = array(
     }
     api('POST', '/v1/pages/comments?slug=' + encodeURIComponent(CFG.slug), payload).then(function (res) {
       if (res.ok) { $('cp-text').value = ''; load(); }
-      else { $('cp-status').textContent = (res.body && res.body.error) ? res.body.error.message : 'Error posting.'; }
+      else { refused(res, 'Error posting.'); }
     });
   });
 

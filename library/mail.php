@@ -117,6 +117,15 @@ if (!function_exists('mail_send_sendgrid')) {
     }
 }
 
+if (!function_exists('mail_plain_text')) {
+    /** The version of a message for mail readers that show no HTML. */
+    function mail_plain_text($html)
+    {
+        $lines = preg_replace(array('#<br\s*/?>#i', '#</p>#i'), array("\n", "\n\n"), (string) $html);
+        return trim(html_entity_decode(strip_tags($lines), ENT_QUOTES, 'UTF-8'));
+    }
+}
+
 if (!function_exists('mail_send_phpmailer')) {
     /**
      * Send through PHPMailer, over SMTP or through PHP's mail function.
@@ -168,7 +177,7 @@ if (!function_exists('mail_send_phpmailer')) {
             $mail->isHTML(true);
             $mail->Subject = (string) $subject;
             $mail->Body = (string) $html;
-            $mail->AltBody = trim(strip_tags(preg_replace('/<br\s*\/?>/i', "\n", (string) $html)));
+            $mail->AltBody = mail_plain_text($html);
             return $mail->send();
         } catch (\Throwable $e) {
             error_log('CommentsPress mail: ' . $e->getMessage());

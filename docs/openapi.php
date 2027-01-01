@@ -85,8 +85,19 @@ paths:
                 email: { type: string, format: email }
                 password: { type: string, description: "8+ chars incl. upper, lower, number, symbol" }
       responses:
-        '201': { description: Created }
+        '201': { description: "Created. confirm_email says whether a link to confirm the address was sent." }
         '409': { description: Email already exists }
+
+  /api/v1/auth/confirmation:
+    post:
+      tags: [v1 auth]
+      security: [{ bearerAuth: [] }]
+      summary: Email the link that confirms the account's address again
+      responses:
+        '200': { description: "status is sent, or confirmed when nothing is left to do" }
+        '400': { description: No site asks for a confirmed address }
+        '401': { description: Unauthorized }
+        '429': { description: Three emails an hour were sent already }
 
   /api/v1/auth/refresh:
     post:
@@ -173,7 +184,7 @@ paths:
           content:
             application/json:
               schema: { \$ref: '#/components/schemas/Comment' }
-        '403': { description: "Comments locked, or the site is full" }
+        '403': { description: "Comments locked, the site is full, or the email address is not confirmed (email_unconfirmed)" }
         '429': { description: Rate limited }
 
   /api/v1/pages/comments:
@@ -215,7 +226,7 @@ paths:
             application/json:
               schema: { \$ref: '#/components/schemas/Comment' }
         '400': { description: No page name }
-        '403': { description: "Comments locked, or the site is full" }
+        '403': { description: "Comments locked, the site is full, or the email address is not confirmed (email_unconfirmed)" }
         '429': { description: Rate limited }
 
   /api/v1/comments/{id}:
@@ -274,6 +285,7 @@ paths:
                   comment_id: { type: string }
                   score: { type: integer }
                   your_vote: { type: integer }
+        '403': { description: The email address is not confirmed (email_unconfirmed) }
 
   /api/v1/comments/{id}/flag:
     post:
@@ -293,6 +305,7 @@ paths:
       responses:
         '200': { description: You flagged it already and nobody has looked at it yet }
         '201': { description: Flagged }
+        '403': { description: The email address is not confirmed (email_unconfirmed) }
 
   /api/v1/moderation/queue:
     get:

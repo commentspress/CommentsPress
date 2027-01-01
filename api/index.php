@@ -27,6 +27,7 @@ require_once $appRoot . '/library/functions.php';
 require_once $appRoot . '/library/api.php';
 require_once $appRoot . '/library/router.php';
 require_once $appRoot . '/library/rate_limit.php';
+require_once $appRoot . '/library/email_confirmation.php';
 require_once $appRoot . '/library/spam.php';
 require_once $appRoot . '/library/notifications.php';
 require_once $appRoot . '/library/chatbot.php';
@@ -158,6 +159,14 @@ function api_moderator_only()
     api_error(403, 'forbidden', 'Moderator access required.');
 }
 
+/** Answer 403 when the site wants a confirmed email address and the account has none. */
+function api_confirmed_only(array $user, $site)
+{
+    if (email_confirmation_on($site) && !emailConfirmed($user['id'])) {
+        api_error(403, 'email_unconfirmed', 'Confirm first that ' . $user['email'] . ' is your email address.');
+    }
+}
+
 /** Answer 404: there is no such comment. */
 function api_comment_missing()
 {
@@ -244,7 +253,28 @@ $router->post('/v1/auth/register', function ($params) {
     if ($outcome !== 1) {
         api_error(500, 'server_error', 'Error registering user.');
     }
-    api_send(array('status' => 'created'), 201);
+    $confirm = email_confirmation_used();
+    if ($confirm) {
+        email_confirmation_send(getClient($email));
+    }
+    api_send(array('status' => 'created', 'confirm_email' => $confirm), 201);
+});
+
+$router->post('/v1/auth/confirmation', function ($params) {
+    $user = api_current_user();
+    if (emailConfirmed($user['id'])) {
+        api_send(array('status' => 'confirmed'), 200);
+    }
+    if (!email_confirmation_used()) {
+        api_error(400, 'not_needed', 'This site does not ask for a confirmed email address.');
+    }
+    if (!password_reset_allowed(cache_store(), $user['email'], visitor_address(), null, 'confirm')) {
+        api_error(429, 'rate_limited', 'Too many requests. Try again in an hour.');
+    }
+    if (!email_confirmation_send(getClient($user['email']))) {
+        api_error(500, 'server_error', 'The email could not be sent. Try again later.');
+    }
+    api_send(array('status' => 'sent'), 200);
 });
 
 $router->post('/v1/auth/refresh', function ($params) {
@@ -350,6 +380,7 @@ $createComment = function ($params) use ($pageRules, $cpClient, $cpClientId) {
     $user = api_current_user(true);
     if ($user) {
         $userId = $user['id'];
+        api_confirmed_only($user, $cpClient);
         api_limit('account', $userId);
     } else {
         if (!clientSettingBool($cpClient, 'anonymousComments', false)) {
@@ -491,6 +522,7 @@ $router->post('/v1/comments/{id}/vote', function ($params) {
     if (!isset($comment['id'])) {
         api_comment_missing();
     }
+    api_confirmed_only($user, getClientById((string) getCommentClientId($id)));
     $score = voteComment($id, $user['id'], $value);
     api_send(array('comment_id' => $id, 'score' => $score, 'your_vote' => $value), 200);
 });
@@ -505,6 +537,7 @@ $router->post('/v1/comments/{id}/flag', function ($params) {
     if (!isset($comment['id'])) {
         api_comment_missing();
     }
+    api_confirmed_only($user, getClientById((string) getCommentClientId($id)));
     if (!is_string($message) || !preg_match('/^.{0,255}$/su', $message)) {
         api_error(400, 'bad_request', 'message can be 255 characters at most.');
     }

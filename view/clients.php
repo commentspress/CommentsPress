@@ -15,6 +15,10 @@ function site_fields(array $settings, $origins, $prefix)
     cp_field('allowedOrigins', 'Websites that may use it', $origins, array('id' => $prefix . 'origins', 'hint' => 'Addresses such as https://example.com, separated by commas. * allows any website.'));
     cp_check('anonymousComments', 'Let visitors comment without an account', $on('anonymousComments'));
     cp_check('registeredEmailsSignIn', 'Visitors who type the email address of an account have to sign in', $on('registeredEmailsSignIn'));
+    cp_check('confirmEmail', 'People with a new account confirm their email address before they can comment', $on('confirmEmail'));
+    if (!password_reset_available()) { ?>
+      <p class="hint">Confirming an address needs email. Until you turn it on and enter the address of this site under <a href="<?php echo cp_url('cp-manage/?action=updateConfig'); ?>">Settings</a>, nobody is asked.</p>
+    <?php }
     cp_check('moderateComments', 'Hide new comments until someone approves them', $on('moderateComments'));
     cp_check('unlimitedReplies', 'Allow replies to replies', $on('unlimitedReplies')); ?>
     <details>
