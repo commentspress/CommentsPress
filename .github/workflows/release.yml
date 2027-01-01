@@ -1,7 +1,7 @@
 name: Release Bundle
 
 # Builds the release archive.
-#   - Publishing a GitHub release attaches it.
+#   - Publishing a GitHub release attaches it, and moves main to the release.
 #   - Run by hand, it is only an artifact, unless it runs on a tag that has a release.
 on:
   release:
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # attach the files to the release
+  contents: write # attach the files to the release and move main
 
 jobs:
   bundle:
@@ -52,3 +52,10 @@ jobs:
           else
             echo "No release for tag $TAG, the files are only an artifact" >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      # GitHub refuses this when main has commits the release lacks.
+      - name: Move main to the release
+        if: github.event_name == 'release' && !github.event.release.prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f sha="$(git rev-parse HEAD)" --jq .object.sha
