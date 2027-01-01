@@ -6,6 +6,8 @@
  * PHP 7.4 compatible. No side effects on include.
  */
 
+require_once __DIR__ . '/email_templates.php';
+
 /** Whether a reset link can be sent: email works and the site knows its address. */
 function password_reset_available()
 {
@@ -78,12 +80,12 @@ function password_reset_allowed(CacheStore $store, $email, $ip, $now = null, $ty
     return $visitor['allowed'] && rate_limit_check($store, $type . ':' . strtolower((string) $email), 3, 3600, $now)['allowed'];
 }
 
-/** The HTML of the email. */
-function password_reset_message(array $client, $site)
+/** What goes into the email. */
+function password_reset_values(array $client, $site)
 {
-    $link = htmlspecialchars($site . '/accounts/?action=resetPassword&token=' . rawurlencode(password_reset_token($client)), ENT_QUOTES);
-    return '<p>Hello ' . htmlspecialchars($client['displayName'], ENT_QUOTES) . ',</p>'
-        . '<p>Someone asked to reset your password on ' . htmlspecialchars($site, ENT_QUOTES) . '. To choose a new one, open this link within an hour:</p>'
-        . '<p><a href="' . $link . '">' . $link . '</a></p>'
-        . '<p>If it was not you, ignore this email. Your password stays the same.</p>';
+    return array(
+        'name' => $client['displayName'],
+        'site' => $site,
+        'link' => $site . '/accounts/?action=resetPassword&token=' . rawurlencode(password_reset_token($client)),
+    );
 }

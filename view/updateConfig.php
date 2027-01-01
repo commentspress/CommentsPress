@@ -46,6 +46,11 @@ page_start('Settings', 'updateConfig');
   </div>
 </form>
 <div class="card">
+  <h2>Emails</h2>
+  <p>Change the text and the look of the emails people get.</p>
+  <a class="btn plain" href="<?php echo cp_url('cp-manage/?action=emails'); ?>">Edit emails</a>
+</div>
+<div class="card">
   <h2>Sign-in providers</h2>
   <p>Let people sign in with Google, Facebook, GitHub, Microsoft or your own OpenID Connect server.</p>
   <a class="btn plain" href="<?php echo cp_url('cp-manage/?action=sso'); ?>">Set up providers</a>

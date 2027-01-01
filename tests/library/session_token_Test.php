@@ -125,7 +125,7 @@ class session_token_Test extends TestCase
         $this->assertSame('', password_reset_site());
         setConfigValue('site_url', 'https://example.com/comments/');
         $_SERVER['HTTP_HOST'] = 'evil.example';
-        $html = password_reset_message(array('displayName' => '<b>Pat') + getClient('pat@example.com'), password_reset_site());
+        $html = email_render('reset', password_reset_values(array('displayName' => '<b>Pat') + getClient('pat@example.com'), password_reset_site()))['html'];
         unset($_SERVER['HTTP_HOST']);
         $this->assertMultiple(
             fn () => $this->assertStringContainsString('href="https://example.com/comments/accounts/?action=resetPassword&amp;token=', $html),

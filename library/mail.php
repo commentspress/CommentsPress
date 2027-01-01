@@ -121,8 +121,9 @@ if (!function_exists('mail_plain_text')) {
     /** The version of a message for mail readers that show no HTML. */
     function mail_plain_text($html)
     {
-        $lines = preg_replace(array('#<br\s*/?>#i', '#</p>#i'), array("\n", "\n\n"), (string) $html);
-        return trim(html_entity_decode(strip_tags($lines), ENT_QUOTES, 'UTF-8'));
+        $lines = preg_replace(array('#<(head|style|script)\b.*?</\1>#is', '#<br\s*/?>\n?#i', '#</(p|h[1-6]|li|tr)>\s*#i'), array('', "\n", "\n\n"), (string) $html);
+        $text = html_entity_decode(strip_tags($lines), ENT_QUOTES, 'UTF-8');
+        return trim(preg_replace('/\n{3,}/', "\n\n", preg_replace('/[ \t]*\n[ \t]*/', "\n", $text)));
     }
 }
 

@@ -316,7 +316,7 @@ switch ($action) {
             exit;
         }
         $clientData = getClient($clientEmail);
-        if ($clientData && !accountBlocked($clientData) && !sendEmail('Reset your password', $clientData['email'], password_reset_message($clientData, password_reset_site()))) {
+        if ($clientData && !accountBlocked($clientData) && !email_send('reset', $clientData['email'], password_reset_values($clientData, password_reset_site()))) {
             error_log('CommentsPress: a password reset email was not sent.');
         }
         // The same answer either way, so this page does not tell who has an account.

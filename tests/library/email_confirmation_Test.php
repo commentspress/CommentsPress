@@ -87,9 +87,9 @@ class email_confirmation_Test extends TestCase
         );
     }
 
-    public function testMessageEscapesTheName()
+    public function testLinkGoesToTheStoredAddress()
     {
-        $html = email_confirmation_message(array('displayName' => '<b>Pat') + getClient('pat@example.com'), 'https://comments.example.com');
+        $html = email_render('confirm', email_confirmation_values(array('displayName' => '<b>Pat') + getClient('pat@example.com'), 'https://comments.example.com'))['html'];
         $this->assertMultiple(
             fn () => $this->assertStringContainsString('&lt;b&gt;Pat', $html),
             fn () => $this->assertStringContainsString('https://comments.example.com/accounts/?action=confirmEmail&amp;token=', $html)

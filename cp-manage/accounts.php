@@ -193,7 +193,7 @@ switch ($action) {
         }
         $sent = false;
         try {
-            $sent = sendEmail('Re: ' . $contact['subject'], $contact['email'], nl2br(htmlspecialchars($post('message'))));
+            $sent = email_send('reply', $contact['email'], array('subject' => $contact['subject'], 'message' => $post('message')));
         } catch (\Throwable $th) {
             error_log('CommentsPress reply: ' . $th->getMessage());
         }
