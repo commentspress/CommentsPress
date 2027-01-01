@@ -3,7 +3,7 @@
  * Superadmin settings: email, sign-in providers and the stored configuration.
  */
 // The demo's reset puts the allowed websites back, so visitors may try that one.
-if (DEMO && !in_array($action, array('updateConfig', 'sso', 'checkSso', 'saveAllowedOrigins'), true)) {
+if (DEMO && !in_array($action, array('updateConfig', 'sso', 'checkSso', 'emails', 'saveAllowedOrigins'), true)) {
     admin_done('Nothing was saved. Settings cannot be changed on the demo.', $action === 'saveSsoSettings' ? 'sso' : 'updateConfig', true);
 }
 switch ($action) {
@@ -54,6 +54,54 @@ switch ($action) {
             admin_done('Saved, and a test email was sent to ' . $formEmails['data'] . '.', 'updateConfig');
         }
         admin_done('The test email was not sent. Email is off, or the settings are wrong. The server log has the reason.', 'updateConfig', true);
+        break;
+    case 'emails':
+        include __DIR__ . '/../view/emailTemplates.php';
+        break;
+    case 'saveEmailLook':
+    case 'saveEmailTemplate':
+        $text = function ($name) {
+            return trim(str_replace("\r\n", "\n", (string) filter_input(INPUT_POST, $name)));
+        };
+        $templates = email_templates();
+        if ($action === 'saveEmailLook') {
+            $id = 'confirm';
+            $prefix = '';
+            $originals = email_look_defaults();
+            $problem = $text('layout') !== '' && strpos($text('layout'), '{content}') === false
+                ? 'The HTML needs {content}, or the emails have no text.' : '';
+        } else {
+            $id = $text('id');
+            if (!isset($templates[$id])) {
+                admin_done('There is no such email.', 'emails', true);
+            }
+            $prefix = $id . '_';
+            $originals = array('subject' => $templates[$id]['subject'], 'body' => $templates[$id]['body']);
+            $problem = email_template_problem($id, $text('subject'), $text('body'));
+        }
+        if ($problem !== '') {
+            admin_done('Nothing was saved. ' . $problem, 'emails', true);
+        }
+        if (filter_input(INPUT_POST, 'preview')) {
+            $texts = array();
+            foreach ($originals as $name => $original) {
+                $texts[$name] = $text($name) !== '' ? $text($name) : $original;
+            }
+            // Nothing in it can run or reach the admin pages.
+            header("Content-Security-Policy: sandbox; default-src 'none'; img-src http: https: data:; font-src https:; style-src 'unsafe-inline' https:");
+            echo email_render($id, $templates[$id]['values'], $texts)['html'];
+            exit;
+        }
+        foreach ($originals as $name => $original) {
+            email_text_save($prefix . $name, $text($name), $original);
+        }
+        if (filter_input(INPUT_POST, 'test')) {
+            if (email_send($id, $me['email'], $templates[$id]['values'])) {
+                admin_done('Saved, and a test was sent to ' . $me['email'] . '.', 'emails');
+            }
+            admin_done('Saved, but the test was not sent. Email is off, or the settings are wrong. The server log has the reason.', 'emails', true);
+        }
+        admin_done('Saved.', 'emails');
         break;
     case 'saveApiDocs':
         $on = (bool) filter_input(INPUT_POST, 'apiDocs');

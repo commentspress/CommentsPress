@@ -246,6 +246,16 @@ and emailed to that client's `contactFormEmails`.
 See `examples/react/` and `examples/vue/` (headless, CDN, no build step) and
 `examples/iframe.html` (the loader).
 
+## Emails
+
+**Admin → Settings → Emails** changes the subject and text of each email: confirming
+an address, resetting a password, the two to moderators, contact messages and
+your replies to them. A text is plain or HTML. Values such as `{name}` and `{link}` are
+filled in, and the page lists them for each email. The HTML around the text, for
+a logo or a footer, and the CSS are for all emails together. **Preview** opens an
+email with example values, and **Save and send me a test** sends it to you. Only
+changed texts are stored, and an emptied field goes back to the original.
+
 ## REST API v1
 
 A path-based, versioned JSON API is available under **`/api/v1`** (Apache

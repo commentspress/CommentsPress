@@ -455,11 +455,8 @@ $createComment = function ($params) use ($pageRules, $cpClient, $cpClientId) {
 
     // Notify moderators of anything needing attention (best-effort, never fatal).
     if ($cpClientId !== null && ($held || $rules['moderateComments']) && should_notify_moderators($cpClient, 'pending')) {
-        notify_moderators(
-            $cpClientId,
-            'CommentsPress: a comment needs moderation',
-            'A new comment on "' . $slug . '" is awaiting review' . ($held ? ' (auto-held as possible spam).' : '.')
-        );
+        $mail = email_render('pending', array('page' => $slug, 'reason' => $held ? 'It looks like spam.' : 'This site reviews every comment.'));
+        notify_moderators($cpClientId, $mail['subject'], $mail['html']);
     }
 
     api_send(api_comment(array('held' => $held) + getReview($newId)), 201);
@@ -550,7 +547,8 @@ $router->post('/v1/comments/{id}/flag', function ($params) {
         // The first report is worth an email, the ones after it are not.
         $site = getClientById((string) getCommentClientId($id));
         if (!$flaggers && $site && should_notify_moderators($site, 'flagged')) {
-            notify_moderators($site['id'], 'CommentsPress: a comment was reported', 'A reader reported a comment as ' . ($type === 'offensive' ? 'offensive' : 'spam') . '. It is under Flagged in the admin pages.');
+            $mail = email_render('flagged', array('reason' => $type === 'offensive' ? 'offensive' : 'spam'));
+            notify_moderators($site['id'], $mail['subject'], $mail['html']);
         }
         api_send(array('status' => 'flagged'), 201);
     }

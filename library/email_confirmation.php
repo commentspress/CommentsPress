@@ -41,24 +41,24 @@ function email_confirmation_client($token)
     return account_link_client($token, 'confirm');
 }
 
-/** The HTML of the email. */
-function email_confirmation_message(array $client, $site)
+/** What goes into the email. */
+function email_confirmation_values(array $client, $site)
 {
-    $link = htmlspecialchars($site . '/accounts/?action=confirmEmail&token=' . rawurlencode(email_confirmation_token($client)), ENT_QUOTES);
-    return '<p>Hello ' . htmlspecialchars($client['displayName'], ENT_QUOTES) . ',</p>'
-        . '<p>Someone made an account with this address on ' . htmlspecialchars($site, ENT_QUOTES) . '. If it was you, open this link within a day and confirm it:</p>'
-        . '<p><a href="' . $link . '">' . $link . '</a></p>'
-        . '<p>If it was not you, ignore this email.</p>';
+    return array(
+        'name' => $client['displayName'],
+        'site' => $site,
+        'link' => $site . '/accounts/?action=confirmEmail&token=' . rawurlencode(email_confirmation_token($client)),
+    );
 }
 
 /** Send the link. False when the email could not be sent. */
 function email_confirmation_send(array $client)
 {
-    $sent = sendEmail('Confirm your email address', $client['email'], email_confirmation_message($client, password_reset_site()));
+    $sent = email_send('confirm', $client['email'], email_confirmation_values($client, password_reset_site()));
     if (!$sent) {
         error_log('CommentsPress: a confirmation email was not sent.');
     }
-    return (bool) $sent;
+    return $sent;
 }
 
 /**

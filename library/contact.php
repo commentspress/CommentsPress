@@ -52,6 +52,8 @@ if (!function_exists('contact_recipients')) {
     }
 }
 
+require_once __DIR__ . '/email_templates.php';
+
 if (!function_exists('contact_notify')) {
     /**
      * Best-effort email of a contact submission to the client's recipients.
@@ -65,7 +67,7 @@ if (!function_exists('contact_notify')) {
         $sent = 0;
         foreach (contact_recipients($client) as $to) {
             try {
-                sendEmail('[Contact] ' . $subject, $to, nl2br(htmlspecialchars($body)) . '<br><br>From: ' . htmlspecialchars($fromEmail));
+                email_send('contact', $to, array('subject' => $subject, 'message' => $body, 'from' => $fromEmail));
                 $sent++;
             } catch (\Throwable $e) {
                 // swallow per-recipient failures
