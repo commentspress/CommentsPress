@@ -139,7 +139,8 @@ function checkExistingEmail($clientEmail)
 }
 
 
-function regClient($clientEmail, $clientDisplayName, $hashedPassword)
+/** @param bool $confirmed whether the address is known to be theirs */
+function regClient($clientEmail, $clientDisplayName, $hashedPassword, $confirmed = false)
 {
     // Create a connection object using the acme connection function
     // echo 'test2';
@@ -149,8 +150,8 @@ function regClient($clientEmail, $clientDisplayName, $hashedPassword)
     // exit();
     // The database does not fill in the id.
     $id = generateUuid();
-    $sql = 'INSERT INTO users (id, email, displayName, password)
-        VALUES (:id, :clientEmail, :clientDisplayName, :clientPassword)';
+    $sql = 'INSERT INTO users (id, email, displayName, password, emailConfirmed)
+        VALUES (:id, :clientEmail, :clientDisplayName, :clientPassword, :confirmed)';
     // Create the prepared statement using the acme connection
     $stmt = $db->prepare($sql);
     // The next four lines replace the placeholders in the SQL
@@ -160,6 +161,7 @@ function regClient($clientEmail, $clientDisplayName, $hashedPassword)
     $stmt->bindValue(':clientDisplayName', $clientDisplayName, PDO::PARAM_STR);
     $stmt->bindValue(':clientEmail', $clientEmail, PDO::PARAM_STR);
     $stmt->bindValue(':clientPassword', $hashedPassword, PDO::PARAM_STR);
+    $stmt->bindValue(':confirmed', $confirmed ? 1 : 0, PDO::PARAM_INT);
     // Insert the data
     $stmt->execute();
     // Ask how many rows changed as a result of our insert
@@ -168,6 +170,24 @@ function regClient($clientEmail, $clientDisplayName, $hashedPassword)
     $stmt->closeCursor();
     // Return the indication of success (rows changed)
     return $rowsChanged;
+}
+
+/**
+ * Whether the account showed that its email address is its own. Accounts from
+ * before this was asked, and the admin of an install, have NULL and count as confirmed.
+ */
+function emailConfirmed($clientId)
+{
+    $stmt = acmeConnect()->prepare('SELECT COUNT(*) FROM users WHERE id = :id AND (emailConfirmed IS NULL OR emailConfirmed <> 0)');
+    $stmt->execute(array(':id' => $clientId));
+    $confirmed = (int) $stmt->fetchColumn() === 1;
+    $stmt->closeCursor();
+    return $confirmed;
+}
+
+function setEmailConfirmed($clientId)
+{
+    acmeConnect()->prepare('UPDATE users SET emailConfirmed = 1 WHERE id = :id')->execute(array(':id' => $clientId));
 }
 
 /**
@@ -202,7 +222,7 @@ function updateClient(
 function createUserWithRandomPassword($email, $displayName)
 {
     $hashedPassword = password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT);
-    return regClient($email, $displayName, $hashedPassword) === 1 ? getClient($email) : null;
+    return regClient($email, $displayName, $hashedPassword, true) === 1 ? getClient($email) : null;
 }
 
 /**

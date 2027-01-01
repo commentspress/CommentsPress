@@ -87,6 +87,12 @@ class mail_Test extends TestCase
         );
     }
 
+    public function testPlainTextKeepsParagraphsAndLinks()
+    {
+        $html = '<p>Hello &lt;Pat&gt;,</p><p><a href="https://example.com/?a=1&amp;b=2">https://example.com/?a=1&amp;b=2</a></p>One<br>two';
+        $this->assertSame("Hello <Pat>,\n\nhttps://example.com/?a=1&b=2\n\nOne\ntwo", mail_plain_text($html));
+    }
+
     public function testSendGridPayloadOmitsAnEmptyReplyTo()
     {
         $body = json_decode(mail_sendgrid_payload('noreply@example.com', array('a@example.com'), 'Hi', 'Body'), true);

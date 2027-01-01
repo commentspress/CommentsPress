@@ -21,7 +21,7 @@ if ($action == null) {
 require_once '../config/connections.php';
 require_once '../library/functions.php';
 require_once '../library/rate_limit.php';
-require_once '../library/password_reset.php';
+require_once '../library/email_confirmation.php';
 // Get the acme model for use as needed
 require_once '../model/form-model.php';
 require_once '../model/accounts-model.php';
@@ -137,6 +137,7 @@ if ($action === 'oauth_callback') {
     if (recordsFull() && !getClient($userInfo['email'])) {
         $ssoFail(recordsFullMessage());
     }
+    email_confirmed_by_provider($userInfo['email']);
     $clientData = findOrCreateUserByEmail(
         $userInfo['email'],
         $userInfo['name'],
@@ -218,7 +219,13 @@ switch ($action) {
                         'httponly' => true,
                         'samesite' => 'Lax',
                     ));
-                    $_SESSION['message'] = '<p>Thanks for registering, ' . htmlspecialchars($clientDisplayName) . '. Please sign in with your email and password.</p>';
+                    $next = ' Please sign in with your email and password.';
+                    if (email_confirmation_used()) {
+                        $next = email_confirmation_send(getClient($clientEmail))
+                            ? ' We sent a link to ' . htmlspecialchars($clientEmail) . '. Open it to confirm your address, then sign in.'
+                            : ' The email to confirm your address could not be sent. Sign in and ask for it again when you comment.';
+                    }
+                    $_SESSION['message'] = '<p>Thanks for registering, ' . htmlspecialchars($clientDisplayName) . '.' . $next . '</p>';
                     cp_redirect(cp_url(LOGIN_PAGE . ($popup ? '&popup=1' : '')));
                     exit;
                 } else {
@@ -329,6 +336,7 @@ switch ($action) {
             $clientPassword = (string) filter_input(INPUT_POST, 'clientPassword');
             if (checkPassword($clientPassword)) {
                 updatePassword(password_hash($clientPassword, PASSWORD_DEFAULT), $clientData['id']);
+                setEmailConfirmed($clientData['id']); // the link came by email
                 login_forget(cache_store(), $clientData['email'], visitor_address());
                 $_SESSION['message'] = '<p class="notice">Your password is changed. Sign in with the new one.</p>';
                 cp_redirect(cp_url(LOGIN_PAGE));
@@ -337,6 +345,24 @@ switch ($action) {
             $_SESSION['message'] = '<p class="error">The password needs 8 characters with an upper-case letter, a lower-case letter, a number and a symbol.</p>';
         }
         include '../view/password-reset.php';
+        exit;
+    case 'confirmEmail':
+    case 'setEmailConfirmed':
+        $confirmToken = (string) filter_input($action === 'setEmailConfirmed' ? INPUT_POST : INPUT_GET, 'token');
+        $clientData = email_confirmation_client($confirmToken);
+        if (!$clientData) {
+            $_SESSION['message'] = '<p class="error">This link has expired. Sign in where you wanted to comment and ask for a new one.</p>';
+            cp_redirect(cp_url(LOGIN_PAGE));
+            exit;
+        }
+        // Mail scanners open links, so opening it is not enough.
+        if ($action === 'confirmEmail') {
+            include '../view/confirm-email.php';
+            exit;
+        }
+        setEmailConfirmed($clientData['id']);
+        $_SESSION['message'] = '<p class="notice">Your email address is confirmed. Go back to the page you were on to comment.</p>';
+        cp_redirect(cp_url(LOGIN_PAGE));
         exit;
     case 'updateClient':
         if (!IsLoggedInAndHasAccess()) {

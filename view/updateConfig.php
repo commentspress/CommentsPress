@@ -39,7 +39,7 @@ page_start('Settings', 'updateConfig');
     cp_field('mail_reply_to', 'Reply-To address', $mail('mail_reply_to'), array('type' => 'email'));
     ?>
   </div>
-  <?php cp_field('site_url', 'Address of this site', $mail('site_url') !== '' ? $mail('site_url') : cp_request_site(), array('type' => 'url', 'hint' => 'Used for the link in password reset emails. Resets are off while it is empty.')); ?>
+  <?php cp_field('site_url', 'Address of this site', $mail('site_url') !== '' ? $mail('site_url') : cp_request_site(), array('type' => 'url', 'hint' => 'Used for the links in emails. Password resets and confirming an address are off while it is empty.')); ?>
   <div class="actions">
     <button type="submit" class="btn">Save</button>
     <button type="submit" name="test" value="1" class="btn plain">Save and send a test</button>

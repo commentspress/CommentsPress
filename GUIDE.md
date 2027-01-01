@@ -67,7 +67,7 @@ Each client has its own pages/comments, API key, allowed origins, and settings.
 - **How a request picks a client:** the API resolves the client from the
   `X-Client-Key` request header, then from an exact `Origin` match, otherwise the
   built-in **default** client (which owns all pre-existing content after upgrade).
-- **Per-client settings:** `anonymousComments`, `registeredEmailsSignIn`, `moderateComments`,
+- **Per-client settings:** `anonymousComments`, `registeredEmailsSignIn`, `confirmEmail`, `moderateComments`,
   `unlimitedReplies` (and `theme`/`locale`) override the global configuration.
   With `anonymousComments` on, visitors may post by supplying a name + email
   (no account); otherwise commenting requires sign-in. A guest comment shows the
@@ -75,6 +75,12 @@ Each client has its own pages/comments, API key, allowed origins, and settings.
   one. With `registeredEmailsSignIn` on, a guest who types an account's address
   is asked to sign in instead, which also tells them that the account exists.
   Addresses of authors and above always need sign-in.
+  With `confirmEmail` on, someone who registers with a password gets a link by
+  email and cannot comment, reply, vote or report on that site until they confirm
+  the address with it. Until then the API answers `403` with the code
+  `email_unconfirmed`, and `POST /api/v1/auth/confirmation` sends the link again. Accounts from before the upgrade and
+  people who sign in through a provider count as confirmed. It is off by default
+  and only works while the install can send email and has its address under **Settings**.
 - **CORS** for API responses echoes the resolved client's `allowedOrigins`, and
   the embed widgets send a matching `frame-ancestors` CSP so only permitted
   sites can frame them. **Admin → Settings → Allowed websites** limits all
@@ -250,6 +256,7 @@ are snake_case in requests and answers, and a comment's text is `body` in both.
 |---|---|---|
 | `POST /api/v1/auth/login` | – | Returns `access_token` + `refresh_token` |
 | `POST /api/v1/auth/register` | – | Create a user |
+| `POST /api/v1/auth/confirmation` | Bearer | Email the link to confirm the address again |
 | `POST /api/v1/auth/refresh` | – | Exchange a refresh token for new tokens |
 | `GET /api/v1/me` | Bearer | Current user |
 | `GET /api/v1/pages/{slug}/comments` | optional | Nested comments; `?page=&per_page=&sort=oldest\|newest&max_depth=` |

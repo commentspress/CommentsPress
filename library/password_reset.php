@@ -26,17 +26,34 @@ function password_reset_site()
 /** @param array $client a row from getClient() */
 function password_reset_token(array $client, $now = null)
 {
-    $jwt = new Ahc\Jwt\JWT(SECRET);
-    return $jwt->encode(array(
-        'typ'   => 'reset',
-        'email' => $client['email'],
-        'pv'    => passwordStamp($client['password']),
-        'exp'   => ($now === null ? time() : (int) $now) + 3600,
-    ));
+    return account_link_token($client, 'reset', 3600, $now);
 }
 
 /** The account a reset link belongs to, or null when the link no longer works. */
 function password_reset_client($token)
+{
+    return account_link_client($token, 'reset');
+}
+
+/**
+ * A signed token for a link in an email. It stops working when the password changes.
+ *
+ * @param array  $client a row from getClient()
+ * @param string $type   what the link is for
+ */
+function account_link_token(array $client, $type, $seconds, $now = null)
+{
+    $jwt = new Ahc\Jwt\JWT(SECRET);
+    return $jwt->encode(array(
+        'typ'   => $type,
+        'email' => $client['email'],
+        'pv'    => passwordStamp($client['password']),
+        'exp'   => ($now === null ? time() : (int) $now) + $seconds,
+    ));
+}
+
+/** The account such a token belongs to, or null when it does not work or is for something else. */
+function account_link_client($token, $type)
 {
     try {
         $jwt = new Ahc\Jwt\JWT(SECRET);
@@ -44,7 +61,7 @@ function password_reset_client($token)
     } catch (\Throwable $th) {
         return null;
     }
-    if (!isset($payload['typ'], $payload['email'], $payload['pv']) || $payload['typ'] !== 'reset') {
+    if (!isset($payload['typ'], $payload['email'], $payload['pv']) || $payload['typ'] !== $type) {
         return null;
     }
     $client = getClient($payload['email']);
@@ -55,10 +72,10 @@ function password_reset_client($token)
  * Three requests an hour for one address and ten from one visitor, counted the
  * same whether or not the address has an account.
  */
-function password_reset_allowed(CacheStore $store, $email, $ip, $now = null)
+function password_reset_allowed(CacheStore $store, $email, $ip, $now = null, $type = 'reset')
 {
-    $visitor = rate_limit_check($store, 'reset:' . $ip, 10, 3600, $now);
-    return $visitor['allowed'] && rate_limit_check($store, 'reset:' . strtolower((string) $email), 3, 3600, $now)['allowed'];
+    $visitor = rate_limit_check($store, $type . ':' . $ip, 10, 3600, $now);
+    return $visitor['allowed'] && rate_limit_check($store, $type . ':' . strtolower((string) $email), 3, 3600, $now)['allowed'];
 }
 
 /** The HTML of the email. */
